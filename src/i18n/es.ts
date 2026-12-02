@@ -7,8 +7,9 @@ export const es = {
   },
   offline: {
     title: 'No pudimos conectarnos',
-    detail: 'Revisá tu conexión y probá de nuevo.',
+    detail: 'Revisá tu conexión. Al volver la señal, puede tardar hasta un minuto.',
     retry: 'Reintentar',
+    retrying: 'Conectando…',
   },
   onboarding: {
     next: 'Seguir',
@@ -36,7 +37,7 @@ export const es = {
   errors: {
     name: 'Poné un nombre de hasta 60 letras.',
     displayName: 'Poné un nombre de hasta 40 letras.',
-    currency: 'Poné un código de tres letras, como ARS.',
+    currency: 'No conocemos esa moneda. Poné su código de tres letras, como ARS.',
     members: 'Cada miembro necesita un nombre distinto, de hasta 40 letras.',
   },
   split: {

@@ -16,6 +16,8 @@ test.each([
   ['nombre propio vacío', { displayName: '' }, 'displayName'],
   ['nombre propio de 41', { displayName: 'x'.repeat(41) }, 'displayName'],
   ['moneda incompleta', { currencyCode: 'AR' }, 'currency'],
+  ['moneda que no existe', { currencyCode: 'PES' }, 'currency'],
+  ['unidad de cuenta, con más decimales de los que admite la base', { currencyCode: 'CLF' }, 'currency'],
   ['miembro sin nombre', { unconnected: [{ displayName: ' ', value: 0 }] }, 'members'],
   ['miembros repetidos', { unconnected: [abuela(0), { displayName: ' abuela', value: 0 }] }, 'members'],
   ['miembro con mi nombre', { unconnected: [{ displayName: 'ana', value: 0 }] }, 'members'],
@@ -49,3 +51,9 @@ test('en partes iguales van 1 o 0, y los nombres sin espacios de más', () => {
 
 test.each([['ARS', 2], ['CLP', 0], ['KWD', 3]])('%s tiene %d decimales', (currencyCode, exponent) =>
   expect(toRpcParams({ ...draft, currencyCode }).p_currency_exponent).toBe(exponent));
+
+test('los decimales no dependen del Intl del celular', () => {
+  const intl = jest.spyOn(Intl, 'NumberFormat').mockImplementation(() => ({ resolvedOptions: () => ({}) }) as never);
+  expect(toRpcParams({ ...draft, currencyCode: 'CLP' }).p_currency_exponent).toBe(0);
+  intl.mockRestore();
+});

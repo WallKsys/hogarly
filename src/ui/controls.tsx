@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 const COLORS = { ink: '#111', soft: '#555', line: '#c9c9c9', brand: '#1f5f4a', error: '#b3261e' };
@@ -7,12 +7,18 @@ const COLORS = { ink: '#111', soft: '#555', line: '#c9c9c9', brand: '#1f5f4a', e
 export function Screen({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
-        {title && <Text accessibilityRole="header" style={styles.title}>{title}</Text>}
-        {children}
-      </ScrollView>
+      <KeyboardAvoidingView behavior="padding" style={styles.fill}>
+        <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
+          {title && <Text accessibilityRole="header" style={styles.title}>{title}</Text>}
+          {children}
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
+}
+
+export function Spinner() {
+  return <ActivityIndicator color={COLORS.brand} size="large" />;
 }
 
 export function Help({ children }: { children: ReactNode }) {
@@ -95,6 +101,7 @@ export function Chips<T extends string | number>({ label, options, value, onChan
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#fff' },
+  fill: { flex: 1 },
   screen: { padding: 24, gap: 20, flexGrow: 1 },
   title: { fontSize: 26, fontWeight: '700', color: COLORS.ink },
   help: { fontSize: 14, color: COLORS.soft },

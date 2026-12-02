@@ -25,6 +25,7 @@ Leído el 2026-12-02.
 
 - En Google Cloud hacen falta dos clientes: **web** y **Android** (`com.hogarly.app` + huella SHA-1 de la firma). La huella de desarrollo y la de publicación son distintas ([guía](https://supabase.com/docs/guides/auth/social-login/auth-google?platform=react-native)).
 - El identificador web va en Supabase y en `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`.
+- En el proyecto remoto hay que **apagar el registro por email** desde el panel: `config.jsonc` solo vale para el entorno local y `db push` no lo aplica.
 - "Skip nonce check" queda apagado. Se prende solo si el ingreso falla por eso en el celular.
 
 ## Prueba de la fase 1
@@ -40,3 +41,6 @@ Pendiente: necesita las cuentas y dos celulares.
 | Cancelar el ingreso no rompe | |
 | En modo avión se ve "Reintentar" y no "Crear hogar" | |
 | Doble toque en "Crear hogar" deja un solo hogar | |
+| El teclado no tapa los campos ni "Crear hogar" con varios miembros | |
+| Abrir en modo avión después de más de una hora | |
+| Con el celular en modo oscuro se lee todo | |

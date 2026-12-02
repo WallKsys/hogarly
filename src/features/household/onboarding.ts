@@ -1,3 +1,4 @@
+import { currencyExponent } from '@/domain/currencies';
 import type { DateRule } from '@/domain/dateRule';
 import type { SplitBasis } from '@/domain/split';
 import { es } from '@/i18n/es';
@@ -27,7 +28,7 @@ export function draftErrors(d: Draft): DraftErrors {
   const errors: DraftErrors = {};
   if (!fits(d.name, 60)) errors.name = es.errors.name;
   if (!fits(d.displayName, 40)) errors.displayName = es.errors.displayName;
-  if (!/^[A-Z]{3}$/.test(d.currencyCode)) errors.currency = es.errors.currency;
+  if (currencyExponent(d.currencyCode) === undefined) errors.currency = es.errors.currency;
 
   const names = [d.displayName, ...d.unconnected.map((m) => m.displayName)].map((n) => n.trim().toLowerCase());
   const repeated = new Set(names).size !== names.length;
@@ -38,16 +39,14 @@ export function draftErrors(d: Draft): DraftErrors {
   return errors;
 }
 
-function currencyExponent(currency: string): number {
-  return new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
-}
-
 export function toRpcParams(d: Draft): CreateHouseholdParams {
+  const exponent = currencyExponent(d.currencyCode);
+  if (exponent === undefined) throw new Error(`Moneda no admitida: ${d.currencyCode}`);
   const weight = (value: number) => (d.basis === 'percentage' ? value / 100 : value);
   return {
     p_name: d.name.trim(),
     p_currency_code: d.currencyCode,
-    p_currency_exponent: currencyExponent(d.currencyCode),
+    p_currency_exponent: exponent,
     p_time_zone: d.timeZone,
     p_period_rule: d.periodRule,
     p_default_visibility: d.visibility,

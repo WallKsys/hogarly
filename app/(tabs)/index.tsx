@@ -1,13 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
 import { Text } from 'react-native';
-import { signOut } from '@/features/auth/api';
 import { useSession } from '@/features/auth/SessionProvider';
+import { SignOutButton } from '@/features/auth/SignOutButton';
 import { fetchHouseholdSummary } from '@/features/household/api';
 import { useMyHousehold } from '@/features/household/useMyHousehold';
 import { es } from '@/i18n/es';
 import { formatDate } from '@/i18n/format';
-import { Button, ErrorText, Help, Label, LinkButton, Screen } from '@/ui/controls';
+import { Button, ErrorText, Help, Label, Screen } from '@/ui/controls';
 
 export default function Home() {
   const { userId } = useSession();
@@ -18,7 +17,6 @@ export default function Home() {
     queryFn: () => fetchHouseholdSummary(householdId ?? ''),
     enabled: householdId !== null,
   });
-  const [signOutFailed, setSignOutFailed] = useState(false);
 
   return (
     <Screen title={summary.data?.name ?? es.appName}>
@@ -40,8 +38,7 @@ export default function Home() {
           {summary.data.members.map((member) => <Text key={member.id}>{member.display_name}</Text>)}
         </>
       )}
-      <LinkButton label={es.home.signOut} onPress={() => signOut().catch(() => setSignOutFailed(true))} />
-      <ErrorText>{signOutFailed ? es.home.signOutFailed : undefined}</ErrorText>
+      <SignOutButton />
     </Screen>
   );
 }

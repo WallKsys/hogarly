@@ -28,7 +28,7 @@ export default function MembersStep() {
     update({ others: form.others.map((other) => (other.id === id ? { ...other, ...change } : other)) });
 
   const add = () =>
-    update({ others: [...form.others, { id: Math.random().toString(36), name: '', participates: false, percentText: '0' }] });
+    update({ others: [...form.others, { id: Math.random().toString(36), name: '', participates: true, percentText: '0' }] });
 
   return (
     <Screen title={es.onboarding.membersTitle}>

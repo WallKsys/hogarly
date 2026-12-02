@@ -8,6 +8,7 @@ import Miembros from '../../../app/(onboarding)/miembros';
 import Periodo from '../../../app/(onboarding)/periodo';
 import TabsLayout from '../../../app/(tabs)/_layout';
 import Home from '../../../app/(tabs)/index';
+import { signOut } from '@/features/auth/api';
 import { useSession } from '@/features/auth/SessionProvider';
 import { createHousehold, fetchHouseholdSummary, fetchMyHouseholdId } from '@/features/household/api';
 import { es } from '@/i18n/es';
@@ -96,6 +97,46 @@ test('crear el hogar recorre los tres pasos y llega al inicio', async () => {
   expect(await screen.findByText('Casa de prueba')).toBeTruthy();
   expect(jest.mocked(createHousehold).mock.calls[0]?.[0]).toMatchObject({
     name: 'Casa', displayName: 'Ana', currencyCode: 'ARS', periodRule: { kind: 'day_of_month', day: 25 },
-    basis: 'equal', myValue: 1, unconnected: [{ displayName: 'Abuela', value: 0 }],
+    basis: 'equal', myValue: 1, unconnected: [{ displayName: 'Abuela', value: 1 }],
   });
+});
+
+test('quien entró con otra cuenta puede salir desde la creación', async () => {
+  householdId.mockResolvedValue(null);
+  jest.mocked(signOut).mockResolvedValue();
+  await open();
+  await fireEvent.press(await screen.findByRole('button', { name: es.home.signOut }));
+  expect(signOut).toHaveBeenCalled();
+});
+
+test('también puede salir desde el reintento', async () => {
+  session.mockReturnValue({ status: 'offline', userId: null, retry: async () => {} });
+  await open();
+  expect(await screen.findByRole('button', { name: es.home.signOut })).toBeTruthy();
+});
+
+test('si la espera se alarga, ofrece reintentar', async () => {
+  jest.useFakeTimers();
+  session.mockReturnValue({ status: 'loading', userId: null, retry: async () => {} });
+  await open();
+  expect(screen.queryByText(es.offline.retry)).toBeNull();
+  await act(async () => jest.advanceTimersByTime(3000));
+  expect(screen.getByText(es.offline.retry)).toBeTruthy();
+  jest.useRealTimers();
+});
+
+test('al reintentar se ve que está trabajando', async () => {
+  const retry = jest.fn(async () => {});
+  session.mockReturnValue({ status: 'offline', userId: null, retry });
+  await open();
+  await fireEvent.press(await screen.findByRole('button', { name: es.offline.retry }));
+  expect(retry).toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: es.offline.retrying })).toBeDisabled();
+});
+
+test('si falla la lectura del hogar, se ve el reintento y no la creación', async () => {
+  householdId.mockRejectedValue(new Error('Network request failed'));
+  await open();
+  expect(await screen.findByText(es.offline.retry)).toBeTruthy();
+  expect(screen.queryByText(es.onboarding.householdTitle)).toBeNull();
 });

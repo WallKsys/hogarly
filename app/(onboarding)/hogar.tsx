@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
+import { SignOutButton } from '@/features/auth/SignOutButton';
 import { draftErrors } from '@/features/household/onboarding';
 import { toDraft, useOnboardingForm } from '@/features/household/OnboardingForm';
 import { es } from '@/i18n/es';
@@ -38,6 +39,7 @@ export default function HouseholdStep() {
       <Chips<'open' | 'private'> label={es.onboarding.visibility} options={VISIBILITIES} value={form.visibility} onChange={(visibility) => update({ visibility })} />
       <Help>{es.onboarding.visibilityHelp}</Help>
       <Button label={es.onboarding.next} onPress={next} />
+      <SignOutButton />
     </Screen>
   );
 }
