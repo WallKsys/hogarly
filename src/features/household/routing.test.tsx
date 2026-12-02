@@ -1,5 +1,6 @@
 import { AppState } from 'react-native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
 import RootLayout from '../../../app/_layout';
 import SignIn from '../../../app/(auth)/ingresar';
@@ -345,4 +346,16 @@ test('quien administra lo ve al abrir la app', async () => {
   });
   await open();
   expect(await screen.findByText(es.home.administers)).toBeTruthy();
+});
+
+test('al volver de Configuración, el inicio se actualiza', async () => {
+  householdId.mockResolvedValue('h1');
+  await open();
+  await press(es.settings.title);
+  await screen.findByRole('button', { name: es.settings.profile });
+  jest.mocked(fetchHouseholdSummary).mockResolvedValue({
+    name: 'Casa de prueba', cycle: null, members: [{ id: 'm1', display_name: 'Anita' }],
+  });
+  await act(async () => router.back());
+  expect(await screen.findByText('Anita')).toBeTruthy();
 });
