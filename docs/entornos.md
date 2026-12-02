@@ -30,12 +30,12 @@ Leído el 2026-12-02.
 
 ## Prueba de la fase 1
 
-Pendiente: necesita las cuentas y dos celulares.
+En curso desde el 2026-12-02, con un solo celular Android y la compilación de desarrollo.
 
 | Caso | Resultado |
 |---|---|
-| Dos cuentas entran | |
-| Cada una crea su hogar | |
+| Dos cuentas entran | Una entró con Google (confirmado en la base). Falta la segunda |
+| Cada una crea su hogar | Una lo creó: 1 hogar, 1 administrador, 8 categorías, Efectivo y 1 período. Falta la segunda |
 | Ninguna ve el otro | |
 | Cerrar y reabrir mantiene la sesión | |
 | Cancelar el ingreso no rompe | |
