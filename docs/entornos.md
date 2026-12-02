@@ -58,7 +58,7 @@ Pendiente. Con dos celulares Android (A administra, B se suma), la compilación 
 | 4 | B toca "Buscar una invitación" | Ve "Te invitaron", con quién invita y a qué hogar | |
 | 5 | B toca "Entrar" | Entra al hogar con el perfil del paso 2, sin uno duplicado | |
 | 6 | A vuelve a la app y mira Miembros e Invitaciones | B figura como "Miembro" y la invitación ya no está pendiente | |
-| 7 | A, en Reparto: porcentajes 60/30 y después 60/40 | Con 60/30 no deja guardar ("Falta 10 %"); con 60/40 sí | |
+| 7 | A, en Reparto: porcentajes que sumen 100 entre todos (60/40 si son dos), guardar y volver a abrir | Quedan guardados | Al crear un hogar con varias personas no dejó seguir con más ni con menos de 100 (mismo control). Falta guardarlo desde Reparto |
 | 8 | B mira Configuración | No ve Reparto, Invitaciones ni Período | |
 | 9 | B cambia su nombre en Mi perfil; A sale de la app y vuelve a Miembros | A ve el nombre nuevo | |
 | 10 | A, en Medios de pago: una tarjeta con cierre y vencimiento según un resumen real del banco, y la abre | Propone tres resúmenes. Anotar si coinciden con los del banco | |
