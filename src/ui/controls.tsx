@@ -47,9 +47,15 @@ export function Button({ label, onPress, disabled = false }: { label: string; on
   );
 }
 
-export function LinkButton({ label, onPress }: { label: string; onPress: () => void }) {
+export function LinkButton({ label, onPress, disabled = false }: { label: string; onPress: () => void; disabled?: boolean }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={styles.link}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={[styles.link, disabled && styles.disabled]}
+    >
       <Text style={styles.linkText}>{label}</Text>
     </Pressable>
   );
@@ -65,6 +71,18 @@ export function Row({ label, detail, onPress }: { label: string; detail?: string
       </View>
       <Text style={styles.help}>›</Text>
     </Pressable>
+  );
+}
+
+/** Una fila que solo informa. */
+export function InfoRow({ label, detail }: { label: string; detail?: string }) {
+  return (
+    <View style={styles.row}>
+      <View style={styles.fill}>
+        <Text style={styles.rowLabel}>{label}</Text>
+        {detail && <Text style={styles.help}>{detail}</Text>}
+      </View>
+    </View>
   );
 }
 

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useSession } from '@/features/auth/SessionProvider';
@@ -6,6 +6,7 @@ import { fetchMyProfile, myProfileKey, setMyProfile, type Profile } from '@/feat
 import { es } from '@/i18n/es';
 import { Button, Chips, ErrorText, Field, Help, Screen } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
+import { useSave } from '@/ui/useSave';
 
 const VISIBILITIES = [
   { value: 'open', label: es.onboarding.visibilityOpen },
@@ -18,16 +19,9 @@ const NOTIFICATIONS = [
 
 function ProfileForm({ initial }: { initial: Profile }) {
   const router = useRouter();
-  const queryClient = useQueryClient();
   const [profile, setProfile] = useState(initial);
   const update = (change: Partial<Profile>) => setProfile((current) => ({ ...current, ...change }));
-  const save = useMutation({
-    mutationFn: setMyProfile,
-    onSuccess: async () => {
-      await queryClient.invalidateQueries();
-      router.back();
-    },
-  });
+  const save = useSave(setMyProfile, () => router.back());
   return (
     <>
       <Field label={es.onboarding.displayName} value={profile.displayName} maxLength={40} onChangeText={(displayName) => update({ displayName })} />

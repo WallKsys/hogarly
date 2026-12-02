@@ -1,13 +1,17 @@
 import { useRouter } from 'expo-router';
 import { SignOutButton } from '@/features/auth/SignOutButton';
+import { useMembers } from '@/features/members/useMembers';
 import { es } from '@/i18n/es';
 import { Row, Screen } from '@/ui/controls';
 
 export default function Settings() {
   const router = useRouter();
+  const { isAdmin } = useMembers();
   return (
     <Screen title={es.settings.title}>
       <Row label={es.settings.profile} onPress={() => router.push('/configuracion/perfil')} />
+      <Row label={es.members.title} onPress={() => router.push('/configuracion/miembros')} />
+      {isAdmin && <Row label={es.split.title} onPress={() => router.push('/configuracion/reparto')} />}
       <SignOutButton />
     </Screen>
   );

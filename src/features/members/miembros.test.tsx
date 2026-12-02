@@ -1,0 +1,113 @@
+import { fireEvent, screen } from '@testing-library/react-native';
+import Miembro from '../../../app/configuracion/miembro/[id]';
+import Miembros from '../../../app/configuracion/miembros';
+import Reparto from '../../../app/configuracion/reparto';
+import { useSession } from '@/features/auth/SessionProvider';
+import {
+  addUnconnectedMember, deactivateMember, enableFund, fetchMemberResources, fetchMembers, setHouseholdSplit, updateMember,
+} from '@/features/members/api';
+import type { Member } from '@/features/members/members';
+import { es } from '@/i18n/es';
+import { renderScreen } from '@/test/renderScreen';
+
+jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/features/auth/SessionProvider', () => ({ useSession: jest.fn() }));
+jest.mock('@/features/members/api', () => ({
+  ...jest.requireActual('@/features/members/api'),
+  fetchMembers: jest.fn(), addUnconnectedMember: jest.fn(), updateMember: jest.fn(), setHouseholdSplit: jest.fn(),
+  deactivateMember: jest.fn(), enableFund: jest.fn(), fetchMemberResources: jest.fn(),
+}));
+
+const ana: Member = { id: 'ana', name: 'Ana', kind: 'person', userId: 'u1', role: 'admin', guardianId: null, weight: 60 };
+const beto: Member = { id: 'beto', name: 'Beto', kind: 'person', userId: 'u2', role: 'member', guardianId: null, weight: 40 };
+const abuela: Member = { id: 'abuela', name: 'Abuela', kind: 'person', userId: null, role: 'member', guardianId: 'ana', weight: 0 };
+const household = (members: Member[], basis: 'equal' | 'percentage' = 'percentage') =>
+  jest.mocked(fetchMembers).mockResolvedValue({ basis, members });
+const asUser = (userId: string) => jest.mocked(useSession).mockReturnValue({ status: 'signed-in', userId, retry: async () => {} });
+const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
+const openMember = (id: string) => renderScreen(Miembros, { 'miembro/[id]': Miembro }, `/miembro/${id}`);
+
+beforeEach(() => {
+  jest.useFakeTimers();
+  jest.clearAllMocks();
+  asUser('u1');
+  household([ana, beto, abuela]);
+  jest.mocked(fetchMemberResources).mockResolvedValue([]);
+  for (const write of [addUnconnectedMember, updateMember, setHouseholdSplit, deactivateMember, enableFund]) {
+    jest.mocked(write as () => Promise<void>).mockResolvedValue();
+  }
+});
+
+test('la lista muestra roles y responsables, y se agrega a alguien sin la app', async () => {
+  await renderScreen(Miembros);
+  expect(await screen.findByText(es.members.guardedBy('Ana'))).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText(es.members.newName), 'Nene');
+  await press(es.onboarding.addMember);
+  expect(jest.mocked(addUnconnectedMember).mock.calls[0]?.[0]).toEqual({ name: 'Nene', guardianId: 'ana' });
+});
+
+test('un miembro común ve la lista y no puede cambiarla', async () => {
+  asUser('u2');
+  await renderScreen(Miembros);
+  expect(await screen.findByText('Abuela')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: es.onboarding.addMember })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Abuela' })).toBeNull();
+});
+
+test('el último administrador no muestra "Quitar rol"', async () => {
+  await openMember('ana');
+  expect(await screen.findByLabelText(es.onboarding.memberName)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: es.members.dropAdmin })).toBeNull();
+});
+
+test('con dos administradores sí, y lo manda', async () => {
+  household([ana, { ...beto, role: 'admin' }]);
+  await openMember('beto');
+  await press(es.members.dropAdmin);
+  expect(jest.mocked(updateMember).mock.calls[0]?.[0]).toEqual({ id: 'beto', name: 'Beto', role: 'member', guardianId: null });
+});
+
+test('con parte en el reparto, explica por qué no puede salir', async () => {
+  await openMember('beto');
+  expect(await screen.findByText(es.members.blockers.share)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: es.members.remove })).toBeNull();
+});
+
+test('antes de sacar a alguien muestra lo que se archiva y pide confirmar', async () => {
+  jest.mocked(fetchMemberResources).mockResolvedValue([{ id: 'p1', name: 'Banco', usedBy: ['Ana'] }]);
+  household([{ ...ana, weight: 100 }, { ...beto, weight: 0 }]);
+  await openMember('beto');
+  await press(es.members.remove);
+  expect(await screen.findByText(/Banco/)).toBeTruthy();
+  expect(screen.getByText(es.members.usedBy('Ana'))).toBeTruthy();
+  expect(deactivateMember).not.toHaveBeenCalled();
+  await press(es.members.confirmRemove);
+  expect(jest.mocked(deactivateMember).mock.calls[0]?.[0]).toEqual({ id: 'beto', guardianId: 'ana', archive: true });
+});
+
+test('si no se pudieron leer sus recursos, no deja confirmar', async () => {
+  jest.mocked(fetchMemberResources).mockRejectedValue(new Error('Network request failed'));
+  household([{ ...ana, weight: 100 }, { ...beto, weight: 0 }]);
+  await openMember('beto');
+  await press(es.members.remove);
+  expect(await screen.findByRole('button', { name: es.offline.retry })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: es.members.confirmRemove })).toBeNull();
+});
+
+test('el reparto no se guarda con 60/30 y sí con 60/40', async () => {
+  household([ana, beto]);
+  await renderScreen(Reparto);
+  await fireEvent.changeText(await screen.findByLabelText('Beto %'), '30');
+  expect(screen.getByRole('button', { name: es.settings.save })).toBeDisabled();
+  await fireEvent.changeText(screen.getByLabelText('Beto %'), '40');
+  await press(es.settings.save);
+  expect(jest.mocked(setHouseholdSplit).mock.calls[0]?.[0]).toEqual({
+    basis: 'percentage', values: [{ memberId: 'ana', value: 6000 }, { memberId: 'beto', value: 4000 }],
+  });
+});
+
+test('una persona sola no elige reparto', async () => {
+  household([{ ...ana, weight: 1 }], 'equal');
+  await renderScreen(Reparto);
+  expect(await screen.findByText(es.split.alone)).toBeTruthy();
+});
