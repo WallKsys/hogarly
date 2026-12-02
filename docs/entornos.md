@@ -37,7 +37,7 @@ En curso desde el 2026-12-02, con un solo celular Android. Compilación de desar
 |---|---|
 | Dos cuentas entran | Sí, en el mismo celular |
 | Cada una crea su hogar | Sí |
-| Ninguna ve el otro | La segunda cuenta vio "Crear hogar" y nada del primero. Falta en dos celulares a la vez |
+| Ninguna ve el otro | Sí, también con dos cuentas en dos celulares a la vez |
 | Cerrar y reabrir mantiene la sesión | Sí, también forzando el cierre |
 | Cancelar el ingreso no rompe | Sí |
 | En modo avión se ve "Reintentar" y no "Crear hogar" | Sí, con la compilación autónoma hecha en la Mac y el cierre forzado; "Reintentar" vuelve al hogar al recuperar la red |
@@ -52,7 +52,7 @@ Pendiente. Con dos celulares Android (A administra, B se suma), la compilación 
 
 | # | Qué hacer | Qué tiene que pasar | Resultado |
 |---|---|---|---|
-| 0 | A en Cueva3 y B en otro hogar (otra cuenta), a la vez | Ninguno ve nada del otro (cierra el pendiente de la fase 1) | |
+| 0 | A en Cueva3 y B en otro hogar (otra cuenta), a la vez | Ninguno ve nada del otro (cierra el pendiente de la fase 1) | Sí: cada cuenta ve solo su hogar |
 | 1 | B sale de su hogar, siendo su único registrado: Configuración → Salir del hogar | Pide escribir el nombre. Con el nombre mal no deja; bien escrito lo borra y B ve la creación del hogar | |
 | 2 | A, en Miembros: "Agregar a alguien sin la app", con el nombre de B | Aparece en la lista: "Sin la app · responde…" | |
 | 3 | A, en Invitaciones: email de Google de B y, en "¿Es alguien que ya está en la lista?", su perfil | Queda "Pendiente" | |
