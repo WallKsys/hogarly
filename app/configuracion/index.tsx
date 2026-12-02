@@ -13,6 +13,8 @@ export default function Settings() {
       <Row label={es.members.title} onPress={() => router.push('/configuracion/miembros')} />
       {isAdmin && <Row label={es.split.title} onPress={() => router.push('/configuracion/reparto')} />}
       {isAdmin && <Row label={es.invitations.title} onPress={() => router.push('/configuracion/invitaciones')} />}
+      {isAdmin && <Row label={es.settings.period} onPress={() => router.push('/configuracion/periodo')} />}
+      <Row label={es.categories.title} onPress={() => router.push('/configuracion/categorias')} />
       <Row label={es.leave.title} onPress={() => router.push('/configuracion/salir')} />
       <SignOutButton />
     </Screen>

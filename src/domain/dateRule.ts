@@ -44,3 +44,13 @@ export function todayIn(timeZone: string, now: Date = new Date()): LocalDate {
   const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
+
+export function addDays(date: LocalDate, days: number): LocalDate {
+  return toLocalDate(toMs(date) + days * DAY_MS);
+}
+
+/** Como private.add_cycle: empieza donde termina el anterior y dura al menos 15 días. */
+export function nextPeriod(rule: DateRule, currentEndsOn: LocalDate): { startsOn: LocalDate; endsOn: LocalDate } {
+  const startsOn = addDays(currentEndsOn, 1);
+  return { startsOn, endsOn: addDays(nextOccurrence(rule, addDays(startsOn, 14)), -1) };
+}

@@ -613,6 +613,9 @@ isOneToOne: false
 "set_my_profile":
 { Args: { "p_display_name": string,"p_notifications": boolean,"p_visibility": Database["public"]['Enums']["visibility"] }; Returns: undefined
                            },
+"set_period_rule":
+{ Args: { "p_rule": Json }; Returns: undefined
+                           },
 "update_member":
 { Args: { "p_display_name": string,"p_guardian": string,"p_member": string,"p_role": Database["public"]['Enums']["member_role"] }; Returns: undefined
                            }
