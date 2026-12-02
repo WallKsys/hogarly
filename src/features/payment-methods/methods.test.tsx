@@ -346,3 +346,18 @@ test('quien administra no ve esa aclaración', async () => {
   await screen.findByRole('button', { name: 'Visa' });
   expect(screen.queryByText(es.methods.ownOnly)).toBeNull();
 });
+
+test('en la lista se ve la tarjeta que usa cada uno, aunque pague otro', async () => {
+  asBeto();
+  jest.mocked(fetchMethods).mockResolvedValue([{ ...visa, cards: [extra, { ...extra, id: 'c2', holderId: 'ana', label: 'Titular' }] }]);
+  await renderScreen(Medios);
+  expect(await screen.findByText(`${es.methods.paidBy('Ana')} · ${es.methods.yourCards(['Extra'])}`)).toBeTruthy();
+  expect(screen.queryByText(/Titular/)).toBeNull();
+});
+
+test('si usa varias, se ven todas', async () => {
+  asBeto();
+  jest.mocked(fetchMethods).mockResolvedValue([{ ...visa, cards: [extra, { ...extra, id: 'c2', label: null }] }]);
+  await renderScreen(Medios);
+  expect(await screen.findByText(`${es.methods.paidBy('Ana')} · Tus tarjetas: Extra, ${es.methods.unnamedCard}`)).toBeTruthy();
+});

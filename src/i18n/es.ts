@@ -118,6 +118,7 @@ export const es = {
     firstPeriod: 'El próximo resumen cuenta en',
     samePeriod: 'El período en que cierra',
     nextPeriod: 'El período siguiente',
+    yourCards: (names: string[]) => `${names.length === 1 ? 'Tu tarjeta' : 'Tus tarjetas'}: ${names.join(', ')}`,
     ownOnly: 'Podés cambiar los que pagás vos.',
     cards: '¿Quiénes la usan?',
     cardHolder: '¿Quién la usa?',
