@@ -43,5 +43,5 @@ En curso desde el 2026-12-02, con un solo celular Android. Compilación de desar
 | En modo avión se ve "Reintentar" y no "Crear hogar" | Sí, con la compilación autónoma hecha en la Mac y el cierre forzado; "Reintentar" vuelve al hogar al recuperar la red |
 | Doble toque en "Crear hogar" deja un solo hogar | Sí: el botón se apaga al primer toque |
 | El teclado no tapa los campos ni "Crear hogar" con varios miembros | Sí, con 4 personas y una tercera cuenta, en la compilación de desarrollo |
-| Abrir en modo avión después de más de una hora | |
+| Abrir en modo avión después de más de una hora | Sí |
 | Con el celular en modo oscuro se lee todo | Sí: la app queda clara, sin cambios. El modo oscuro no está hecho |
