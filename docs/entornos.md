@@ -34,13 +34,13 @@ En curso desde el 2026-12-02, con un solo celular Android y la compilación de d
 
 | Caso | Resultado |
 |---|---|
-| Dos cuentas entran | Una entró con Google (confirmado en la base). Falta la segunda |
-| Cada una crea su hogar | Una lo creó: 1 hogar, 1 administrador, 8 categorías, Efectivo y 1 período. Falta la segunda |
-| Ninguna ve el otro | |
-| Cerrar y reabrir mantiene la sesión | |
-| Cancelar el ingreso no rompe | |
+| Dos cuentas entran | Sí, en el mismo celular |
+| Cada una crea su hogar | Sí |
+| Ninguna ve el otro | La segunda cuenta vio "Crear hogar" y nada del primero. Falta en dos celulares a la vez |
+| Cerrar y reabrir mantiene la sesión | Sí, también forzando el cierre |
+| Cancelar el ingreso no rompe | Sí |
 | En modo avión se ve "Reintentar" y no "Crear hogar" | |
-| Doble toque en "Crear hogar" deja un solo hogar | |
+| Doble toque en "Crear hogar" deja un solo hogar | Sí: el botón se apaga al primer toque |
 | El teclado no tapa los campos ni "Crear hogar" con varios miembros | |
 | Abrir en modo avión después de más de una hora | |
-| Con el celular en modo oscuro se lee todo | |
+| Con el celular en modo oscuro se lee todo | Sí: la app queda clara, sin cambios. El modo oscuro no está hecho |
