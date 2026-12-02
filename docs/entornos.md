@@ -52,7 +52,8 @@ Pendiente. Con dos celulares Android (A administra, B se suma), la compilación 
 
 | # | Qué hacer | Qué tiene que pasar | Resultado |
 |---|---|---|---|
-| 1 | B entra con su cuenta de Google, sin invitación | Ve la creación del hogar y nada del hogar de A (cierra el pendiente de la fase 1) | |
+| 0 | A en Cueva3 y B en otro hogar (otra cuenta), a la vez | Ninguno ve nada del otro (cierra el pendiente de la fase 1) | |
+| 1 | B sale de su hogar, siendo su único registrado: Configuración → Salir del hogar | Pide escribir el nombre. Con el nombre mal no deja; bien escrito lo borra y B ve la creación del hogar | |
 | 2 | A, en Miembros: "Agregar a alguien sin la app", con el nombre de B | Aparece en la lista: "Sin la app · responde…" | |
 | 3 | A, en Invitaciones: email de Google de B y, en "¿Es alguien que ya está en la lista?", su perfil | Queda "Pendiente" | |
 | 4 | B toca "Buscar una invitación" | Ve "Te invitaron", con quién invita y a qué hogar | |
@@ -65,3 +66,11 @@ Pendiente. Con dos celulares Android (A administra, B se suma), la compilación 
 | 11 | A corrige la fecha de uno y confirma otro | Quedan como "Confirmado" | |
 | 12 | A agrega una tarjeta adicional para B, la abre, cambia el nombre y la guarda | Se ve el cambio | |
 | 13 | B, con la app cerrada del todo, la vuelve a abrir | Sigue en el hogar, sin volver a ingresar | |
+
+Con la **misma cuenta** en los dos celulares (después de lo anterior):
+
+| # | Qué hacer | Qué tiene que pasar | Resultado |
+|---|---|---|---|
+| 14 | Entrar con la cuenta de A también en el otro celular | Los dos quedan adentro, en el mismo hogar | |
+| 15 | En uno, cambiar el nombre en Mi perfil; en el otro, salir de la app y volver a Miembros | Se ve el nombre nuevo | |
+| 16 | Cerrar la sesión en uno solo | Ese vuelve al ingreso; el otro sigue adentro, también al cerrarlo y abrirlo | |
