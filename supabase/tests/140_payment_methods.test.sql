@@ -63,15 +63,15 @@ select pg_temp.m('10'), id, pg_temp.m('c1'), current_date + 33, current_date + 4
 create temp table confirmed_before as select closes_on, due_on from public.card_statements where payment_method_id = (select id from r where k = 'visa') and status = 'confirmed';
 grant select on confirmed_before to authenticated;
 select tests.as_user(pg_temp.u('a1'));
-select lives_ok($$select pg_temp.guardar(id => (select id from r where k = 'visa'), name => 'Visa', closing => '{"kind":"day_of_month","day":12}')$$, 'cambia la regla de cierre');
+select lives_ok($$select pg_temp.guardar(id => (select id from r where k = 'visa'), name => 'Visa propia', closing => '{"kind":"day_of_month","day":12}')$$, 'cambia la regla de cierre');
 select results_eq($$select closes_on, due_on from public.card_statements where payment_method_id = (select id from r where k = 'visa') and status = 'confirmed'$$,
                   $$select closes_on, due_on from confirmed_before$$, 'el confirmado no se toca');
 select ok((select extract(day from closes_on) = 12 and closes_on - (select closes_on from confirmed_before) >= 15 and cycle_id = pg_temp.m('c1')
              from public.card_statements where payment_method_id = (select id from r where k = 'visa') and status = 'estimated'),
           'el estimado se vuelve a fechar, en su período');
-select lives_ok($$select pg_temp.guardar(id => (select id from r where k = 'visa'), name => 'Visa', closing => null, due => null)$$, 'deja de tener cierre');
+select lives_ok($$select pg_temp.guardar(id => (select id from r where k = 'visa'), name => 'Visa propia', closing => null, due => null)$$, 'deja de tener cierre');
 select is((select string_agg(status::text, ',') from public.card_statements where payment_method_id = (select id from r where k = 'visa')), 'confirmed', 'se van los estimados y queda el confirmado');
-select lives_ok($$select pg_temp.guardar(id => (select id from r where k = 'visa'), name => 'Visa', first_on => null, off => null)$$, 'al volver a tener cierre sigue desde el confirmado');
+select lives_ok($$select pg_temp.guardar(id => (select id from r where k = 'visa'), name => 'Visa propia', first_on => null, off => null)$$, 'al volver a tener cierre sigue desde el confirmado');
 select lives_ok($$select pg_temp.guardar(id => (select id from r where k = 'deb'), name => 'Débito', first_on => current_date + 5)$$, 'a uno sin resúmenes se le agrega cierre');
 select is((select count(*) from public.card_statements where payment_method_id = (select id from r where k = 'deb')), 1::bigint, 'y crea el primero');
 select throws_ok($$select pg_temp.guardar(id => (select id from r where k = 'deb'), payer => null)$$, '23514', null, 'no se le puede sacar el pagador');

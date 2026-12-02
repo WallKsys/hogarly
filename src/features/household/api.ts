@@ -1,4 +1,3 @@
-import { todayIn } from '@/domain/dateRule';
 import { toRpcParams, type Draft } from '@/features/household/onboarding';
 import { supabase } from '@/lib/supabase';
 
@@ -21,12 +20,10 @@ export async function createHousehold(d: Draft): Promise<string> {
 }
 
 export async function fetchHouseholdSummary(householdId: string) {
-  const household = await supabase.from('households').select('name, time_zone').eq('id', householdId).single();
+  const household = await supabase.from('households').select('name').eq('id', householdId).single();
   if (household.error) throw household.error;
-  const today = todayIn(household.data.time_zone);
   const [cycle, members] = await Promise.all([
-    supabase.from('billing_cycles').select('starts_on, ends_on').eq('household_id', householdId)
-      .lte('starts_on', today).gte('ends_on', today).maybeSingle(),
+    supabase.rpc('current_period').single(),
     supabase.from('household_members').select('id, display_name').eq('household_id', householdId)
       .eq('status', 'active').order('created_at').order('display_name'),
   ]);

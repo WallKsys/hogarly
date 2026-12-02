@@ -594,6 +594,11 @@ isOneToOne: false
 "create_invitation":
 { Args: { "p_email": string,"p_member": string,"p_role": Database["public"]['Enums']["member_role"] }; Returns: string
                            },
+"current_period":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "ends_on": string,"starts_on": string
+            }[]
+                           },
 "deactivate_member":
 { Args: { "p_archive": boolean,"p_guardian": string,"p_member": string }; Returns: undefined
                            },
