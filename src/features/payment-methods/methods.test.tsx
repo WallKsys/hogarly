@@ -5,7 +5,7 @@ import { useSession } from '@/features/auth/SessionProvider';
 import { fetchPeriodSettings } from '@/features/household/period';
 import { fetchMembers } from '@/features/members/api';
 import type { Member } from '@/features/members/members';
-import { archiveMethod, fetchMethods, saveCard, saveMethod, type Method } from '@/features/payment-methods/api';
+import { archiveCard, archiveMethod, fetchMethods, saveCard, saveMethod, type Method } from '@/features/payment-methods/api';
 import { es } from '@/i18n/es';
 import { renderScreen } from '@/test/renderScreen';
 
@@ -15,7 +15,7 @@ jest.mock('@/features/members/api', () => ({ ...jest.requireActual('@/features/m
 jest.mock('@/features/household/period', () => ({ ...jest.requireActual('@/features/household/period'), fetchPeriodSettings: jest.fn() }));
 jest.mock('@/features/payment-methods/api', () => ({
   ...jest.requireActual('@/features/payment-methods/api'),
-  fetchMethods: jest.fn(), saveMethod: jest.fn(), saveCard: jest.fn(), archiveMethod: jest.fn(),
+  fetchMethods: jest.fn(), saveMethod: jest.fn(), saveCard: jest.fn(), archiveMethod: jest.fn(), archiveCard: jest.fn(),
 }));
 
 jest.mock('@/features/payment-methods/statements', () => ({
@@ -49,6 +49,7 @@ beforeEach(() => {
   jest.mocked(saveMethod).mockResolvedValue('nuevo');
   jest.mocked(saveCard).mockResolvedValue();
   jest.mocked(archiveMethod).mockResolvedValue();
+  jest.mocked(archiveCard).mockResolvedValue();
 });
 
 test('la lista muestra quién paga', async () => {
@@ -116,11 +117,56 @@ test('agrega una tarjeta y archiva con confirmación', async () => {
   await fireEvent.changeText(await screen.findByLabelText(es.methods.cardLabel), 'Adicional');
   await choose('Beto', 1);
   await press(es.methods.addCard);
-  expect(jest.mocked(saveCard).mock.calls[0]?.[0]).toEqual({ id: null, methodId: 'visa', holderId: 'beto', label: 'Adicional' });
+  expect(jest.mocked(saveCard).mock.calls[0]?.[0]).toEqual({
+    id: null, methodId: 'visa', holderId: 'beto', label: 'Adicional', splitMode: null, assignedId: null,
+  });
   await press(es.methods.archive);
   expect(archiveMethod).not.toHaveBeenCalled();
   await press(es.methods.confirmArchive);
   expect(jest.mocked(archiveMethod).mock.calls[0]?.[0]).toBe('visa');
+});
+
+test('una primera fecha que ya pasó no se guarda', async () => {
+  await openMethod('nuevo');
+  await fireEvent.changeText(await screen.findByLabelText(es.methods.name), 'Visa 2');
+  await choose('Ana');
+  await choose(es.methods.withStatement);
+  await choose(es.dateRule.manual, 0);
+  await fireEvent.changeText(screen.getByLabelText(es.methods.firstClosing), '20/12/2025');
+  expect(screen.getByRole('button', { name: es.settings.save })).toBeDisabled();
+});
+
+const extra = { id: 'c1', holderId: 'beto', label: 'Extra', splitMode: 'ask_always' as const, assignedId: null };
+
+test('una tarjeta se abre, cambia de titular y conserva su reparto', async () => {
+  jest.mocked(fetchMethods).mockResolvedValue([{ ...visa, cards: [extra] }]);
+  await openMethod('visa');
+  await press('Extra');
+  await choose('Ana', 1);
+  await fireEvent.changeText(screen.getAllByLabelText(es.methods.cardLabel)[0]!, 'De Ana');
+  await press(es.methods.saveCard);
+  expect(jest.mocked(saveCard).mock.calls[0]?.[0]).toEqual({
+    id: 'c1', methodId: 'visa', holderId: 'ana', label: 'De Ana', splitMode: 'ask_always', assignedId: null,
+  });
+});
+
+test('una tarjeta se archiva con confirmación', async () => {
+  jest.mocked(fetchMethods).mockResolvedValue([{ ...visa, cards: [extra] }]);
+  await openMethod('visa');
+  await press('Extra');
+  await press(es.methods.archiveCard);
+  expect(archiveCard).not.toHaveBeenCalled();
+  await press(es.methods.confirmArchive);
+  expect(jest.mocked(archiveCard).mock.calls[0]?.[0]).toBe('c1');
+});
+
+test('un medio repetido se explica y no se pierde lo escrito', async () => {
+  jest.mocked(saveMethod).mockRejectedValue({ code: '23505' });
+  await openMethod('nuevo');
+  await fireEvent.changeText(await screen.findByLabelText(es.methods.name), 'Visa');
+  await press(es.settings.save);
+  expect(await screen.findByText(es.settings.repeated)).toBeTruthy();
+  expect(screen.getByLabelText(es.methods.name).props.value).toBe('Visa');
 });
 
 test('un miembro común ve los medios y no los cambia', async () => {

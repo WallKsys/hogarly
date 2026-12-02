@@ -1,13 +1,23 @@
 -- Invitaciones sin enlace y salida del hogar.
 
--- Mi email, solo si está confirmado. Sale de la cuenta, nunca de un parámetro.
+-- Email verificado por Google. No el de auth.users: ese se podría cambiar según cómo esté
+-- configurado el ingreso, y abriría una invitación ajena.
+create function private.google_email(p_user uuid)
+returns text language sql stable security definer set search_path = '' as $$
+  select lower(btrim(i.identity_data ->> 'email'))
+    from auth.identities i
+   where i.user_id = p_user and i.provider = 'google' and (i.identity_data ->> 'email_verified')::boolean
+   order by i.last_sign_in_at desc nulls last limit 1;
+$$;
+
+-- Mi email. Sale de la cuenta, nunca de un parámetro.
 create function private.my_email()
 returns text language plpgsql stable security definer set search_path = '' as $$
 begin
   if auth.uid() is null then
     raise exception 'Hace falta iniciar sesión' using errcode = '28000';
   end if;
-  return (select lower(btrim(u.email)) from auth.users u where u.id = auth.uid() and u.email_confirmed_at is not null);
+  return private.google_email(auth.uid());
 end $$;
 
 create function private.check_claimable(m public.household_members)
@@ -31,13 +41,17 @@ begin
   if p_member is not null then
     perform private.check_claimable(private.my_household_member(p_member));
   end if;
-  if exists (select 1 from public.household_members m join auth.users u on u.id = m.user_id
-              where m.household_id = hh and m.status = 'active' and lower(btrim(u.email)) = v_email) then
+  if exists (select 1 from public.household_members m
+              where m.household_id = hh and m.status = 'active' and private.google_email(m.user_id) = v_email) then
     raise exception 'Esa persona ya está en el hogar' using errcode = '23505';
   end if;
   update public.household_invitations i set revoked_at = now()
    where i.household_id = hh and i.email = v_email
      and i.accepted_at is null and i.revoked_at is null and i.expires_at <= now();
+  -- Un perfil lo reclama una sola persona: la invitación nueva reemplaza a la de otro email.
+  update public.household_invitations i set revoked_at = now()
+   where i.household_id = hh and i.member_id = p_member and i.email <> v_email
+     and i.accepted_at is null and i.revoked_at is null;
   insert into public.household_invitations (household_id, email, member_id, role, created_by_member_id)
   values (hh, v_email, p_member, p_role, me)
   returning id into new_id;
@@ -155,7 +169,7 @@ begin
 end $$;
 
 revoke all on function
-  private.my_email(), private.check_claimable(public.household_members),
+  private.google_email(uuid), private.my_email(), private.check_claimable(public.household_members),
   public.create_invitation(text, public.member_role, uuid), public.revoke_invitation(uuid),
   public.preview_invitation(), public.accept_invitation(uuid), public.leave_household(text, uuid[], boolean)
 from public, anon, authenticated;

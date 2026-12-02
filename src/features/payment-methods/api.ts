@@ -3,7 +3,8 @@ import type { Database } from '@/lib/database.types';
 import { supabase } from '@/lib/supabase';
 
 export type SplitMode = Database['public']['Enums']['split_mode'];
-export type Card = { id: string; holderId: string; label: string | null };
+/** `splitMode` en `null`: el del medio. */
+export type Card = { id: string; holderId: string; label: string | null; splitMode: SplitMode | null; assignedId: string | null };
 export type Method = {
   id: string;
   name: string;
@@ -29,7 +30,7 @@ export const methodsKey = (userId: string | null) => ['payment-methods', userId]
 export async function fetchMethods(): Promise<Method[]> {
   const [methods, cards, statements] = await Promise.all([
     supabase.from('payment_methods').select('*').is('archived_at', null).order('created_at').order('name'),
-    supabase.from('payment_cards').select('id, payment_method_id, holder_member_id, label').is('archived_at', null).order('id'),
+    supabase.from('payment_cards').select('id, payment_method_id, holder_member_id, label, split_mode, assigned_member_id').is('archived_at', null).order('id'),
     supabase.from('card_statements').select('payment_method_id'),
   ]);
   if (methods.error) throw methods.error;
@@ -45,7 +46,7 @@ export async function fetchMethods(): Promise<Method[]> {
     closing: m.closing_rule as AnyDateRule | null,
     due: m.due_rule as AnyDateRule | null,
     hasStatements: statements.data.some((s) => s.payment_method_id === m.id),
-    cards: cards.data.filter((c) => c.payment_method_id === m.id).map((c) => ({ id: c.id, holderId: c.holder_member_id, label: c.label })),
+    cards: cards.data.filter((c) => c.payment_method_id === m.id).map((c) => ({ id: c.id, holderId: c.holder_member_id, label: c.label, splitMode: c.split_mode, assignedId: c.assigned_member_id })),
   }));
 }
 
@@ -69,15 +70,22 @@ export async function saveMethod(m: MethodDraft): Promise<string> {
   return data;
 }
 
-export async function saveCard(c: { id: string | null; methodId: string; holderId: string; label: string }): Promise<void> {
+export type CardDraft = Omit<Card, 'id' | 'label'> & { id: string | null; methodId: string; label: string };
+
+export async function saveCard(c: CardDraft): Promise<void> {
   const { error } = await supabase.rpc('save_card', {
     p_id: nullable(c.id),
     p_method: c.methodId,
     p_holder: c.holderId,
     p_label: c.label,
-    p_split_mode: nullable<SplitMode>(null),
-    p_assigned: nullable<string>(null),
+    p_split_mode: nullable(c.splitMode),
+    p_assigned: nullable(c.assignedId),
   });
+  if (error) throw error;
+}
+
+export async function archiveCard(id: string): Promise<void> {
+  const { error } = await supabase.rpc('archive_card', { p_id: id });
   if (error) throw error;
 }
 

@@ -1,5 +1,5 @@
 import { supabase } from '@/lib/supabase';
-import { acceptInvitation } from '@/features/invitations/api';
+import { acceptInvitation, leaveHousehold } from '@/features/invitations/api';
 import { fetchMyHouseholdId } from '@/features/household/api';
 
 jest.mock('@/lib/supabase', () => ({ supabase: { rpc: jest.fn() } }));
@@ -17,4 +17,18 @@ test('si ya había entrado y se perdió la respuesta, entra a su hogar', async (
 test('otro error se lanza', async () => {
   rpc.mockResolvedValue({ data: null, error: { code: 'P0002' } });
   await expect(acceptInvitation('i1')).rejects.toMatchObject({ code: 'P0002' });
+});
+
+const leave = () => leaveHousehold({ confirmName: 'Casa', successors: [], archive: false });
+
+test('si ya había salido y se perdió la respuesta, salió', async () => {
+  rpc.mockResolvedValue({ error: { code: '28000' } });
+  jest.mocked(fetchMyHouseholdId).mockResolvedValue(null);
+  await expect(leave()).resolves.toBeUndefined();
+});
+
+test('si sigue en el hogar, el error se lanza', async () => {
+  rpc.mockResolvedValue({ error: { code: '28000' } });
+  jest.mocked(fetchMyHouseholdId).mockResolvedValue('h1');
+  await expect(leave()).rejects.toMatchObject({ code: '28000' });
 });

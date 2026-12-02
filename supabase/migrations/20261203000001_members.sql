@@ -44,6 +44,12 @@ begin
   perform private.require_admin();
   hh := private.my_household_id();
   perform private.check_guardian(p_guardian);
+  -- Un reintento después de una respuesta perdida no agrega a la misma persona dos veces.
+  if exists (select 1 from public.household_members m
+              where m.household_id = hh and m.status = 'active' and m.kind = 'person' and m.user_id is null
+                and lower(m.display_name) = lower(btrim(p_display_name))) then
+    raise exception 'Ya hay alguien con ese nombre' using errcode = '23505';
+  end if;
   insert into public.household_members (household_id, guardian_member_id, display_name, split_weight)
   select hh, p_guardian, btrim(p_display_name), case h.split_basis when 'percentage' then 0 else 1 end
     from public.households h where h.id = hh

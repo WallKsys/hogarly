@@ -579,6 +579,9 @@ isOneToOne: false
 "add_unconnected_member":
 { Args: { "p_display_name": string,"p_guardian": string }; Returns: string
                            },
+"archive_card":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
 "archive_payment_method":
 { Args: { "p_id": string }; Returns: undefined
                            },
@@ -604,6 +607,9 @@ isOneToOne: false
 { Args: { "p_member"?: string }; Returns: {
               "other_member_id": string,"owed_minor": number
             }[]
+                           },
+"prepare_statements":
+{ Args: { "p_method": string }; Returns: undefined
                            },
 "preview_invitation":
 { Args: Record<PropertyKey, never>; Returns: {

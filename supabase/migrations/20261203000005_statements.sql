@@ -66,7 +66,16 @@ begin
   raise exception 'La fecha está demasiado lejos' using errcode = 'datetime_field_overflow';
 end $$;
 
--- Resumen de mi hogar, si puedo confirmarlo: quien paga la cuenta, su responsable o un administrador.
+-- Fecha los resúmenes de una cuenta quien la paga, su responsable o un administrador.
+create function private.check_can_date(p_payer uuid)
+returns void language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not private.is_admin() and not coalesce(p_payer = any (private.my_represented_ids()), false) then
+    raise exception 'Solo el titular, su responsable o un administrador' using errcode = '42501';
+  end if;
+end $$;
+
+-- Resumen de mi hogar, si puedo fecharlo.
 create function private.my_statement(p_statement uuid)
 returns public.card_statements language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -81,10 +90,27 @@ begin
     raise exception 'El resumen no existe' using errcode = 'P0002';
   end if;
   select p.payer_member_id into payer from public.payment_methods p where p.id = s.payment_method_id;
-  if not private.is_admin() and not coalesce(payer = any (private.my_represented_ids()), false) then
-    raise exception 'Solo el titular, su responsable o un administrador' using errcode = '42501';
-  end if;
+  perform private.check_can_date(payer);
   return s;
+end $$;
+
+-- Deja al menos tres resúmenes por vencer, para poder confirmarlos o corregirlos.
+create function public.prepare_statements(p_method uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  m       public.payment_methods;
+  v_today date;
+  v_last  date;
+begin
+  perform private.require_member();
+  perform 1 from public.households h where h.id = private.my_household_id() for update;
+  m := private.my_payment_method(p_method);
+  perform private.check_can_date(m.payer_member_id);
+  v_today := private.household_today(m.household_id);
+  while (select count(*) from public.card_statements s where s.payment_method_id = m.id and s.due_on >= v_today) < 3 loop
+    select max(s.closes_on) into v_last from public.card_statements s where s.payment_method_id = m.id;
+    perform private.ensure_statement(m.id, v_last + 1);
+  end loop;
 end $$;
 
 create function public.confirm_statement(p_statement uuid)
@@ -120,6 +146,7 @@ end $$;
 
 revoke all on function
   private.previous_statement(jsonb, jsonb, date, date), private.ensure_statement(uuid, date), private.my_statement(uuid),
+  private.check_can_date(uuid), public.prepare_statements(uuid),
   public.confirm_statement(uuid), public.set_statement_dates(uuid, date, date)
 from public, anon, authenticated;
-grant execute on function public.confirm_statement(uuid), public.set_statement_dates(uuid, date, date) to authenticated;
+grant execute on function public.prepare_statements(uuid), public.confirm_statement(uuid), public.set_statement_dates(uuid, date, date) to authenticated;

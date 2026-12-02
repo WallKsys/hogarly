@@ -6,19 +6,15 @@ import { useSession } from '@/features/auth/SessionProvider';
 import { fetchPeriodSettings, periodKey } from '@/features/household/period';
 import { canConfirmFor, type Member } from '@/features/members/members';
 import { useMembers } from '@/features/members/useMembers';
-import { archiveMethod, fetchMethods, methodsKey, saveCard, saveMethod, type Method, type SplitMode } from '@/features/payment-methods/api';
+import { archiveCard, archiveMethod, fetchMethods, methodsKey, saveCard, saveMethod, type Card, type Method, type SplitMode } from '@/features/payment-methods/api';
 import { StatementList } from '@/features/payment-methods/StatementList';
 import { es } from '@/i18n/es';
-import { Button, Chips, ErrorText, Field, Help, InfoRow, Label, LinkButton, Screen } from '@/ui/controls';
+import { Button, Chips, ErrorText, Field, Help, Label, LinkButton, Row, Screen, YES_NO } from '@/ui/controls';
 import { defaultRule, StatementRulePicker } from '@/ui/DateRulePicker';
 import { QueryStatus } from '@/ui/QueryStatus';
-import { useSave } from '@/ui/useSave';
+import { saveErrorText, useSave } from '@/ui/useSave';
 
 const NONE = '';
-const YES_NO = [
-  { value: 'on', label: es.settings.on },
-  { value: 'off', label: es.settings.off },
-] as const;
 const SPLIT_MODES: { value: SplitMode; label: string }[] = [
   { value: 'household_rule', label: es.methods.householdRule },
   { value: 'assigned_to_member', label: es.methods.assigned },
@@ -69,7 +65,8 @@ function MethodForm({ method, members, today }: { method: Method | null; members
   const due = form.payerId === NONE ? null : form.due;
   const asksFirst = closing !== null && !method?.hasStatements;
   const firstClosesOn = !closing ? null : closing.kind === 'manual' ? parseDate(form.firstText) : nextOccurrence(closing, today);
-  const ready = form.name.trim() !== '' && (!asksFirst || firstClosesOn !== null);
+  const firstIsPast = asksFirst && firstClosesOn !== null && firstClosesOn < today;
+  const ready = form.name.trim() !== '' && (!asksFirst || (firstClosesOn !== null && !firstIsPast));
 
   return (
     <>
@@ -114,8 +111,9 @@ function MethodForm({ method, members, today }: { method: Method | null; members
       {asksFirst && closing?.kind === 'manual' && (
         <Field label={es.methods.firstClosing} value={form.firstText} onChangeText={(firstText) => update({ firstText })} maxLength={10} />
       )}
+      <ErrorText>{firstIsPast ? es.methods.firstClosingPast : undefined}</ErrorText>
       {asksFirst && <Chips label={es.methods.firstPeriod} options={OFFSETS} value={form.offset} onChange={(offset) => update({ offset })} />}
-      <ErrorText>{save.isError ? es.settings.failed : undefined}</ErrorText>
+      <ErrorText>{saveErrorText(save.error)}</ErrorText>
       <Button
         label={es.settings.save}
         disabled={save.isPending || !ready}
@@ -136,20 +134,66 @@ function MethodForm({ method, members, today }: { method: Method | null; members
   );
 }
 
+function EditCard({ card, methodId, people, onClose }: { card: Card; methodId: string; people: Member[]; onClose: () => void }) {
+  const [holderId, setHolderId] = useState(card.holderId);
+  const [label, setLabel] = useState(card.label ?? '');
+  const [archiving, setArchiving] = useState(false);
+  const save = useSave(saveCard, onClose);
+  const archive = useSave(archiveCard, onClose);
+  const busy = save.isPending || archive.isPending;
+  const error = saveErrorText(save.error ?? archive.error);
+  if (archiving) {
+    return (
+      <>
+        <Help>{es.methods.archiveCardHelp}</Help>
+        <ErrorText>{error}</ErrorText>
+        <Button label={es.methods.confirmArchive} disabled={busy} onPress={() => archive.mutate(card.id)} />
+        <LinkButton label={es.settings.cancel} onPress={() => setArchiving(false)} />
+      </>
+    );
+  }
+  return (
+    <>
+      <Chips label={es.methods.cardHolder} options={asOptions(people)} value={holderId} onChange={setHolderId} />
+      <Field label={es.methods.cardLabel} value={label} onChangeText={setLabel} maxLength={40} />
+      <ErrorText>{error}</ErrorText>
+      <Button
+        label={es.methods.saveCard}
+        disabled={busy}
+        onPress={() => save.mutate({ id: card.id, methodId, holderId, label, splitMode: card.splitMode, assignedId: card.assignedId })}
+      />
+      <LinkButton label={es.methods.archiveCard} disabled={busy} onPress={() => setArchiving(true)} />
+      <LinkButton label={es.settings.cancel} onPress={onClose} />
+    </>
+  );
+}
+
 function Cards({ method, people, me }: { method: Method; people: Member[]; me: Member }) {
   const [holderId, setHolderId] = useState(me.id);
   const [label, setLabel] = useState('');
+  const [editing, setEditing] = useState<string | null>(null);
   const save = useSave(saveCard, () => setLabel(''));
   return (
     <>
       <Label>{es.methods.cards}</Label>
-      {method.cards.map((card) => (
-        <InfoRow key={card.id} label={card.label ?? es.methods.cards} detail={people.find((m) => m.id === card.holderId)?.name} />
+      {method.cards.map((card) => editing === card.id ? (
+        <EditCard key={card.id} card={card} methodId={method.id} people={people} onClose={() => setEditing(null)} />
+      ) : (
+        <Row
+          key={card.id}
+          label={card.label ?? es.methods.unnamedCard}
+          detail={people.find((m) => m.id === card.holderId)?.name}
+          onPress={() => setEditing(card.id)}
+        />
       ))}
       <Chips label={es.methods.cardHolder} options={asOptions(people)} value={holderId} onChange={setHolderId} />
       <Field label={es.methods.cardLabel} value={label} onChangeText={setLabel} maxLength={40} />
-      <ErrorText>{save.isError ? es.settings.failed : undefined}</ErrorText>
-      <LinkButton label={es.methods.addCard} disabled={save.isPending} onPress={() => save.mutate({ id: null, methodId: method.id, holderId, label })} />
+      <ErrorText>{saveErrorText(save.error)}</ErrorText>
+      <LinkButton
+        label={es.methods.addCard}
+        disabled={save.isPending}
+        onPress={() => save.mutate({ id: null, methodId: method.id, holderId, label, splitMode: null, assignedId: null })}
+      />
     </>
   );
 }
@@ -188,7 +232,7 @@ export default function MethodScreen() {
   return (
     <Screen title={title}>
       {isAdmin && <MethodForm key={id} method={method} members={query.data.members} today={period.data.today} />}
-      {method?.closing && method.due && <StatementList methodId={method.id} closing={method.closing} due={method.due} today={period.data.today} />}
+      {method?.closing && method.due && <StatementList methodId={method.id} today={period.data.today} />}
       {isAdmin && method && <Cards method={method} people={query.data.members.filter((m) => m.kind === 'person')} me={me} />}
       {isAdmin && method && <Archive method={method} />}
     </Screen>

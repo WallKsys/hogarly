@@ -1,5 +1,5 @@
 begin;
-select plan(49);
+select plan(56);
 select tests.seed_home();
 create function pg_temp.m(k text) returns uuid language sql immutable as $$select (k || '000000-0000-0000-0000-000000000000')::uuid$$;
 create function pg_temp.u(k text) returns uuid language sql immutable as $$select ('00000000-0000-0000-0000-0000000000' || k)::uuid$$;
@@ -35,6 +35,7 @@ select throws_ok($$select pg_temp.guardar(payer => null)$$, '23514', null, 'el e
 select throws_ok($$select pg_temp.guardar(first_on => null)$$, '22023', null, 'con cierre hace falta la primera fecha');
 select throws_ok($$select pg_temp.guardar(off => 9::smallint)$$, '22023', null, 'y un período cercano');
 select throws_ok($$select pg_temp.guardar(id => pg_temp.m('ff'))$$, 'P0002', null, 'un medio inexistente');
+select throws_ok($$select pg_temp.guardar(name => ' visa ')$$, '23505', null, 'repetir el pedido no lo duplica');
 select throws_ok($$select pg_temp.guardar(name => '  ')$$, '23514', null, 'sin nombre');
 select is((select count(*) from public.payment_methods), 1::bigint, 'nada quedó a medias');
 
@@ -83,6 +84,15 @@ select throws_ok($$select public.save_card(null, (select id from r where k = 'vi
 select lives_ok($$insert into r select 'card', public.save_card(null, (select id from r where k = 'visa'), pg_temp.m('1b'), ' Adicional ', null, null)$$, 'crea la de Beto');
 select lives_ok($$select public.save_card((select id from r where k = 'card'), (select id from r where k = 'visa'), pg_temp.m('1a'), 'Mía', 'ask_always', null)$$, 'y la cambia');
 select throws_ok($$select public.save_card((select id from r where k = 'card'), (select id from r where k = 'deb'), pg_temp.m('1a'), 'Mía', null, null)$$, '22023', null, 'pero no de medio');
+select throws_ok($$select public.save_card(null, (select id from r where k = 'visa'), pg_temp.m('1a'), 'mía', null, null)$$, '23505', null, 'repetir el pedido no la duplica');
+select lives_ok($$insert into r select 'vieja', public.save_card(null, (select id from r where k = 'visa'), pg_temp.m('1a'), 'Vieja', null, null)$$, 'otra con otro nombre, sí');
+select tests.as_user(pg_temp.u('b1'));
+select throws_ok($$select public.archive_card((select id from r where k = 'vieja'))$$, '42501', null, 'un miembro común no la archiva');
+select tests.as_user(pg_temp.u('f1'));
+select throws_ok($$select public.archive_card((select id from r where k = 'vieja'))$$, 'P0002', null, 'ni otro hogar');
+select tests.as_user(pg_temp.u('a1'));
+select lives_ok($$select public.archive_card((select id from r where k = 'vieja'))$$, 'se archiva sola');
+select is((select string_agg(label, ',') from public.payment_cards where archived_at is null), 'Mía', 'sin tocar las demás');
 
 -- Archivar
 select tests.as_user(pg_temp.u('f1'));

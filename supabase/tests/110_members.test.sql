@@ -1,5 +1,5 @@
 begin;
-select plan(54);
+select plan(55);
 select tests.seed_home();
 -- Atajos: Z completa los prefijos 1a, 1b, …
 create function pg_temp.m(k text) returns uuid language sql immutable as $$select (k || '000000-0000-0000-0000-000000000000')::uuid$$;
@@ -26,6 +26,7 @@ select tests.as_user('00000000-0000-0000-0000-0000000000a1');
 select lives_ok($$select tests.run($q$select public.add_unconnected_member(' Nene ', pg_temp.m('1b'))$q$)$$, 'agrega a Nene a cargo de Beto');
 select is((select display_name || '/' || split_weight || '/' || guardian_member_id from public.household_members where display_name = 'Nene'),
           'Nene/1.00/' || pg_temp.m('1b'), 'en partes iguales participa');
+select throws_ok($$select public.add_unconnected_member('nene', pg_temp.m('1a'))$$, '23505', null, 'repetir el pedido no lo duplica');
 select throws_ok($$select public.add_unconnected_member('X', pg_temp.m('1d'))$$, '23514', null, 'el responsable tiene que ser registrado');
 select throws_ok($$select public.add_unconnected_member('X', pg_temp.m('1e'))$$, '23514', null, 'el fondo no es responsable');
 select throws_ok($$select public.add_unconnected_member('X', pg_temp.m('2f'))$$, 'P0002', null, 'un responsable de otro hogar no existe');

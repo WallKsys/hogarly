@@ -1,11 +1,14 @@
+import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { formatPercent, type SplitBasis } from '@/domain/split';
+import { useSession } from '@/features/auth/SessionProvider';
+import { fetchSettlement, setSettlement, settlementKey } from '@/features/household/settlement';
 import { setHouseholdSplit } from '@/features/members/api';
 import type { Member } from '@/features/members/members';
 import { useMembers } from '@/features/members/useMembers';
 import { es } from '@/i18n/es';
-import { ErrorText, Help, Screen } from '@/ui/controls';
+import { Chips, ErrorText, Help, Screen, YES_NO } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { SplitEditor, type SplitRow } from '@/ui/SplitEditor';
 import { useSave } from '@/ui/useSave';
@@ -39,6 +42,25 @@ function SplitForm({ basis: initialBasis, people }: { basis: SplitBasis; people:
   );
 }
 
+function Settlement() {
+  const { userId } = useSession();
+  const query = useQuery({ queryKey: settlementKey(userId), queryFn: fetchSettlement });
+  const save = useSave(setSettlement);
+  if (query.data === undefined) return <QueryStatus query={query} />;
+  const enabled = save.isPending ? save.variables : query.data;
+  return (
+    <>
+      <Chips
+        label={es.settings.settlement}
+        options={YES_NO}
+        value={enabled ? 'on' : 'off'}
+        onChange={(value) => !save.isPending && (value === 'on') !== enabled && save.mutate(value === 'on')}
+      />
+      <ErrorText>{save.isError ? es.settings.failed : undefined}</ErrorText>
+    </>
+  );
+}
+
 export default function SplitScreen() {
   const { query, isAdmin } = useMembers();
   const people = query.data?.members.filter((m) => m.kind === 'person') ?? [];
@@ -46,8 +68,12 @@ export default function SplitScreen() {
     <Screen title={es.split.title}>
       {!query.data ? <QueryStatus query={query} />
         : !isAdmin ? <Help>{es.members.unavailable}</Help>
-        : people.length === 1 ? <Help>{es.split.alone}</Help>
-        : <SplitForm basis={query.data.basis} people={people} />}
+        : (
+          <>
+            <Settlement />
+            {people.length === 1 ? <Help>{es.split.alone}</Help> : <SplitForm basis={query.data.basis} people={people} />}
+          </>
+        )}
     </Screen>
   );
 }

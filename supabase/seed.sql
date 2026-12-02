@@ -14,6 +14,8 @@ begin
   for i in 1 .. 10 loop
     insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data)
     values (u[i], 'seed' || i || '@example.test', now(), jsonb_build_object('full_name', 'Persona ' || i));
+    insert into auth.identities (provider_id, user_id, provider, identity_data)
+    values ('seed' || i, u[i], 'google', jsonb_build_object('sub', 'seed' || i, 'email', 'seed' || i || '@example.test', 'email_verified', true));
   end loop;
 
   -- 1. Pareja con tarjetas y adicionales: personas 1 y 2.

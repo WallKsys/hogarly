@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { SignOutButton } from '@/features/auth/SignOutButton';
-import { acceptInvitation, type MyInvitation } from '@/features/invitations/api';
-import { myHouseholdKey } from '@/features/household/useMyHousehold';
+import { acceptInvitation, myInvitationsKey, type MyInvitation } from '@/features/invitations/api';
+import { changeMyHousehold } from '@/features/household/useMyHousehold';
 import { es } from '@/i18n/es';
 import { Button, ErrorText, Help, LinkButton, Screen } from '@/ui/controls';
 
@@ -13,10 +13,9 @@ export function Invited({ userId, invitations, onCreateMine }: {
   const queryClient = useQueryClient();
   const accept = useMutation({
     mutationFn: acceptInvitation,
-    onSuccess: async (householdId) => {
-      await queryClient.cancelQueries({ queryKey: myHouseholdKey(userId) });
-      queryClient.setQueryData(myHouseholdKey(userId), householdId);
-    },
+    onSuccess: (householdId) => changeMyHousehold(queryClient, userId, householdId),
+    // Puede haberse anulado y hecho otra.
+    onError: () => void queryClient.invalidateQueries({ queryKey: myInvitationsKey(userId) }),
   });
   return (
     <Screen title={es.invitations.invitedTitle}>

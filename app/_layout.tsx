@@ -48,8 +48,8 @@ function Routes() {
   const session = useSession();
   const membership = useMyHousehold(session.userId);
   const withoutHousehold = membership.status === 'ready' && membership.householdId === null;
-  const invitations = useMyInvitations(session.userId, withoutHousehold);
   const [createMine, setCreateMine] = useState(false);
+  const invitations = useMyInvitations(session.userId, withoutHousehold, createMine);
   const route = nextRoute(session.status, membership, invitationState());
 
   function invitationState(): Invitations {

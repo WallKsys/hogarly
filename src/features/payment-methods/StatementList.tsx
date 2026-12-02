@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { parseDate, type AnyDateRule, type LocalDate } from '@/domain/dateRule';
+import { parseDate, type LocalDate } from '@/domain/dateRule';
 import { confirmStatement, fetchStatements, setStatementDates, statementsKey, upcoming, type Statement } from '@/features/payment-methods/statements';
 import { es } from '@/i18n/es';
 import { formatDate } from '@/i18n/format';
-import { Button, ErrorText, Field, InfoRow, Label, LinkButton, Row } from '@/ui/controls';
+import { Button, ErrorText, Field, Label, LinkButton, Row } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
 
@@ -35,18 +35,17 @@ function EditStatement({ id, statement, onClose }: { id: string; statement: Stat
   );
 }
 
-export function StatementList({ methodId, closing, due, today }: { methodId: string; closing: AnyDateRule; due: AnyDateRule; today: LocalDate }) {
+export function StatementList({ methodId, today }: { methodId: string; today: LocalDate }) {
   const query = useQuery({ queryKey: statementsKey(methodId), queryFn: () => fetchStatements(methodId) });
   const [editing, setEditing] = useState<string | null>(null);
   if (!query.data) return <QueryStatus query={query} />;
   return (
     <>
       <Label>{es.statements.title}</Label>
-      {upcoming(closing, due, query.data, today).map((statement) => {
+      {upcoming(query.data, today).map((statement) => {
         const { id } = statement;
         const label = es.statements.closes(formatDate(statement.closesOn), formatDate(statement.dueOn));
         const detail = statement.confirmed ? es.statements.confirmed : es.statements.estimated;
-        if (id === null) return <InfoRow key={statement.closesOn} label={label} detail={detail} />;
         return editing === id
           ? <EditStatement key={id} id={id} statement={statement} onClose={() => setEditing(null)} />
           : <Row key={id} label={label} detail={detail} onPress={() => setEditing(id)} />;

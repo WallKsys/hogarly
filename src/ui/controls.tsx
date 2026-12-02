@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { es } from '@/i18n/es';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 const COLORS = { ink: '#111', soft: '#555', line: '#c9c9c9', brand: '#1f5f4a', error: '#b3261e' };
@@ -115,6 +116,11 @@ export function Field({ label, error, ...input }: FieldProps) {
     </View>
   );
 }
+
+export const YES_NO = [
+  { value: 'on', label: es.settings.on },
+  { value: 'off', label: es.settings.off },
+] as const;
 
 /** Pastillas: se elige una ahí mismo. */
 export function Chips<T extends string | number>({ label, options, value, onChange }: {

@@ -119,6 +119,11 @@ begin
   end if;
 
   if p_id is null then
+    -- Un reintento después de una respuesta perdida no lo crea dos veces.
+    if exists (select 1 from public.payment_methods p
+                where p.household_id = hh and p.archived_at is null and lower(p.name) = lower(btrim(p_name))) then
+      raise exception 'Ya hay un medio con ese nombre' using errcode = '23505';
+    end if;
     insert into public.payment_methods (household_id, name, payer_member_id, default_split_mode, assigned_member_id,
                                         allows_installments, closing_rule, due_rule)
     values (hh, btrim(p_name), p_payer, p_split_mode, p_assigned, p_installments, p_closing_rule, p_due_rule)
@@ -169,6 +174,11 @@ begin
     perform private.check_active_person(p_assigned);
   end if;
   if p_id is null then
+    if exists (select 1 from public.payment_cards c
+                where c.payment_method_id = m.id and c.archived_at is null and c.holder_member_id = p_holder
+                  and lower(c.label) is not distinct from lower(v_label)) then
+      raise exception 'Esa tarjeta ya está' using errcode = '23505';
+    end if;
     insert into public.payment_cards (household_id, payment_method_id, holder_member_id, label, split_mode, assigned_member_id)
     values (m.household_id, m.id, p_holder, v_label, p_split_mode, p_assigned)
     returning id into new_id;
@@ -188,6 +198,17 @@ begin
   return p_id;
 end $$;
 
+create function public.archive_card(p_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.require_admin();
+  update public.payment_cards c set archived_at = coalesce(c.archived_at, now())
+   where c.id = p_id and c.household_id = private.my_household_id();
+  if not found then
+    raise exception 'La tarjeta no existe' using errcode = 'P0002';
+  end if;
+end $$;
+
 create function public.archive_payment_method(p_id uuid)
 returns void language plpgsql security definer set search_path = '' as $$
 declare
@@ -203,9 +224,9 @@ revoke all on function
   private.next_statement(jsonb, jsonb, date, date), private.first_due(jsonb, date), private.check_active_person(uuid),
   private.my_payment_method(uuid), private.redate_statements(public.payment_methods),
   public.save_payment_method(uuid, text, uuid, public.split_mode, uuid, boolean, jsonb, jsonb, date, smallint),
-  public.save_card(uuid, uuid, uuid, text, public.split_mode, uuid), public.archive_payment_method(uuid)
+  public.save_card(uuid, uuid, uuid, text, public.split_mode, uuid), public.archive_payment_method(uuid), public.archive_card(uuid)
 from public, anon, authenticated;
 grant execute on function
   public.save_payment_method(uuid, text, uuid, public.split_mode, uuid, boolean, jsonb, jsonb, date, smallint),
-  public.save_card(uuid, uuid, uuid, text, public.split_mode, uuid), public.archive_payment_method(uuid)
+  public.save_card(uuid, uuid, uuid, text, public.split_mode, uuid), public.archive_payment_method(uuid), public.archive_card(uuid)
 to authenticated;

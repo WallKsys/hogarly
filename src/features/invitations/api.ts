@@ -49,5 +49,8 @@ export async function leaveHousehold(l: { confirmName: string | null; successors
     p_successors: l.successors,
     p_archive: l.archive,
   });
-  if (error) throw error;
+  if (!error) return;
+  // Un reintento después de una respuesta perdida: ya había salido.
+  if (error.code === '28000' && (await fetchMyHouseholdId()) === null) return;
+  throw error;
 }

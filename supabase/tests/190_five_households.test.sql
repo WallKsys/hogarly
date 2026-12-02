@@ -22,6 +22,7 @@ create temp table r (k text, id uuid);
 grant all on r to authenticated;
 insert into auth.users (id, email, email_confirmed_at)
 select pg_temp.u(n), 'cinco' || n || '@example.test', now() from generate_series(1, 10) n;
+do $$ begin perform tests.google(pg_temp.u(n)) from generate_series(1, 10) n; end $$;
 
 -- 1. Pareja con tarjetas y adicionales
 select tests.as_user(pg_temp.u(1));

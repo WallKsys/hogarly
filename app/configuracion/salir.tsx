@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useSession } from '@/features/auth/SessionProvider';
-import { myHouseholdKey } from '@/features/household/useMyHousehold';
+import { changeMyHousehold } from '@/features/household/useMyHousehold';
 import { leaveHousehold } from '@/features/invitations/api';
 import { fetchMemberResources, type Household } from '@/features/members/api';
 import { exitBlockers, type Member } from '@/features/members/members';
@@ -16,12 +16,7 @@ function useLeave() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: leaveHousehold,
-    onSuccess: async () => {
-      await queryClient.cancelQueries();
-      // Nada del hogar anterior queda en memoria, y las invitaciones se vuelven a consultar.
-      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== myHouseholdKey(userId)[0] });
-      queryClient.setQueryData(myHouseholdKey(userId), null);
-    },
+    onSuccess: () => changeMyHousehold(queryClient, userId, null),
   });
 }
 

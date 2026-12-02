@@ -15,6 +15,7 @@ import { signOut } from '@/features/auth/api';
 import { useSession } from '@/features/auth/SessionProvider';
 import { createHousehold, fetchHouseholdSummary, fetchMyHouseholdId } from '@/features/household/api';
 import { acceptInvitation, fetchMyInvitations } from '@/features/invitations/api';
+import { fetchMembers } from '@/features/members/api';
 import { es } from '@/i18n/es';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
@@ -54,6 +55,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   session.mockReturnValue({ status: 'signed-in', userId: 'u1', retry: async () => {} });
   invitations.mockResolvedValue([]);
+  jest.mocked(fetchMembers).mockResolvedValue({ name: 'Casa', basis: 'equal', members: [] });
   jest.mocked(fetchHouseholdSummary).mockResolvedValue({
     name: 'Casa de prueba', cycle: { starts_on: '2026-11-25', ends_on: '2026-12-24' }, members: [{ id: 'm1', display_name: 'Ana' }],
   });
@@ -292,4 +294,55 @@ test('volver a la app no saca de la creación aunque haya una invitación nueva'
   invitations.mockResolvedValue([fromAna]);
   await returnToApp();
   expect(screen.getByText(es.onboarding.householdTitle)).toBeTruthy();
+});
+
+test('al volver a la app, "Te invitaron" muestra la invitación vigente', async () => {
+  householdId.mockResolvedValue(null);
+  invitations.mockResolvedValue([fromAna]);
+  await open();
+  await screen.findByText(es.invitations.from('Ana', 'Casa de Ana'));
+  invitations.mockResolvedValue([{ id: 'i2', householdName: 'Casa de Eva', invitedBy: 'Eva' }]);
+  await returnToApp();
+  await screen.findByText(es.invitations.from('Eva', 'Casa de Eva'));
+  await press(es.invitations.accept);
+  expect(jest.mocked(acceptInvitation).mock.calls[0]?.[0]).toBe('i2');
+});
+
+test('si falla entrar, se vuelven a leer las invitaciones', async () => {
+  householdId.mockResolvedValue(null);
+  invitations.mockResolvedValue([fromAna]);
+  jest.mocked(acceptInvitation).mockRejectedValueOnce({ code: 'P0002' });
+  await open();
+  await screen.findByText(es.invitations.from('Ana', 'Casa de Ana'));
+  invitations.mockResolvedValue([{ ...fromAna, id: 'i2' }]);
+  await press(es.invitations.accept);
+  expect(await screen.findByText(es.invitations.acceptFailed)).toBeTruthy();
+  await press(es.invitations.accept);
+  expect(jest.mocked(acceptInvitation).mock.calls.map(([id]) => id)).toEqual(['i1', 'i2']);
+});
+
+test('a quien sacan del hogar le aparece la invitación nueva, no la que ya usó', async () => {
+  householdId.mockResolvedValue(null);
+  invitations.mockResolvedValue([fromAna]);
+  jest.mocked(acceptInvitation).mockImplementation(async () => {
+    householdId.mockResolvedValue('h1');
+    return 'h1';
+  });
+  await open();
+  await press(es.invitations.accept);
+  await screen.findByText('Casa de prueba');
+  householdId.mockResolvedValue(null);
+  invitations.mockResolvedValue([{ id: 'i2', householdName: 'Casa de Eva', invitedBy: 'Eva' }]);
+  await returnToApp();
+  expect(await screen.findByText(es.invitations.from('Eva', 'Casa de Eva'))).toBeTruthy();
+  expect(screen.queryByText(es.invitations.from('Ana', 'Casa de Ana'))).toBeNull();
+});
+
+test('quien administra lo ve al abrir la app', async () => {
+  householdId.mockResolvedValue('h1');
+  jest.mocked(fetchMembers).mockResolvedValue({
+    name: 'Casa', basis: 'equal', members: [{ id: 'm1', name: 'Ana', kind: 'person', userId: 'u1', role: 'admin', guardianId: null, weight: 1 }],
+  });
+  await open();
+  expect(await screen.findByText(es.home.administers)).toBeTruthy();
 });

@@ -1,11 +1,13 @@
 begin;
-select plan(57);
+select plan(62);
 select tests.seed_home();
-update auth.users set email_confirmed_at = now();
 insert into auth.users (id, email, email_confirmed_at) values
   ('00000000-0000-0000-0000-0000000000d1', 'Dani@Example.test', now()),
   ('00000000-0000-0000-0000-0000000000d2', 'eva@example.test', now()),
-  ('00000000-0000-0000-0000-0000000000d3', 'sin-confirmar@example.test', null);
+  ('00000000-0000-0000-0000-0000000000d3', 'sin-confirmar@example.test', now());
+do $$ begin
+  perform tests.google(u.id, u.email not like 'sin-%') from auth.users u where u.id::text like '00000000-0000-0000-0000-0000000000%';
+end $$;
 create function pg_temp.m(k text) returns uuid language sql immutable as $$select (k || '000000-0000-0000-0000-000000000000')::uuid$$;
 create function pg_temp.u(k text) returns uuid language sql immutable as $$select ('00000000-0000-0000-0000-0000000000' || k)::uuid$$;
 create temp table inv (k text, id uuid);
@@ -64,11 +66,11 @@ select ok((select revoked_at is not null from public.household_invitations where
 -- Aceptar reclamando un perfil
 select tests.as_owner();
 update public.households set default_visibility = 'private' where id = pg_temp.m('10');
-update auth.users set email_confirmed_at = null where id = pg_temp.u('d1');
+do $$ begin perform tests.google(pg_temp.u('d1'), false); end $$;
 select tests.as_user(pg_temp.u('d1'));
 select throws_ok($$select public.accept_invitation((select id from inv where k = 'dani2'))$$, 'P0002', null, 'sin email confirmado no se acepta');
 select tests.as_owner();
-update auth.users set email_confirmed_at = now() where id = pg_temp.u('d1');
+do $$ begin perform tests.google(pg_temp.u('d1')); end $$;
 select tests.as_user(pg_temp.u('d1'));
 select lives_ok($$select tests.run($q$select public.accept_invitation((select id from inv where k = 'dani2'))$q$)$$, 'Dani acepta');
 select ok((select guardian_member_id is null from public.household_members where id = pg_temp.m('1d')), 'el perfil de Abuela ya no tiene responsable');
@@ -77,6 +79,31 @@ select is((select user_id || '/' || visibility || '/' || display_name || '/' || 
 select throws_ok($$select public.accept_invitation((select id from inv where k = 'dani2'))$$, '23505', null, 'ya tiene hogar');
 select tests.as_user(pg_temp.u('d3'));
 select is((select count(*) from public.preview_invitation()), 0::bigint, 'un email sin confirmar no ve nada');
+
+-- El email que vale es el de Google, no el de la cuenta
+select tests.as_user(pg_temp.u('a1'));
+insert into inv select 'ajena', public.create_invitation('ajena@example.test', 'member', null);
+select tests.as_owner();
+update auth.users set email = 'ajena@example.test' where id = pg_temp.u('d2');
+insert into auth.identities (provider_id, user_id, provider, identity_data)
+values ('mail-d2', pg_temp.u('d2'), 'email', '{"sub":"mail-d2","email":"ajena@example.test","email_verified":true}');
+select tests.as_user(pg_temp.u('d2'));
+select is((select count(*) from public.preview_invitation()), 0::bigint, 'cambiar el email de la cuenta no abre una invitación ajena');
+select throws_ok($$select public.accept_invitation((select id from inv where k = 'ajena'))$$, 'P0002', null, 'ni deja aceptarla');
+select tests.as_owner();
+update auth.users set email = 'eva@example.test' where id = pg_temp.u('d2');
+delete from auth.identities where provider_id = 'mail-d2';
+
+-- Un perfil tiene una sola invitación pendiente
+select tests.as_user(pg_temp.u('a1'));
+insert into inv select 'nene', public.add_unconnected_member('Nene', pg_temp.m('1a'));
+insert into inv select 'mal', public.create_invitation('mal@example.test', 'member', (select id from inv where k = 'nene'));
+select lives_ok($$insert into inv select 'bien', public.create_invitation('bien@example.test', 'member', (select id from inv where k = 'nene'))$$, 'se corrige el email de quien reclama a Nene');
+select ok((select revoked_at is not null from public.household_invitations where id = (select id from inv where k = 'mal')), 'y la anterior queda anulada');
+select ok((select revoked_at is null from public.household_invitations where id = (select id from inv where k = 'ajena')), 'sin tocar las demás');
+select tests.as_owner();
+delete from public.household_invitations where id in (select id from inv where k in ('mal', 'bien'));
+delete from public.household_members where id = (select id from inv where k = 'nene');
 
 -- Aceptar sin reclamar, como administrador
 select tests.as_user(pg_temp.u('a1'));

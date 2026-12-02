@@ -6,6 +6,7 @@ import { useSession } from '@/features/auth/SessionProvider';
 import {
   addUnconnectedMember, deactivateMember, enableFund, fetchMemberResources, fetchMembers, setHouseholdSplit, updateMember,
 } from '@/features/members/api';
+import { fetchSettlement, setSettlement } from '@/features/household/settlement';
 import type { Member } from '@/features/members/members';
 import { es } from '@/i18n/es';
 import { renderScreen } from '@/test/renderScreen';
@@ -16,6 +17,10 @@ jest.mock('@/features/members/api', () => ({
   ...jest.requireActual('@/features/members/api'),
   fetchMembers: jest.fn(), addUnconnectedMember: jest.fn(), updateMember: jest.fn(), setHouseholdSplit: jest.fn(),
   deactivateMember: jest.fn(), enableFund: jest.fn(), fetchMemberResources: jest.fn(),
+}));
+
+jest.mock('@/features/household/settlement', () => ({
+  ...jest.requireActual('@/features/household/settlement'), fetchSettlement: jest.fn(), setSettlement: jest.fn(),
 }));
 
 const ana: Member = { id: 'ana', name: 'Ana', kind: 'person', userId: 'u1', role: 'admin', guardianId: null, weight: 60 };
@@ -33,7 +38,8 @@ beforeEach(() => {
   asUser('u1');
   household([ana, beto, abuela]);
   jest.mocked(fetchMemberResources).mockResolvedValue([]);
-  for (const write of [addUnconnectedMember, updateMember, setHouseholdSplit, deactivateMember, enableFund]) {
+  jest.mocked(fetchSettlement).mockResolvedValue(true);
+  for (const write of [setSettlement, addUnconnectedMember, updateMember, setHouseholdSplit, deactivateMember, enableFund]) {
     jest.mocked(write as () => Promise<void>).mockResolvedValue();
   }
 });
@@ -106,8 +112,28 @@ test('el reparto no se guarda con 60/30 y sí con 60/40', async () => {
   });
 });
 
-test('una persona sola no elige reparto', async () => {
+test('una persona sola no elige reparto, pero puede apagar los saldos', async () => {
   household([{ ...ana, weight: 1 }], 'equal');
   await renderScreen(Reparto);
   expect(await screen.findByText(es.split.alone)).toBeTruthy();
+  await fireEvent.press(await screen.findByRole('radio', { name: es.settings.off }));
+  expect(jest.mocked(setSettlement).mock.calls[0]?.[0]).toBe(false);
+});
+
+test('si falla apagar los saldos, se avisa', async () => {
+  jest.mocked(setSettlement).mockRejectedValue(new Error('Network request failed'));
+  await renderScreen(Reparto);
+  await fireEvent.press(await screen.findByRole('radio', { name: es.settings.off }));
+  expect(await screen.findByText(es.settings.failed)).toBeTruthy();
+});
+
+test('un miembro repetido se explica, y si falla se relee la lista', async () => {
+  jest.mocked(addUnconnectedMember).mockRejectedValue({ code: '23505' });
+  await renderScreen(Miembros);
+  await fireEvent.changeText(await screen.findByLabelText(es.members.newName), 'Abuela');
+  const before = jest.mocked(fetchMembers).mock.calls.length;
+  await press(es.onboarding.addMember);
+  expect(await screen.findByText(es.settings.repeated)).toBeTruthy();
+  expect(screen.getByLabelText(es.members.newName).props.value).toBe('Abuela');
+  expect(jest.mocked(fetchMembers).mock.calls.length).toBeGreaterThan(before);
 });

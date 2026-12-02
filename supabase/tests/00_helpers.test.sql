@@ -22,6 +22,14 @@ begin
   perform set_config('role', 'postgres', true);
 end $$;
 
+-- Cuenta de Google de un usuario, con el email que tiene en auth.users.
+create function tests.google(p_user uuid, p_verified boolean default true) returns void language sql as $$
+  insert into auth.identities (provider_id, user_id, provider, identity_data)
+  select 'google-' || u.id, u.id, 'google', jsonb_build_object('sub', 'google-' || u.id, 'email', u.email, 'email_verified', p_verified)
+    from auth.users u where u.id = p_user
+  on conflict (provider_id, provider) do update set identity_data = excluded.identity_data;
+$$;
+
 -- Ejecuta y fuerza los controles diferidos, que si no correrían recién en el commit.
 create function tests.run(q text) returns void language plpgsql as $$
 begin

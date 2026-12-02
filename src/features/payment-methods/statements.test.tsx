@@ -44,18 +44,15 @@ beforeEach(() => {
   jest.mocked(setStatementDates).mockResolvedValue();
 });
 
-test('completa hasta tres con los que todavía no existen', () => {
+test('muestra los próximos tres por vencer, y todos se abren', async () => {
   const past = { id: 's0', closesOn: '2026-10-20', dueOn: '2026-11-05', confirmed: true };
-  expect(upcoming(visa.closing!, visa.due!, [past, december], '2026-12-02')).toEqual([
-    december,
-    { id: null, closesOn: '2027-01-20', dueOn: '2027-02-05', confirmed: false },
-    { id: null, closesOn: '2027-02-20', dueOn: '2027-03-05', confirmed: false },
-  ]);
-});
-
-test('con un resumen viejo, los calculados empiezan desde hoy', () => {
-  const past = { id: 's0', closesOn: '2026-08-20', dueOn: '2026-09-05', confirmed: true };
-  expect(upcoming(visa.closing!, visa.due!, [past], '2026-12-02').map((s) => s.closesOn)).toEqual(['2026-11-20', '2026-12-20', '2027-01-20']);
+  const later = ['2027-01', '2027-02', '2027-03'].map((m, n) => ({ id: `l${n}`, closesOn: `${m}-20`, dueOn: `${m}-28`, confirmed: false }));
+  jest.mocked(fetchStatements).mockResolvedValue([past, december, ...later]);
+  await open();
+  await screen.findByRole('button', { name: closing });
+  expect(screen.getAllByText(/^Cierra .* vence /)).toHaveLength(3);
+  expect(screen.getByRole('button', { name: es.statements.closes('20 feb 2027', '28 feb 2027') })).toBeTruthy();
+  expect(upcoming([past, december, ...later], '2026-12-02').map((s) => s.id)).toEqual(['s1', 'l0', 'l1']);
 });
 
 test('se confirma uno estimado', async () => {
