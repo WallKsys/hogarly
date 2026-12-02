@@ -1,0 +1,24 @@
+# Dependencias y builds
+node_modules/
+.expo/
+dist/
+out/
+android/
+ios/
+
+# Secretos y configuración local
+.env*
+!.env.example
+*.keystore
+*.jks
+google-services.json
+
+# Supabase
+supabase/.temp/
+supabase/.branches/
+
+# Herramientas
+.superpowers/
+.idea/
+*.iml
+.DS_Store
