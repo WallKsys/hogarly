@@ -4,6 +4,10 @@ export type DateRule =
   | { kind: 'day_of_month'; day: number }
   | { kind: 'week_of_month'; week: '1' | '2' | '3' | '4' | 'last'; weekday: 1 | 2 | 3 | 4 | 5 | 6 | 7 };
 
+/** Las fechas se cargan de a una. Solo para cierres y vencimientos. */
+export type ManualRule = { kind: 'manual' };
+export type AnyDateRule = DateRule | ManualRule;
+
 /** 'YYYY-MM-DD' */
 export type LocalDate = string;
 
@@ -53,4 +57,13 @@ export function addDays(date: LocalDate, days: number): LocalDate {
 export function nextPeriod(rule: DateRule, currentEndsOn: LocalDate): { startsOn: LocalDate; endsOn: LocalDate } {
   const startsOn = addDays(currentEndsOn, 1);
   return { startsOn, endsOn: addDays(nextOccurrence(rule, addDays(startsOn, 14)), -1) };
+}
+
+/** 'DD/MM/AAAA'. `null` si no es una fecha que exista. */
+export function parseDate(text: string): LocalDate | null {
+  const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text.trim());
+  if (!match) return null;
+  const [day, month, year] = match.slice(1).map(Number) as [number, number, number];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? toLocalDate(date.getTime()) : null;
 }

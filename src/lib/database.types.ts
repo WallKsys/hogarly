@@ -579,6 +579,9 @@ isOneToOne: false
 "add_unconnected_member":
 { Args: { "p_display_name": string,"p_guardian": string }; Returns: string
                            },
+"archive_payment_method":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
 "create_household":
 { Args: { "p_cash_name": string,"p_categories": (string)[],"p_currency_code": string,"p_currency_exponent": number,"p_default_visibility": Database["public"]['Enums']["visibility"],"p_display_name": string,"p_my_weight": number,"p_name": string,"p_period_rule": Json,"p_split_basis": Database["public"]['Enums']["split_basis"],"p_time_zone": string,"p_unconnected": Json }; Returns: string
                            },
@@ -606,6 +609,12 @@ isOneToOne: false
                            },
 "revoke_invitation":
 { Args: { "p_invitation": string }; Returns: undefined
+                           },
+"save_card":
+{ Args: { "p_assigned": string,"p_holder": string,"p_id": string,"p_label": string,"p_method": string,"p_split_mode": Database["public"]['Enums']["split_mode"] }; Returns: string
+                           },
+"save_payment_method":
+{ Args: { "p_assigned": string,"p_closing_rule": Json,"p_due_rule": Json,"p_first_closes_on": string,"p_first_cycle_offset": number,"p_id": string,"p_installments": boolean,"p_name": string,"p_payer": string,"p_split_mode": Database["public"]['Enums']["split_mode"] }; Returns: string
                            },
 "set_household_split":
 { Args: { "p_basis": Database["public"]['Enums']["split_basis"],"p_weights": Json }; Returns: undefined
