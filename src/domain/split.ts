@@ -19,3 +19,8 @@ export function checkSplit(basis: SplitBasis, values: number[]): { ok: true } | 
   const remaining = WHOLE - values.reduce((sum, v) => sum + v, 0);
   return remaining === 0 ? { ok: true } : { ok: false, remaining };
 }
+
+/** 3333 → "33,33"; 1000 → "10". */
+export function formatPercent(value: number): string {
+  return String(value / 100).replace('.', ',');
+}

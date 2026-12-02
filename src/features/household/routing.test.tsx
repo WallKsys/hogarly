@@ -1,0 +1,101 @@
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { renderRouter } from 'expo-router/testing-library';
+import RootLayout from '../../../app/_layout';
+import SignIn from '../../../app/(auth)/ingresar';
+import OnboardingLayout from '../../../app/(onboarding)/_layout';
+import Hogar from '../../../app/(onboarding)/hogar';
+import Miembros from '../../../app/(onboarding)/miembros';
+import Periodo from '../../../app/(onboarding)/periodo';
+import TabsLayout from '../../../app/(tabs)/_layout';
+import Home from '../../../app/(tabs)/index';
+import { useSession } from '@/features/auth/SessionProvider';
+import { createHousehold, fetchHouseholdSummary, fetchMyHouseholdId } from '@/features/household/api';
+import { es } from '@/i18n/es';
+
+jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/features/auth/api', () => ({ signInWithGoogle: jest.fn(), signOut: jest.fn() }));
+jest.mock('@/features/auth/SessionProvider', () => ({
+  SessionProvider: ({ children }: { children: unknown }) => children,
+  useSession: jest.fn(),
+}));
+jest.mock('@/features/household/api', () => ({ fetchMyHouseholdId: jest.fn(), fetchHouseholdSummary: jest.fn(), createHousehold: jest.fn() }));
+
+const session = jest.mocked(useSession);
+const householdId = jest.mocked(fetchMyHouseholdId);
+
+async function open() {
+  await renderRouter({
+    _layout: RootLayout,
+    '(auth)/ingresar': SignIn,
+    '(onboarding)/_layout': OnboardingLayout,
+    '(onboarding)/hogar': Hogar,
+    '(onboarding)/miembros': Miembros,
+    '(onboarding)/periodo': Periodo,
+    '(tabs)/_layout': TabsLayout,
+    '(tabs)/index': Home,
+  });
+  await act(async () => {});
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  session.mockReturnValue({ status: 'signed-in', userId: 'u1', retry: async () => {} });
+  jest.mocked(fetchHouseholdSummary).mockResolvedValue({
+    name: 'Casa de prueba', cycle: { starts_on: '2026-11-25', ends_on: '2026-12-24' }, members: [{ id: 'm1', display_name: 'Ana' }],
+  });
+});
+
+test('sin sesión se ve el ingreso', async () => {
+  session.mockReturnValue({ status: 'signed-out', userId: null, retry: async () => {} });
+  await open();
+  expect(await screen.findByText(es.signIn.button)).toBeTruthy();
+});
+
+test('sin hogar se ve la creación', async () => {
+  householdId.mockResolvedValue(null);
+  await open();
+  expect(await screen.findByText(es.onboarding.householdTitle)).toBeTruthy();
+});
+
+test('con hogar se ve el inicio', async () => {
+  householdId.mockResolvedValue('h1');
+  await open();
+  expect(await screen.findByText('Casa de prueba')).toBeTruthy();
+});
+
+test('sin red se ve el reintento, nunca la creación', async () => {
+  session.mockReturnValue({ status: 'offline', userId: null, retry: async () => {} });
+  await open();
+  expect(await screen.findByText(es.offline.retry)).toBeTruthy();
+  expect(screen.queryByText(es.onboarding.householdTitle)).toBeNull();
+});
+
+test('crear el hogar recorre los tres pasos y llega al inicio', async () => {
+  householdId.mockResolvedValue(null);
+  jest.mocked(createHousehold).mockImplementation(async () => {
+    householdId.mockResolvedValue('h1');
+    return 'h1';
+  });
+  await open();
+  const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
+
+  await press(es.onboarding.next);
+  expect(await screen.findByText(es.errors.name)).toBeTruthy();
+
+  await fireEvent.changeText(screen.getByLabelText(es.onboarding.name), 'Casa');
+  await fireEvent.changeText(screen.getByLabelText(es.onboarding.displayName), 'Ana');
+  await fireEvent.changeText(screen.getByLabelText(es.onboarding.currency), 'ars');
+  await press(es.onboarding.next);
+  await screen.findByText(es.onboarding.periodHelp);
+  await fireEvent.press(screen.getByRole('radio', { name: '25' }));
+  await press(es.onboarding.next);
+  await press(es.onboarding.addMember);
+  await fireEvent.changeText(await screen.findByLabelText(es.onboarding.memberName), 'Abuela');
+  await press(es.onboarding.create);
+
+  expect(await screen.findByText('Casa de prueba')).toBeTruthy();
+  expect(jest.mocked(createHousehold).mock.calls[0]?.[0]).toMatchObject({
+    name: 'Casa', displayName: 'Ana', currencyCode: 'ARS', periodRule: { kind: 'day_of_month', day: 25 },
+    basis: 'equal', myValue: 1, unconnected: [{ displayName: 'Abuela', value: 0 }],
+  });
+});

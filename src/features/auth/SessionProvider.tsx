@@ -1,24 +1,39 @@
-import { createContext, use, useEffect, useState, type ReactNode } from 'react';
+import { AuthRetryableFetchError } from '@supabase/supabase-js';
+import { createContext, use, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import { supabase } from '@/lib/supabase';
 
-export type Session = { status: 'loading' | 'signed-out' | 'signed-in'; userId: string | null };
+/** `offline`: hay una sesión guardada, pero sin red no se pudo renovar. */
+export type SessionStatus = 'loading' | 'signed-out' | 'signed-in' | 'offline';
+type SessionState = { status: SessionStatus; userId: string | null };
+export type Session = SessionState & { retry: () => Promise<void> };
 
-const SessionContext = createContext<Session>({ status: 'loading', userId: null });
+const LOADING: SessionState = { status: 'loading', userId: null };
+const SessionContext = createContext<Session>({ ...LOADING, retry: async () => {} });
 
 export function useSession(): Session {
   return use(SessionContext);
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session>({ status: 'loading', userId: null });
+  const [session, setSession] = useState<SessionState>(LOADING);
+
+  const retry = useCallback(async () => {
+    const { data, error } = await supabase.auth.getSession();
+    if (data.session) setSession({ status: 'signed-in', userId: data.session.user.id });
+    else setSession({ status: error instanceof AuthRetryableFetchError ? 'offline' : 'signed-out', userId: null });
+  }, []);
 
   useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((_event, current) =>
-      setSession(current ? { status: 'signed-in', userId: current.user.id } : { status: 'signed-out', userId: null }),
-    );
+    const { data } = supabase.auth.onAuthStateChange((event, current) => {
+      if (current) setSession({ status: 'signed-in', userId: current.user.id });
+      // Sin red y con el token vencido, Supabase también informa una sesión nula: se pregunta por qué.
+      // Afuera de este aviso, porque el cliente de Supabase no admite llamadas desde adentro.
+      else if (event === 'INITIAL_SESSION') setTimeout(() => void retry(), 0);
+      else setSession({ status: 'signed-out', userId: null });
+    });
     return () => data.subscription.unsubscribe();
-  }, []);
+  }, [retry]);
 
   useEffect(() => {
     const follow = (state: string | null | undefined) =>
@@ -28,5 +43,5 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => subscription.remove();
   }, []);
 
-  return <SessionContext value={session}>{children}</SessionContext>;
+  return <SessionContext value={{ ...session, retry }}>{children}</SessionContext>;
 }
