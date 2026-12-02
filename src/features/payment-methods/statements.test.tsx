@@ -1,5 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react-native';
-import Medio from '../../../app/configuracion/medio/[id]';
+import Detalle from '../../../app/configuracion/medio/[id]/index';
+import Resumen from '../../../app/configuracion/medio/[id]/resumen/[statementId]';
 import Medios from '../../../app/configuracion/medios';
 import { useSession } from '@/features/auth/SessionProvider';
 import { fetchPeriodSettings } from '@/features/household/period';
@@ -29,7 +30,9 @@ const visa: Method = {
 const december = { id: 's1', closesOn: '2026-12-20', dueOn: '2027-01-05', confirmed: false };
 const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
 const asUser = (userId: string) => jest.mocked(useSession).mockReturnValue({ status: 'signed-in', userId, retry: async () => {} });
-const open = () => renderScreen(Medios, { 'medio/[id]': Medio }, '/medio/visa');
+const open = () => renderScreen(Medios, {
+  'configuracion/medio/[id]/index': Detalle, 'configuracion/medio/[id]/resumen/[statementId]': Resumen,
+}, '/configuracion/medio/visa');
 const closing = es.statements.closes('20 dic 2026', '5 ene 2027');
 
 beforeEach(() => {
@@ -65,7 +68,7 @@ test('se confirma uno estimado', async () => {
 test('se corrigen las fechas', async () => {
   await open();
   await press(closing);
-  await fireEvent.changeText(screen.getByLabelText(es.statements.closesField), '17/12/2026');
+  await fireEvent.changeText(await screen.findByLabelText(es.statements.closesField), '17/12/2026');
   await fireEvent.changeText(screen.getByLabelText(es.statements.dueField), '4/1/2027');
   await press(es.statements.saveDates);
   expect(jest.mocked(setStatementDates).mock.calls[0]?.[0]).toEqual({ id: 's1', closesOn: '2026-12-17', dueOn: '2027-01-04' });
@@ -74,9 +77,9 @@ test('se corrigen las fechas', async () => {
 test('una fecha imposible o un vencimiento anterior no se manda', async () => {
   await open();
   await press(closing);
-  await fireEvent.changeText(screen.getByLabelText(es.statements.closesField), '31/02/2027');
+  await fireEvent.changeText(await screen.findByLabelText(es.statements.closesField), '31/02/2027');
   expect(screen.getByRole('button', { name: es.statements.saveDates })).toBeDisabled();
-  await fireEvent.changeText(screen.getByLabelText(es.statements.closesField), '10/01/2027');
+  await fireEvent.changeText(await screen.findByLabelText(es.statements.closesField), '10/01/2027');
   expect(screen.getByRole('button', { name: es.statements.saveDates })).toBeDisabled();
 });
 
@@ -84,7 +87,7 @@ test('un cruce con otro resumen se explica y deja lo escrito', async () => {
   jest.mocked(setStatementDates).mockRejectedValue({ code: '23514' });
   await open();
   await press(closing);
-  await fireEvent.changeText(screen.getByLabelText(es.statements.closesField), '17/12/2026');
+  await fireEvent.changeText(await screen.findByLabelText(es.statements.closesField), '17/12/2026');
   await press(es.statements.saveDates);
   expect(await screen.findByText(es.statements.crossed)).toBeTruthy();
   expect(screen.getByLabelText(es.statements.closesField).props.value).toBe('17/12/2026');
@@ -92,9 +95,10 @@ test('un cruce con otro resumen se explica y deja lo escrito', async () => {
 
 test('el titular que no administra puede corregir, pero no editar el medio', async () => {
   asUser('u2');
-  await renderScreen(Medios, { 'medio/[id]': Medio }, '/medio/visa');
+  await open();
   expect(await screen.findByRole('button', { name: closing })).toBeTruthy();
-  expect(screen.queryByLabelText(es.methods.name)).toBeNull();
+  expect(screen.queryByRole('button', { name: es.methods.data })).toBeNull();
+  expect(screen.queryByRole('button', { name: es.methods.archive })).toBeNull();
 });
 
 test('quien no es titular ni responsable no ve para corregir', async () => {

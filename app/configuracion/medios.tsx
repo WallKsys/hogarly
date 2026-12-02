@@ -17,7 +17,7 @@ export default function MethodsScreen() {
     return <Screen title={es.methods.title}><QueryStatus query={query.data ? methods : query} /></Screen>;
   }
   const { members } = query.data;
-  const payer = (id: string | null) => es.methods.paidBy(members.find((m) => m.id === id)?.name ?? es.methods.whoLoads.toLowerCase());
+  const payer = (id: string | null) => es.methods.paidBy(members.find((m) => m.id === id)?.name ?? es.methods.whoLoads);
   return (
     <Screen title={es.methods.title}>
       {methods.data.map((method) =>

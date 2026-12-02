@@ -73,7 +73,7 @@ export function DateRulePicker({ value, today, onChange }: {
 /** Para cierres y vencimientos: suma la opción "A mano". */
 export function StatementRulePicker({ label, value, today, onChange }: {
   label: string;
-  value: AnyDateRule;
+  value: AnyDateRule | null;
   today: LocalDate;
   onChange: (rule: AnyDateRule) => void;
 }) {
@@ -82,12 +82,12 @@ export function StatementRulePicker({ label, value, today, onChange }: {
       <Chips<AnyDateRule['kind']>
         label={label}
         options={ANY_KINDS}
-        value={value.kind}
-        onChange={(kind) => kind !== value.kind && onChange(kind === 'manual' ? { kind } : defaultRule(kind))}
+        value={value?.kind ?? null}
+        onChange={(kind) => kind !== value?.kind && onChange(kind === 'manual' ? { kind } : defaultRule(kind))}
       />
-      {value.kind === 'manual'
+      {value && (value.kind === 'manual'
         ? <Help>{es.dateRule.manualHelp}</Help>
-        : <RuleFields value={value} today={today} nextLabel={es.dateRule.nextDates} onChange={onChange} />}
+        : <RuleFields value={value} today={today} nextLabel={es.dateRule.nextDates} onChange={onChange} />)}
     </View>
   );
 }

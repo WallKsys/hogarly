@@ -1,5 +1,5 @@
 import { supabase } from '@/lib/supabase';
-import { acceptInvitation, leaveHousehold } from '@/features/invitations/api';
+import { acceptInvitation, invitationStatus, leaveHousehold } from '@/features/invitations/api';
 import { fetchMyHouseholdId } from '@/features/household/api';
 
 jest.mock('@/lib/supabase', () => ({ supabase: { rpc: jest.fn() } }));
@@ -32,3 +32,10 @@ test('si sigue en el hogar, el error se lanza', async () => {
   jest.mocked(fetchMyHouseholdId).mockResolvedValue('h1');
   await expect(leave()).rejects.toMatchObject({ code: '28000' });
 });
+
+test.each([
+  ['aceptada', { accepted_at: '2026-12-02T10:00:00Z', revoked_at: null, expires_at: '2026-12-01T00:00:00Z' }, 'accepted'],
+  ['anulada', { accepted_at: null, revoked_at: '2026-12-02T10:00:00Z', expires_at: '2026-12-01T00:00:00Z' }, 'revoked'],
+  ['vencida', { accepted_at: null, revoked_at: null, expires_at: '2026-12-02T11:00:00Z' }, 'expired'],
+  ['pendiente', { accepted_at: null, revoked_at: null, expires_at: '2026-12-02T13:00:00Z' }, 'pending'],
+])('%s', (_name, row, status) => expect(invitationStatus(row, new Date('2026-12-02T12:00:00Z'))).toBe(status));

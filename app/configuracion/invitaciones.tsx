@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useSession } from '@/features/auth/SessionProvider';
-import { createInvitation, fetchPendingInvitations, pendingInvitationsKey, revokeInvitation } from '@/features/invitations/api';
+import { createInvitation, fetchInvitations, invitationsKey, revokeInvitation, type Invitation } from '@/features/invitations/api';
 import type { Member } from '@/features/members/members';
 import { useMembers } from '@/features/members/useMembers';
 import { es } from '@/i18n/es';
-import { Button, Chips, ErrorText, Field, Help, InfoRow, LinkButton, Screen } from '@/ui/controls';
+import { formatDate } from '@/i18n/format';
+import { Button, Chips, ErrorText, Field, Help, InfoRow, Label, LinkButton, Screen } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
 
@@ -49,20 +50,28 @@ function InviteForm({ claimable }: { claimable: Member[] }) {
   );
 }
 
-function Pending() {
+const InvitationRow = ({ invitation }: { invitation: Invitation }) => (
+  <InfoRow label={invitation.email} detail={es.invitations.status[invitation.status](formatDate(invitation.date))} />
+);
+
+function Sent() {
   const { userId } = useSession();
-  const pending = useQuery({ queryKey: pendingInvitationsKey(userId), queryFn: fetchPendingInvitations });
+  const query = useQuery({ queryKey: invitationsKey(userId), queryFn: fetchInvitations });
   const revoke = useSave(revokeInvitation);
-  if (!pending.data) return <QueryStatus query={pending} />;
+  if (!query.data) return <QueryStatus query={query} />;
+  const pending = query.data.filter((i) => i.status === 'pending');
+  const past = query.data.filter((i) => i.status !== 'pending');
   return (
     <>
-      {pending.data.map((invitation) => (
-        <InfoRow key={invitation.id} label={invitation.email} detail={invitation.expired ? es.invitations.expired : es.invitations.pending} />
-      ))}
-      {pending.data.filter((i) => !i.expired).map((i) => (
-        <LinkButton key={i.id} label={es.invitations.revoke(i.email)} disabled={revoke.isPending} onPress={() => revoke.mutate(i.id)} />
+      {pending.map((i) => (
+        <Fragment key={i.id}>
+          <InvitationRow invitation={i} />
+          <LinkButton label={es.invitations.revoke(i.email)} disabled={revoke.isPending} onPress={() => revoke.mutate(i.id)} />
+        </Fragment>
       ))}
       <ErrorText>{revoke.isError ? es.settings.failed : undefined}</ErrorText>
+      {past.length > 0 && <Label>{es.invitations.history}</Label>}
+      {past.map((i) => <InvitationRow key={i.id} invitation={i} />)}
     </>
   );
 }
@@ -77,7 +86,7 @@ export default function InvitationsScreen() {
           <>
             <Help>{es.invitations.help}</Help>
             <InviteForm claimable={query.data.members.filter((m) => m.kind === 'person' && m.userId === null)} />
-            <Pending />
+            <Sent />
           </>
         )}
     </Screen>

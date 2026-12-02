@@ -1,0 +1,147 @@
+import { useState } from 'react';
+import { nextOccurrence, parseDate, type AnyDateRule, type LocalDate } from '@/domain/dateRule';
+import { methodKind, type MethodKind } from '@/domain/methodKind';
+import type { Member } from '@/features/members/members';
+import { saveMethod, type Method } from '@/features/payment-methods/api';
+import { es } from '@/i18n/es';
+import { Button, Chips, ErrorText, Field, Help, YES_NO } from '@/ui/controls';
+import { StatementRulePicker } from '@/ui/DateRulePicker';
+import { saveErrorText, useSave } from '@/ui/useSave';
+
+const KINDS = (['cash', 'debit', 'credit'] as const).map((value) => ({ value, label: es.methods.kinds[value] }));
+type Split = 'household_rule' | 'who_uses' | 'one_person' | 'ask_always';
+const SPLITS: { value: Split; label: string }[] = [
+  { value: 'household_rule', label: es.methods.householdRule },
+  { value: 'who_uses', label: es.methods.whoUses },
+  { value: 'one_person', label: es.methods.assigned },
+  { value: 'ask_always', label: es.methods.askAlways },
+];
+const OFFSETS = [
+  { value: 0, label: es.methods.samePeriod },
+  { value: 1, label: es.methods.nextPeriod },
+];
+const asOptions = (members: Member[]) => members.map((m) => ({ value: m.id, label: m.name }));
+
+type Form = {
+  kind: MethodKind | null;
+  name: string;
+  payerId: string | null;
+  split: Split;
+  assignedId: string | null;
+  /** `null`: lo habitual para lo que es. */
+  installments: boolean | null;
+  closing: AnyDateRule | null;
+  due: AnyDateRule | null;
+  firstText: string;
+  offset: number;
+};
+
+function toSplit(method: Method | null): Split {
+  if (!method) return 'household_rule';
+  if (method.splitMode !== 'assigned_to_member') return method.splitMode;
+  return method.assignedId ? 'one_person' : 'who_uses';
+}
+
+function toForm(method: Method | null): Form {
+  const kind = method && methodKind(method);
+  return {
+    kind,
+    name: method?.name ?? '',
+    payerId: method?.payerId ?? null,
+    split: toSplit(method),
+    assignedId: method?.assignedId ?? null,
+    installments: method && kind !== 'cash' ? method.installments : null,
+    closing: method?.closing ?? null,
+    due: method?.due ?? null,
+    firstText: '',
+    offset: 0,
+  };
+}
+
+export function MethodForm({ method, members, today, onSaved }: {
+  method: Method | null;
+  members: Member[];
+  today: LocalDate;
+  onSaved: (id: string) => void;
+}) {
+  const [form, setForm] = useState(() => toForm(method));
+  const update = (change: Partial<Form>) => setForm((current) => ({ ...current, ...change }));
+  const save = useSave(saveMethod, onSaved);
+
+  const { kind } = form;
+  const people = members.filter((m) => m.kind === 'person');
+  // Lo que no corresponde a lo que es no se guarda, aunque se haya elegido antes.
+  const payer = kind === 'cash' ? undefined : members.find((m) => m.id === form.payerId);
+  const closing = kind === 'credit' ? form.closing : null;
+  const due = kind === 'credit' ? form.due : null;
+  const assigned = form.split === 'one_person' ? people.find((m) => m.id === form.assignedId) : undefined;
+  const installments = kind === 'cash' ? method?.installments ?? false : form.installments ?? kind === 'credit';
+  const asksFirst = closing !== null && !method?.hasStatements;
+  const firstClosesOn = !closing ? null : closing.kind === 'manual' ? parseDate(form.firstText) : nextOccurrence(closing, today);
+  const firstIsPast = asksFirst && firstClosesOn !== null && firstClosesOn < today;
+  const ready = form.name.trim() !== ''
+    && (kind === 'cash' || payer !== undefined)
+    && (kind !== 'credit' || (closing !== null && due !== null))
+    && (form.split !== 'one_person' || assigned !== undefined)
+    && (!asksFirst || (firstClosesOn !== null && !firstIsPast));
+
+  return (
+    <>
+      <Chips<MethodKind> label={es.methods.kind} options={KINDS} value={kind} onChange={(value) => update({ kind: value })} />
+      {kind && (
+        <>
+          {method?.closing && kind !== 'credit' && <Help>{es.methods.losesStatements}</Help>}
+          <Field label={es.methods.name} value={form.name} onChangeText={(name) => update({ name })} maxLength={40} />
+          {kind !== 'cash' && (
+            <Chips
+              label={kind === 'credit' ? es.methods.statementPayer : es.methods.payer}
+              options={asOptions(members)}
+              value={payer?.id ?? null}
+              onChange={(payerId) => update({ payerId })}
+            />
+          )}
+          <Chips<Split> label={es.methods.split} options={SPLITS} value={form.split} onChange={(split) => update({ split })} />
+          {form.split === 'one_person' && (
+            <Chips label={es.methods.assignedTo} options={asOptions(people)} value={assigned?.id ?? null} onChange={(assignedId) => update({ assignedId })} />
+          )}
+          {kind !== 'cash' && (
+            <Chips
+              label={es.methods.installments}
+              options={YES_NO}
+              value={installments ? 'on' : 'off'}
+              onChange={(value) => update({ installments: value === 'on' })}
+            />
+          )}
+          {kind === 'credit' && (
+            <>
+              <StatementRulePicker label={es.methods.closes} value={closing} today={today} onChange={(rule) => update({ closing: rule })} />
+              {asksFirst && closing?.kind === 'manual' && (
+                <Field label={es.methods.firstClosing} value={form.firstText} onChangeText={(firstText) => update({ firstText })} maxLength={10} />
+              )}
+              <ErrorText>{firstIsPast ? es.methods.firstClosingPast : undefined}</ErrorText>
+              <StatementRulePicker label={es.methods.due} value={due} today={today} onChange={(rule) => update({ due: rule })} />
+              {asksFirst && <Chips label={es.methods.firstPeriod} options={OFFSETS} value={form.offset} onChange={(offset) => update({ offset })} />}
+            </>
+          )}
+          <ErrorText>{saveErrorText(save.error)}</ErrorText>
+          <Button
+            label={es.settings.save}
+            disabled={save.isPending || !ready}
+            onPress={() => save.mutate({
+              id: method?.id ?? null,
+              name: form.name,
+              payerId: payer?.id ?? null,
+              splitMode: form.split === 'who_uses' || form.split === 'one_person' ? 'assigned_to_member' : form.split,
+              assignedId: assigned?.id ?? null,
+              installments,
+              closing,
+              due,
+              firstClosesOn: asksFirst ? firstClosesOn : null,
+              firstCycleOffset: asksFirst ? form.offset : null,
+            })}
+          />
+        </>
+      )}
+    </>
+  );
+}

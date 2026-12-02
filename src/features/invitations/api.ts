@@ -1,11 +1,14 @@
+import { todayIn, type LocalDate } from '@/domain/dateRule';
 import { fetchMyHouseholdId } from '@/features/household/api';
 import { supabase } from '@/lib/supabase';
 
 export type MyInvitation = { id: string; householdName: string; invitedBy: string };
-export type PendingInvitation = { id: string; email: string; expired: boolean };
+export type InvitationStatus = 'pending' | 'accepted' | 'revoked' | 'expired';
+/** `date`: cuándo vence o venció, se aceptó o se anuló. */
+export type Invitation = { id: string; email: string; status: InvitationStatus; date: LocalDate };
 
 export const myInvitationsKey = (userId: string | null) => ['my-invitations', userId] as const;
-export const pendingInvitationsKey = (userId: string | null) => ['pending-invitations', userId] as const;
+export const invitationsKey = (userId: string | null) => ['invitations', userId] as const;
 
 export async function fetchMyInvitations(): Promise<MyInvitation[]> {
   const { data, error } = await supabase.rpc('preview_invitation');
@@ -22,11 +25,28 @@ export async function acceptInvitation(id: string): Promise<string> {
   return existing;
 }
 
-export async function fetchPendingInvitations(): Promise<PendingInvitation[]> {
-  const { data, error } = await supabase.from('household_invitations').select('id, email, expires_at')
-    .is('accepted_at', null).is('revoked_at', null).order('created_at');
-  if (error) throw error;
-  return data.map((i) => ({ id: i.id, email: i.email, expired: new Date(i.expires_at) <= new Date() }));
+type Dates = { accepted_at: string | null; revoked_at: string | null; expires_at: string };
+
+export function invitationStatus(dates: Dates, now: Date): InvitationStatus {
+  if (dates.accepted_at) return 'accepted';
+  if (dates.revoked_at) return 'revoked';
+  return new Date(dates.expires_at) <= now ? 'expired' : 'pending';
+}
+
+export async function fetchInvitations(): Promise<Invitation[]> {
+  const [household, invitations] = await Promise.all([
+    supabase.from('households').select('time_zone').single(),
+    supabase.from('household_invitations').select('id, email, accepted_at, revoked_at, expires_at').order('created_at', { ascending: false }),
+  ]);
+  if (household.error) throw household.error;
+  if (invitations.error) throw invitations.error;
+  const now = new Date();
+  return invitations.data.map((i) => ({
+    id: i.id,
+    email: i.email,
+    status: invitationStatus(i, now),
+    date: todayIn(household.data.time_zone, new Date(i.accepted_at ?? i.revoked_at ?? i.expires_at)),
+  }));
 }
 
 export async function createInvitation(i: { email: string; role: 'admin' | 'member'; memberId: string | null }): Promise<void> {

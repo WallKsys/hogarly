@@ -126,7 +126,8 @@ export const YES_NO = [
 export function Chips<T extends string | number>({ label, options, value, onChange }: {
   label: string;
   options: readonly { value: T; label: string }[];
-  value: T;
+  /** `null`: todavía no se eligió. */
+  value: T | null;
   onChange: (value: T) => void;
 }) {
   return (

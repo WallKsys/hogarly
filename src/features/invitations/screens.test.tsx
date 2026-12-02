@@ -2,7 +2,7 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import Invitaciones from '../../../app/configuracion/invitaciones';
 import Salir from '../../../app/configuracion/salir';
 import { useSession } from '@/features/auth/SessionProvider';
-import { createInvitation, fetchPendingInvitations, leaveHousehold, revokeInvitation } from '@/features/invitations/api';
+import { createInvitation, fetchInvitations, leaveHousehold, revokeInvitation } from '@/features/invitations/api';
 import { fetchMemberResources, fetchMembers } from '@/features/members/api';
 import type { Member } from '@/features/members/members';
 import { es } from '@/i18n/es';
@@ -13,7 +13,7 @@ jest.mock('@/features/auth/SessionProvider', () => ({ useSession: jest.fn() }));
 jest.mock('@/features/members/api', () => ({ ...jest.requireActual('@/features/members/api'), fetchMembers: jest.fn(), fetchMemberResources: jest.fn() }));
 jest.mock('@/features/invitations/api', () => ({
   ...jest.requireActual('@/features/invitations/api'),
-  createInvitation: jest.fn(), fetchPendingInvitations: jest.fn(), leaveHousehold: jest.fn(), revokeInvitation: jest.fn(),
+  createInvitation: jest.fn(), fetchInvitations: jest.fn(), leaveHousehold: jest.fn(), revokeInvitation: jest.fn(),
 }));
 
 const ana: Member = { id: 'ana', name: 'Ana', kind: 'person', userId: 'u1', role: 'admin', guardianId: null, weight: 1 };
@@ -29,7 +29,7 @@ beforeEach(() => {
   jest.mocked(useSession).mockReturnValue({ status: 'signed-in', userId: 'u1', retry: async () => {} });
   household([ana, abuela]);
   jest.mocked(fetchMemberResources).mockResolvedValue([]);
-  jest.mocked(fetchPendingInvitations).mockResolvedValue([]);
+  jest.mocked(fetchInvitations).mockResolvedValue([]);
   for (const write of [createInvitation, leaveHousehold, revokeInvitation]) jest.mocked(write as () => Promise<void>).mockResolvedValue();
 });
 
@@ -52,10 +52,32 @@ test('un email repetido se explica y no se pierde lo escrito', async () => {
 });
 
 test('una pendiente se puede anular', async () => {
-  jest.mocked(fetchPendingInvitations).mockResolvedValue([{ id: 'i1', email: 'dani@example.test', expired: false }]);
+  jest.mocked(fetchInvitations).mockResolvedValue([{ id: 'i1', email: 'dani@example.test', status: 'pending', date: '2026-12-09' }]);
   await renderScreen(Invitaciones);
   await press(es.invitations.revoke('dani@example.test'));
   expect(jest.mocked(revokeInvitation).mock.calls[0]?.[0]).toBe('i1');
+});
+
+test('el historial muestra en qué quedó cada una', async () => {
+  jest.mocked(fetchInvitations).mockResolvedValue([
+    { id: 'i1', email: 'dani@example.test', status: 'pending', date: '2026-12-09' },
+    { id: 'i2', email: 'eva@example.test', status: 'accepted', date: '2026-12-02' },
+    { id: 'i3', email: 'fede@example.test', status: 'revoked', date: '2026-12-01' },
+    { id: 'i4', email: 'gabi@example.test', status: 'expired', date: '2026-11-30' },
+  ]);
+  await renderScreen(Invitaciones);
+  expect(await screen.findByText(es.invitations.status.pending('9 dic 2026'))).toBeTruthy();
+  expect(screen.getByText(es.invitations.history)).toBeTruthy();
+  expect(screen.getByText(es.invitations.status.accepted('2 dic 2026'))).toBeTruthy();
+  expect(screen.getByText(es.invitations.status.revoked('1 dic 2026'))).toBeTruthy();
+  expect(screen.getByText(es.invitations.status.expired('30 nov 2026'))).toBeTruthy();
+  expect(screen.queryByRole('button', { name: es.invitations.revoke('eva@example.test') })).toBeNull();
+});
+
+test('sin ninguna pasada no hay historial', async () => {
+  await renderScreen(Invitaciones);
+  await screen.findByLabelText(es.invitations.email);
+  expect(screen.queryByText(es.invitations.history)).toBeNull();
 });
 
 test('el único registrado borra el hogar solo si escribe su nombre', async () => {
