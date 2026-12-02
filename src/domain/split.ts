@@ -1,0 +1,21 @@
+export type SplitBasis = 'equal' | 'percentage';
+
+/** Centésimas de por ciento: 33,33 % = 3333. */
+const WHOLE = 10_000;
+
+/** Acepta coma o punto y hasta dos decimales. `null` si no es un porcentaje de 0 a 100. */
+export function parsePercent(text: string): number | null {
+  const match = /^(\d{1,3})(?:[.,](\d{1,2}))?$/.exec(text.trim());
+  if (!match) return null;
+  const value = Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
+  return value <= WHOLE ? value : null;
+}
+
+/** `remaining` en centésimas: positivo falta repartir, negativo sobra. */
+export function checkSplit(basis: SplitBasis, values: number[]): { ok: true } | { ok: false; remaining: number } {
+  if (basis === 'equal') {
+    return values.some((v) => v > 0) ? { ok: true } : { ok: false, remaining: 0 };
+  }
+  const remaining = WHOLE - values.reduce((sum, v) => sum + v, 0);
+  return remaining === 0 ? { ok: true } : { ok: false, remaining };
+}

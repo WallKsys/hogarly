@@ -34,11 +34,12 @@
     "android": "expo start --android",
     "typecheck": "tsc --noEmit",
     "test": "jest",
-    "check": "npm run typecheck && npm test && npm run db:test",
     "db:start": "supabase start -x studio,imgproxy,storage-api,edge-runtime,logflare,vector,mailpit",
     "db:reset": "supabase db reset",
     "db:test": "supabase test db",
-    "db:types": "supabase gen types typescript --local --schema public > src/lib/database.types.ts"
+    "db:types": "supabase gen types typescript --local --schema public > src/lib/database.types.ts",
+    "cases:build": "node scripts/build-shared-cases.mjs",
+    "check": "npm run typecheck && npm test && node scripts/build-shared-cases.mjs --check && npm run db:test"
   },
   "private": true
 }
