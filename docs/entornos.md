@@ -48,29 +48,29 @@ En curso desde el 2026-12-02, con un solo celular Android. Compilación de desar
 
 ## Prueba de la fase 2
 
-Pendiente. Con dos celulares Android (A administra, B se suma), la compilación de desarrollo, la Mac con Metro y los tres en el mismo wifi. Antes: cerrar y abrir la app en A.
+Hecha el 2026-12-02 con dos cuentas propias en dos celulares Android (A administra, B se suma); faltan 10 a 12. Con la compilación de desarrollo, la Mac con Metro y los tres en el mismo wifi. Antes: cerrar y abrir la app en A.
 
 | # | Qué hacer | Qué tiene que pasar | Resultado |
 |---|---|---|---|
 | 0 | A en Cueva3 y B en otro hogar (otra cuenta), a la vez | Ninguno ve nada del otro (cierra el pendiente de la fase 1) | Sí: cada cuenta ve solo su hogar |
-| 1 | B sale de su hogar, siendo su único registrado: Configuración → Salir del hogar | Pide escribir el nombre. Con el nombre mal no deja; bien escrito lo borra y B ve la creación del hogar | |
-| 2 | A, en Miembros: "Agregar a alguien sin la app", con el nombre de B | Aparece en la lista: "Sin la app · responde…" | |
-| 3 | A, en Invitaciones: email de Google de B y, en "¿Es alguien que ya está en la lista?", su perfil | Queda "Pendiente" | |
-| 4 | B toca "Buscar una invitación" | Ve "Te invitaron", con quién invita y a qué hogar | |
-| 5 | B toca "Entrar" | Entra al hogar con el perfil del paso 2, sin uno duplicado | |
-| 6 | A vuelve a la app y mira Miembros e Invitaciones | B figura como "Miembro" y la invitación ya no está pendiente | |
-| 7 | A, en Reparto: porcentajes que sumen 100 entre todos (60/40 si son dos), guardar y volver a abrir | Quedan guardados | Al crear un hogar con varias personas no dejó seguir con más ni con menos de 100 (mismo control). Falta guardarlo desde Reparto |
-| 8 | B mira Configuración | No ve Reparto, Invitaciones ni Período | |
-| 9 | B cambia su nombre en Mi perfil; A sale de la app y vuelve a Miembros | A ve el nombre nuevo | |
-| 10 | A, en Medios de pago: una tarjeta con cierre y vencimiento según un resumen real del banco, y la abre | Propone tres resúmenes. Anotar si coinciden con los del banco | |
-| 11 | A corrige la fecha de uno y confirma otro | Quedan como "Confirmado" | |
-| 12 | A agrega una tarjeta adicional para B, la abre, cambia el nombre y la guarda | Se ve el cambio | |
-| 13 | B, con la app cerrada del todo, la vuelve a abrir | Sigue en el hogar, sin volver a ingresar | |
+| 1 | B sale de su hogar, siendo su único registrado: Configuración → Salir del hogar | Pide escribir el nombre. Con el nombre mal no deja; bien escrito lo borra y B ve la creación del hogar | Sí: el botón se habilita recién con el nombre bien escrito |
+| 2 | A, en Miembros: "Agregar a alguien sin la app", con el nombre de B | Aparece en la lista: "Sin la app · responde…" | Sí |
+| 3 | A, en Invitaciones: email de Google de B y, en "¿Es alguien que ya está en la lista?", su perfil | Queda "Pendiente" | Sí |
+| 4 | B toca "Buscar una invitación" | Ve "Te invitaron", con quién invita y a qué hogar | Sí |
+| 5 | B toca "Entrar" | Entra al hogar con el perfil del paso 2, sin uno duplicado | Sí |
+| 6 | A vuelve a la app y mira Miembros e Invitaciones | B figura como "Miembro" y la invitación ya no está pendiente | Sí. Observación: la invitación aceptada desaparece; convendría ver un historial con su estado |
+| 7 | A, en Reparto: porcentajes que sumen 100 entre todos (60/40 si son dos), guardar y volver a abrir | Quedan guardados | Sí (el control del 100 % también al crear un hogar) |
+| 8 | B mira Configuración | No ve Reparto, Invitaciones ni Período | Sí |
+| 9 | B cambia su nombre en Mi perfil; A sale de la app y vuelve a Miembros | A ve el nombre nuevo | Se ve el cambio, pero el dueño cuenta que tuvo que cerrar sesión. A aclarar |
+| 10 | A, en Medios de pago: una tarjeta con cierre y vencimiento según un resumen real del banco, y la abre | Propone tres resúmenes. Anotar si coinciden con los del banco | **No.** Con "Paga: Quien carga" (el valor inicial) la pantalla no ofrece cierre ni vencimiento |
+| 11 | A corrige la fecha de uno y confirma otro | Quedan como "Confirmado" | No se pudo, por el 10 |
+| 12 | A agrega una tarjeta adicional para B, la abre, cambia el nombre y la guarda | Se ve el cambio | **No confirmado:** la tarjeta quedó guardada sin nombre y la pantalla no se entiende |
+| 13 | B, con la app cerrada del todo, la vuelve a abrir | Sigue en el hogar, sin volver a ingresar | Sí |
 
 Con la **misma cuenta** en los dos celulares (después de lo anterior):
 
 | # | Qué hacer | Qué tiene que pasar | Resultado |
 |---|---|---|---|
-| 14 | Entrar con la cuenta de A también en el otro celular | Los dos quedan adentro, en el mismo hogar | |
-| 15 | En uno, cambiar el nombre en Mi perfil; en el otro, salir de la app y volver a Miembros | Se ve el nombre nuevo | |
-| 16 | Cerrar la sesión en uno solo | Ese vuelve al ingreso; el otro sigue adentro, también al cerrarlo y abrirlo | |
+| 14 | Entrar con la cuenta de A también en el otro celular | Los dos quedan adentro, en el mismo hogar | Sí |
+| 15 | En uno, cambiar el nombre en Mi perfil; en el otro, salir de la app y volver a Miembros | Se ve el nombre nuevo | Sí |
+| 16 | Cerrar la sesión en uno solo | Ese vuelve al ingreso; el otro sigue adentro, también al cerrarlo y abrirlo | Sí |
