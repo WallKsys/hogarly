@@ -48,12 +48,20 @@ En curso desde el 2026-12-02, con un solo celular Android. Compilación de desar
 
 ## Prueba de la fase 2
 
-Con dos celulares Android y la compilación de desarrollo. Pendiente.
+Pendiente. Con dos celulares Android (A administra, B se suma), la compilación de desarrollo, la Mac con Metro y los tres en el mismo wifi. Antes: cerrar y abrir la app en A.
 
-| Caso | Resultado |
-|---|---|
-| Invitar y entrar sin enlace | |
-| Entrar reclamando un perfil sin conexión | |
-| Cambiar el reparto | |
-| Un medio con cierre, comparado con un resumen real del banco | |
-| Dos cuentas en dos celulares a la vez (fase 1) | |
+| # | Qué hacer | Qué tiene que pasar | Resultado |
+|---|---|---|---|
+| 1 | B entra con su cuenta de Google, sin invitación | Ve la creación del hogar y nada del hogar de A (cierra el pendiente de la fase 1) | |
+| 2 | A, en Miembros: "Agregar a alguien sin la app", con el nombre de B | Aparece en la lista: "Sin la app · responde…" | |
+| 3 | A, en Invitaciones: email de Google de B y, en "¿Es alguien que ya está en la lista?", su perfil | Queda "Pendiente" | |
+| 4 | B toca "Buscar una invitación" | Ve "Te invitaron", con quién invita y a qué hogar | |
+| 5 | B toca "Entrar" | Entra al hogar con el perfil del paso 2, sin uno duplicado | |
+| 6 | A vuelve a la app y mira Miembros e Invitaciones | B figura como "Miembro" y la invitación ya no está pendiente | |
+| 7 | A, en Reparto: porcentajes 60/30 y después 60/40 | Con 60/30 no deja guardar ("Falta 10 %"); con 60/40 sí | |
+| 8 | B mira Configuración | No ve Reparto, Invitaciones ni Período | |
+| 9 | B cambia su nombre en Mi perfil; A sale de la app y vuelve a Miembros | A ve el nombre nuevo | |
+| 10 | A, en Medios de pago: una tarjeta con cierre y vencimiento según un resumen real del banco, y la abre | Propone tres resúmenes. Anotar si coinciden con los del banco | |
+| 11 | A corrige la fecha de uno y confirma otro | Quedan como "Confirmado" | |
+| 12 | A agrega una tarjeta adicional para B, la abre, cambia el nombre y la guarda | Se ve el cambio | |
+| 13 | B, con la app cerrada del todo, la vuelve a abrir | Sigue en el hogar, sin volver a ingresar | |
