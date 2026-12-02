@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { formatPercent, type SplitBasis } from '@/domain/split';
+import { formatPercent, fromWeight, type SplitBasis } from '@/domain/split';
 import { useSession } from '@/features/auth/SessionProvider';
 import { fetchSettlement, setSettlement, settlementKey } from '@/features/household/settlement';
 import { setHouseholdSplit } from '@/features/members/api';
@@ -17,7 +17,7 @@ const toRow = (basis: SplitBasis, m: Member): SplitRow => ({
   id: m.id,
   label: m.name,
   participates: m.weight > 0,
-  percentText: basis === 'percentage' ? formatPercent(Math.round(m.weight * 100)) : '0',
+  percentText: basis === 'percentage' ? formatPercent(fromWeight(basis, m.weight)) : '0',
 });
 
 function SplitForm({ basis: initialBasis, people }: { basis: SplitBasis; people: Member[] }) {

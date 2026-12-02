@@ -1,4 +1,4 @@
-import type { SplitBasis } from '@/domain/split';
+import { toWeight, type SplitBasis } from '@/domain/split';
 import type { Member } from '@/features/members/members';
 import { supabase } from '@/lib/supabase';
 
@@ -86,7 +86,7 @@ export async function updateMember(m: Pick<Member, 'id' | 'name' | 'role' | 'gua
 export async function setHouseholdSplit(s: { basis: SplitBasis; values: { memberId: string; value: number }[] }): Promise<void> {
   const { error } = await supabase.rpc('set_household_split', {
     p_basis: s.basis,
-    p_weights: s.values.map(({ memberId, value }) => ({ member_id: memberId, weight: s.basis === 'percentage' ? value / 100 : value })),
+    p_weights: s.values.map(({ memberId, value }) => ({ member_id: memberId, weight: toWeight(s.basis, value) })),
   });
   if (error) throw error;
 }

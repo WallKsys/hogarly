@@ -1,4 +1,4 @@
-import { checkSplit, parsePercent } from '@/domain/split';
+import { checkSplit, fromWeight, parsePercent, toWeight } from '@/domain/split';
 
 test.each([
   ['33,33', 3333], ['33.33', 3333], ['60', 6000], ['0', 0], ['100', 10000],
@@ -12,3 +12,10 @@ test.each([
   ['equal', [1, 1, 0], { ok: true }],
   ['equal', [0, 0], { ok: false, remaining: 0 }],
 ] as const)('%s %j', (basis, values, out) => expect(checkSplit(basis, [...values])).toEqual(out));
+
+test.each([
+  ['percentage', 3333, 33.33], ['percentage', 10000, 100], ['equal', 1, 1], ['equal', 0, 0],
+] as const)('%s: %s se guarda como %s y se lee igual', (basis, value, weight) => {
+  expect(toWeight(basis, value)).toBe(weight);
+  expect(fromWeight(basis, weight)).toBe(value);
+});
