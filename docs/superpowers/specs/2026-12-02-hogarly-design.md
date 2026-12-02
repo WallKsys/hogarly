@@ -127,7 +127,7 @@ Celular (Expo)                         Supabase
 ### 5.5 Tarjetas y resúmenes
 - **Cuenta** (quién paga, cierre, vencimiento) y **tarjeta** (quién la usa) son cosas separadas y opcionales [P].
 - Cierre y vencimiento llevan cada uno su regla: día del mes, día de semana o a mano [P]. El vencimiento es el primero posterior al cierre.
-- Los administradores crean y editan medios y tarjetas [D]. Las fechas son estimadas hasta que las confirma o corrige el titular, su responsable o un administrador [D].
+- Cada miembro crea, edita y archiva los medios que paga él o alguien a su cargo (un fondo o alguien sin la app), con sus tarjetas; un administrador, todos [D]. El efectivo, sin pagador, es de los administradores [D]. Nadie que no administre puede poner a pagar a otro. Las fechas son estimadas hasta que las confirma o corrige el titular, su responsable o un administrador [D].
 - Con fechas "a mano", las que todavía no se cargaron se estiman un mes después de la anterior [N].
 - **Un resumen por cuenta y por período.** Se elige en qué período cae el primero y los demás siguen en orden [P].
 - Un consumo entra en el primer resumen que cierra ese día o después. Corregir un cierre mueve solo los consumos entre la fecha vieja y la nueva, con sus cuotas. "Mover al próximo resumen" corrige un caso puntual [P].

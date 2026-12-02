@@ -51,7 +51,7 @@ export default function CardScreen() {
   const { cardId } = useLocalSearchParams<{ cardId: string }>();
   const close = () => router.back();
   return (
-    <MethodPage title={cardId === NEW ? es.methods.newCard : es.methods.card} adminOnly>
+    <MethodPage title={cardId === NEW ? es.methods.newCard : es.methods.card}>
       {({ method, members }) => {
         const card = method.cards.find((c) => c.id === cardId) ?? null;
         if (!card && cardId !== NEW) return <Help>{es.members.unavailable}</Help>;

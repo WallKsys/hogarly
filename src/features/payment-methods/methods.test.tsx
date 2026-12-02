@@ -274,15 +274,75 @@ test('un medio repetido se explica y no se pierde lo escrito', async () => {
   expect(screen.getByLabelText(es.methods.name).props.value).toBe('Visa');
 });
 
-test('un miembro común no entra a crear ni a editar', async () => {
+test('un miembro crea el que paga él o alguien a su cargo, y no efectivo', async () => {
   asRole('member');
   await openAt('nuevo');
+  await choose(es.methods.kinds.debit);
+  expect(screen.queryByRole('radio', { name: es.methods.kinds.cash })).toBeNull();
+  expect(screen.getByRole('radio', { name: 'Pozo' })).toBeTruthy();
+  expect(screen.queryByRole('radio', { name: 'Beto' })).toBeNull();
+  await typeName('Débito');
+  await choose('Ana');
+  await press(es.settings.save);
+  expect(saved()).toMatchObject({ name: 'Débito', payerId: 'ana' });
+});
+
+const asBeto = () => jest.mocked(useSession).mockReturnValue({ status: 'signed-in', userId: 'u2', retry: async () => {} });
+
+test('si solo puede pagar una persona, ya viene elegida', async () => {
+  asBeto();
+  await openAt('nuevo');
+  await choose(es.methods.kinds.debit);
+  expect(screen.getByRole('radio', { name: 'Beto' })).toBeChecked();
+});
+
+test('un miembro no entra al medio que paga otro', async () => {
+  asBeto();
+  await openAt('visa');
   expect(await screen.findByText(es.members.unavailable)).toBeTruthy();
 });
 
-test('un miembro común ve los medios y no los cambia', async () => {
-  asRole('member');
+test('ni a sus datos o tarjetas', async () => {
+  asBeto();
+  jest.mocked(fetchMethods).mockResolvedValue([{ ...visa, cards: [extra] }]);
+  await openAt('visa/datos');
+  expect(await screen.findByText(es.members.unavailable)).toBeTruthy();
+  expect(screen.queryByLabelText(es.methods.name)).toBeNull();
+  expect(screen.queryByLabelText(es.methods.cardLabel)).toBeNull();
+});
+
+test('un miembro agrega adicionales al suyo', async () => {
+  asBeto();
+  jest.mocked(fetchMethods).mockResolvedValue([{ ...visa, payerId: 'beto' }]);
+  await openAt('visa');
+  expect(await screen.findByText(es.methods.extraHelp)).toBeTruthy();
+  await press(es.methods.addCard);
+  await choose('Ana');
+  await fireEvent.changeText(screen.getByLabelText(es.methods.cardLabel), 'Adicional');
+  await press(es.methods.saveCard);
+  expect(jest.mocked(saveCard).mock.calls[0]?.[0]).toMatchObject({ methodId: 'visa', holderId: 'ana' });
+});
+
+test('sin resumen, la ayuda de la adicional no habla de resumen', async () => {
+  jest.mocked(fetchMethods).mockResolvedValue([{ ...visa, closing: null, due: null, hasStatements: false }]);
+  await openAt('visa');
+  expect(await screen.findByText(es.methods.extraHelpDebit)).toBeTruthy();
+  expect(screen.queryByText(es.methods.extraHelp)).toBeNull();
+});
+
+test('en la lista, un miembro abre solo lo suyo y puede agregar', async () => {
+  asBeto();
+  jest.mocked(fetchMethods).mockResolvedValue([visa, { ...visa, id: 'deb', name: 'Débito', payerId: 'beto', closing: null, due: null, hasStatements: false }]);
   await renderScreen(Medios);
-  expect(await screen.findByText('Visa')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: es.methods.add })).toBeNull();
+  expect(await screen.findByRole('button', { name: 'Débito' })).toBeTruthy();
+  expect(screen.getByText('Visa')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Visa' })).toBeNull();
+  expect(screen.getByRole('button', { name: es.methods.add })).toBeTruthy();
+  expect(screen.getByText(es.methods.ownOnly)).toBeTruthy();
+});
+
+test('quien administra no ve esa aclaración', async () => {
+  await renderScreen(Medios);
+  await screen.findByRole('button', { name: 'Visa' });
+  expect(screen.queryByText(es.methods.ownOnly)).toBeNull();
 });

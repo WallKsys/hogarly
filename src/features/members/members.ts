@@ -12,11 +12,15 @@ export type Member = {
   weight: number;
 };
 
-/** Titular, su responsable (fondo o alguien sin la app) o administrador. */
-export function canConfirmFor(payerId: string | null, me: Member, all: Member[]): boolean {
-  if (me.role === 'admin') return true;
-  const payer = all.find((m) => m.id === payerId);
-  return payer !== undefined && (payer.id === me.id || (payer.userId === null && payer.guardianId === me.id));
+/** Por quiénes puede hacerse cargo de un medio: todos si administra; si no, él y quienes tiene a cargo. */
+export function payersFor(me: Member, all: Member[]): Member[] {
+  if (me.role === 'admin') return all;
+  return all.filter((m) => m.id === me.id || (m.userId === null && m.guardianId === me.id));
+}
+
+/** Si puede crear, editar, fechar y archivar un medio que paga esa persona. Como private.check_can_date. */
+export function canManage(payerId: string | null, me: Member, all: Member[]): boolean {
+  return me.role === 'admin' || payersFor(me, all).some((m) => m.id === payerId);
 }
 
 export type ExitBlocker = 'lastAdmin' | 'wards' | 'share';

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { nextOccurrence, parseDate, type AnyDateRule, type LocalDate } from '@/domain/dateRule';
 import { methodKind, type MethodKind } from '@/domain/methodKind';
-import type { Member } from '@/features/members/members';
+import { payersFor, type Member } from '@/features/members/members';
 import { saveMethod, type Method } from '@/features/payment-methods/api';
 import { es } from '@/i18n/es';
 import { Button, Chips, ErrorText, Field, Help, YES_NO } from '@/ui/controls';
@@ -42,12 +42,12 @@ function toSplit(method: Method | null): Split {
   return method.assignedId ? 'one_person' : 'who_uses';
 }
 
-function toForm(method: Method | null): Form {
+function toForm(method: Method | null, payers: Member[]): Form {
   const kind = method && methodKind(method);
   return {
     kind,
     name: method?.name ?? '',
-    payerId: method?.payerId ?? null,
+    payerId: method?.payerId ?? (payers.length === 1 ? payers[0]!.id : null),
     split: toSplit(method),
     assignedId: method?.assignedId ?? null,
     installments: method && kind !== 'cash' ? method.installments : null,
@@ -58,20 +58,24 @@ function toForm(method: Method | null): Form {
   };
 }
 
-export function MethodForm({ method, members, today, onSaved }: {
+export function MethodForm({ method, members, me, today, onSaved }: {
   method: Method | null;
   members: Member[];
+  me: Member;
   today: LocalDate;
   onSaved: (id: string) => void;
 }) {
-  const [form, setForm] = useState(() => toForm(method));
+  const payers = payersFor(me, members);
+  // El efectivo no tiene pagador y lo usan todos: es de quien administra.
+  const kinds = me.role === 'admin' ? KINDS : KINDS.filter((k) => k.value !== 'cash');
+  const [form, setForm] = useState(() => toForm(method, payers));
   const update = (change: Partial<Form>) => setForm((current) => ({ ...current, ...change }));
   const save = useSave(saveMethod, onSaved);
 
   const { kind } = form;
   const people = members.filter((m) => m.kind === 'person');
   // Lo que no corresponde a lo que es no se guarda, aunque se haya elegido antes.
-  const payer = kind === 'cash' ? undefined : members.find((m) => m.id === form.payerId);
+  const payer = kind === 'cash' ? undefined : payers.find((m) => m.id === form.payerId);
   const closing = kind === 'credit' ? form.closing : null;
   const due = kind === 'credit' ? form.due : null;
   const assigned = form.split === 'one_person' ? people.find((m) => m.id === form.assignedId) : undefined;
@@ -87,7 +91,7 @@ export function MethodForm({ method, members, today, onSaved }: {
 
   return (
     <>
-      <Chips<MethodKind> label={es.methods.kind} options={KINDS} value={kind} onChange={(value) => update({ kind: value })} />
+      <Chips<MethodKind> label={es.methods.kind} options={kinds} value={kind} onChange={(value) => update({ kind: value })} />
       {kind && (
         <>
           {method?.closing && kind !== 'credit' && <Help>{es.methods.losesStatements}</Help>}
@@ -95,7 +99,7 @@ export function MethodForm({ method, members, today, onSaved }: {
           {kind !== 'cash' && (
             <Chips
               label={kind === 'credit' ? es.methods.statementPayer : es.methods.payer}
-              options={asOptions(members)}
+              options={asOptions(payers)}
               value={payer?.id ?? null}
               onChange={(payerId) => update({ payerId })}
             />

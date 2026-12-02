@@ -93,12 +93,12 @@ test('un cruce con otro resumen se explica y deja lo escrito', async () => {
   expect(screen.getByLabelText(es.statements.closesField).props.value).toBe('17/12/2026');
 });
 
-test('el titular que no administra puede corregir, pero no editar el medio', async () => {
+test('el titular que no administra corrige y edita el suyo', async () => {
   asUser('u2');
   await open();
   expect(await screen.findByRole('button', { name: closing })).toBeTruthy();
-  expect(screen.queryByRole('button', { name: es.methods.data })).toBeNull();
-  expect(screen.queryByRole('button', { name: es.methods.archive })).toBeNull();
+  expect(screen.getByRole('button', { name: es.methods.data })).toBeTruthy();
+  expect(screen.getByRole('button', { name: es.methods.archive })).toBeTruthy();
 });
 
 test('quien no es titular ni responsable no ve para corregir', async () => {

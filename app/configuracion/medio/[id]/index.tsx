@@ -40,7 +40,12 @@ function Cards({ method, members }: { method: Method; members: Member[] }) {
       {method.cards.map((card) => (
         <Row key={card.id} label={card.label ?? es.methods.unnamedCard} detail={nameOf(members, card.holderId)} onPress={() => open(card.id)} />
       ))}
-      {canAdd && <LinkButton label={es.methods.addCard} onPress={() => open('nueva')} />}
+      {canAdd && (
+        <>
+          <LinkButton label={es.methods.addCard} onPress={() => open('nueva')} />
+          <Help>{method.closing ? es.methods.extraHelp : es.methods.extraHelpDebit}</Help>
+        </>
+      )}
     </>
   );
 }
@@ -63,12 +68,12 @@ function Archive({ method }: { method: Method }) {
 export default function MethodScreen() {
   return (
     <MethodPage>
-      {({ method, members, today, isAdmin }) => (
+      {({ method, members, today }) => (
         <>
-          {isAdmin && <Data method={method} members={members} />}
+          <Data method={method} members={members} />
           {method.closing && method.due && <StatementList methodId={method.id} today={today} />}
-          {isAdmin && <Cards method={method} members={members} />}
-          {isAdmin && <Archive method={method} />}
+          <Cards method={method} members={members} />
+          <Archive method={method} />
         </>
       )}
     </MethodPage>

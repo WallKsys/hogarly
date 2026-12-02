@@ -6,8 +6,8 @@ export default function NewMethodScreen() {
   const router = useRouter();
   return (
     <NewMethodPage>
-      {({ members, today }) => (
-        <MethodForm method={null} members={members} today={today} onSaved={(id) => router.replace(`/configuracion/medio/${id}`)} />
+      {({ members, me, today }) => (
+        <MethodForm method={null} members={members} me={me} today={today} onSaved={(id) => router.replace(`/configuracion/medio/${id}`)} />
       )}
     </NewMethodPage>
   );

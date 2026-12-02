@@ -6,9 +6,9 @@ import { es } from '@/i18n/es';
 export default function MethodDataScreen() {
   const router = useRouter();
   return (
-    <MethodPage title={es.methods.data} adminOnly>
-      {({ method, members, today }) => (
-        <MethodForm key={method.id} method={method} members={members} today={today} onSaved={() => router.back()} />
+    <MethodPage title={es.methods.data}>
+      {({ method, members, me, today }) => (
+        <MethodForm key={method.id} method={method} members={members} me={me} today={today} onSaved={() => router.back()} />
       )}
     </MethodPage>
   );
