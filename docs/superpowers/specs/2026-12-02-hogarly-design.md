@@ -91,7 +91,7 @@ Celular (Expo)                         Supabase
 - **Salida:** el miembro se desactiva y pierde el acceso en el momento. Antes hay que reasignar a quienes tenía a cargo y dejar un administrador.
   - **Saldo:** para salir por su cuenta, sus saldos tienen que estar en cero y sin pagos por confirmar [D].
   - **Deuda que no se va a cobrar:** el acreedor registra un pago recibido, que nace confirmado. No hay un estado especial [D].
-  - **Si el otro no confirma:** un administrador ajeno a esa deuda puede sacarlo con el saldo pendiente; si no hay, sale con un aviso [D]. El saldo queda y un administrador pasa a ser responsable solo de sus pagos, sin ver sus privados [N].
+  - **Si el otro no confirma:** un administrador ajeno a esa deuda puede sacarlo con el saldo pendiente [D]; si no hay, sale con un aviso [P]. El saldo queda y un administrador pasa a ser responsable solo de sus pagos, sin ver sus privados [N].
   - **Cuotas futuras:** las de sus tarjetas o cuentas se van con él y no generan deuda; lo que corresponda se acuerda fuera de la app [D]. En las de medios de otro, su parte pasa a quien paga [N].
   - **Recursos:** se listan sus tarjetas y las cuentas que paga y, al confirmar, se archivan [D]. Se avisa si otra persona usa una de esas cuentas [N].
 - **Borrar cuenta:** el miembro queda como "ex miembro"; los gastos que solo lo involucran a él se borran [N]. Si era el único registrado, se borra el hogar [N].

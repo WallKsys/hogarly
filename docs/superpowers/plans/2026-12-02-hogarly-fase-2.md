@@ -16,7 +16,7 @@
 
 1. **Varios hogares por persona**, desde ahora (tarea 1). A la espera de aprobación.
 2. **Invitación sin enlace:** se ve al entrar con el email invitado.
-3. **Solo administradores** crean y editan medios y tarjetas, y confirman fechas.
+3. **Solo administradores** crean y editan medios y tarjetas. Que también sean los únicos que confirman fechas, a la espera de aprobación.
 4. **Al irse**, se listan sus recursos y se archivan al confirmar.
 5. **Saldo cero para salir por su cuenta**, y cuotas futuras según el diseño 5.1. En esta fase no hay gastos: el control se agrega en la fase 3 (cuotas) y la 4 (saldos), con `create or replace` de `deactivate_member`.
 
