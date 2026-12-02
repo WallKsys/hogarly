@@ -75,6 +75,6 @@ Con la **misma cuenta** en los dos celulares (después de lo anterior):
 | 15 | En uno, cambiar el nombre en Mi perfil; en el otro, salir de la app y volver a Miembros | Se ve el nombre nuevo | Sí |
 | 16 | Cerrar la sesión en uno solo | Ese vuelve al ingreso; el otro sigue adentro, también al cerrarlo y abrirlo | Sí |
 | 17 | A mira Invitaciones | La aceptada está en Historial, con su fecha | Sí |
-| 18 | B, en Medios de pago | Solo se abren los que paga B. Dice "Podés cambiar los que pagás vos." | Sí. B no ve en ningún lado la adicional que usa: propuesto mostrarla |
+| 18 | B, en Medios de pago | Solo se abren los que paga B. Dice "Podés cambiar los que pagás vos." | Sí. Después se agregó que cada uno vea en la lista la tarjeta que usa; eso no se probó en el celular |
 | 19 | B: "Agregar medio" | No ofrece Efectivo y solo B puede pagar. Al guardar, abre el medio | Sí |
 | 20 | B edita ese medio y le agrega una adicional para A; A lo mira | A ve los cambios | Sí, después de corregir que las listas se releyeran al volver atrás |
