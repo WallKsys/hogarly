@@ -1,6 +1,6 @@
 # Hogarly, fase 2: configuración — Plan de implementación
 
-> **Estado: decisiones cerradas, a la espera de la aprobación del dueño. No se programa antes.**
+> **Estado: aprobado por el dueño el 2 de diciembre de 2026. Se programa después de la prueba de la fase 1 en los celulares.**
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
