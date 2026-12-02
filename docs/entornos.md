@@ -20,6 +20,7 @@ Leído el 2026-12-02.
 | Ingreso con Google, costo | Supabase lo incluye. De Google no encontré ningún cargo, pero tampoco una página que diga que es gratis. **Sin confirmar** |
 | Ingreso con Google, quién entra | Pidiendo solo identidad básica, en modo de prueba **entra cualquiera**, no solo los testers ([Google](https://developers.google.com/identity/protocols/oauth2/production-readiness/overview)). No ve datos de otro hogar |
 | Compilaciones de Expo | Cantidad limitada por mes en el plan gratuito; la página no da el número ([planes](https://docs.expo.dev/billing/plans/)) |
+| Compilar en la Mac | Sin cola ni cupo, con la firma guardada en Expo. Requiere Java 21 (`JAVA_HOME`) y `ANDROID_HOME=/opt/homebrew/share/android-commandlinetools`: `npx eas-cli build --local -p android -e preview --output <ruta>.apk`. La primera tardó unos 9 minutos. Solo hace falta al sumar una librería nativa, al cambiar la configuración de Android o para probar sin la Mac |
 
 ## Ingreso con Google
 
