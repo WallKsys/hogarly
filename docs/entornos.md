@@ -3,7 +3,7 @@
 | Entorno | Para qué | Datos |
 |---|---|---|
 | Local (`npm run db:start`) | Desarrollo y pruebas | Se borran con `npm run db:reset` |
-| Remoto de prueba (Supabase, `hogarly`, São Paulo) | Celulares reales | Migraciones aplicadas el 2026-12-02; hogares de prueba |
+| Remoto de prueba (Supabase, `hogarly`, São Paulo) | Celulares reales | Migraciones de las fases 1 y 2 aplicadas el 2026-12-02; hogares de prueba |
 
 ## Qué ofrece el plan gratuito
 
@@ -45,3 +45,15 @@ En curso desde el 2026-12-02, con un solo celular Android. Compilación de desar
 | El teclado no tapa los campos ni "Crear hogar" con varios miembros | Sí, con 4 personas y una tercera cuenta, en la compilación de desarrollo |
 | Abrir en modo avión después de más de una hora | Sí |
 | Con el celular en modo oscuro se lee todo | Sí: la app queda clara, sin cambios. El modo oscuro no está hecho |
+
+## Prueba de la fase 2
+
+Con dos celulares Android y la compilación de desarrollo. Pendiente.
+
+| Caso | Resultado |
+|---|---|
+| Invitar y entrar sin enlace | |
+| Entrar reclamando un perfil sin conexión | |
+| Cambiar el reparto | |
+| Un medio con cierre, comparado con un resumen real del banco | |
+| Dos cuentas en dos celulares a la vez (fase 1) | |
