@@ -379,6 +379,11 @@
     // `discord`, `facebook`, `github`, `gitlab`, `google`, `keycloak`, `linkedin_oidc`, `notion`, `twitch`,
     // `twitter`, `x`, `slack_oidc`, `spotify`, `workos`, `zoom`.
     "external": {
+      "google": {
+        "enabled": true,
+        "client_id": "env(GOOGLE_WEB_CLIENT_ID)",
+        "secret": "env(GOOGLE_SECRET)"
+      },
       "apple": {
         "enabled": false,
         "client_id": "",
