@@ -1,0 +1,74 @@
+begin;
+select plan(25);
+-- Los cinco hogares se arman solo con funciones públicas, como la app.
+create function pg_temp.u(n int) returns uuid language sql immutable as $$select ('f1e00000-0000-0000-0000-0000000000' || lpad(n::text, 2, '0'))::uuid$$;
+create function pg_temp.me() returns uuid language sql stable as $$select id from public.household_members where user_id = (select auth.uid()) and status = 'active'$$;
+create function pg_temp.member(n int) returns uuid language sql stable as $$select id from public.household_members where user_id = pg_temp.u(n) and status = 'active'$$;
+create function pg_temp.crear(p_name text, basis public.split_basis default 'equal', mine numeric default 1, others jsonb default '[]',
+  rule jsonb default '{"kind":"day_of_month","day":25}', vis public.visibility default 'open') returns uuid language sql as $$
+  select public.create_household(p_name, 'ARS', 2::smallint, 'America/Argentina/Buenos_Aires', rule, vis, basis, p_name, mine, others, array['Comida', 'Otros'], 'Efectivo')
+$$;
+create function pg_temp.cuenta(p_name text, payer uuid, mode public.split_mode default 'household_rule', off smallint default 0) returns uuid language sql as $$
+  select public.save_payment_method(null, p_name, payer, mode, null, true, '{"kind":"week_of_month","week":"3","weekday":4}',
+    '{"kind":"week_of_month","week":"1","weekday":3}', current_date + 3, off)
+$$;
+create function pg_temp.entrar(n int) returns void language plpgsql as $$
+begin
+  perform tests.as_user(pg_temp.u(n));
+  perform public.accept_invitation((select id from public.preview_invitation()));
+end $$;
+grant execute on all functions in schema pg_temp to authenticated, anon;
+create temp table r (k text, id uuid);
+grant all on r to authenticated;
+insert into auth.users (id, email, email_confirmed_at)
+select pg_temp.u(n), 'cinco' || n || '@example.test', now() from generate_series(1, 10) n;
+
+-- 1. Pareja con tarjetas y adicionales
+select tests.as_user(pg_temp.u(1));
+select lives_ok($$select pg_temp.crear('Uno')$$, 'hogar 1: lo crea');
+select lives_ok($$select public.create_invitation('cinco2@example.test', 'member', null)$$, 'hogar 1: invita');
+select lives_ok($$select pg_temp.entrar(2)$$, 'hogar 1: entra la otra persona');
+select tests.as_user(pg_temp.u(1));
+select lives_ok($$insert into r select 'cuenta', pg_temp.cuenta('Cuenta', pg_temp.me()); insert into r select 'usa', pg_temp.cuenta('De quien la usa', pg_temp.me(), 'assigned_to_member', 1::smallint)$$, 'hogar 1: dos cuentas');
+select lives_ok($$select public.save_card(null, (select id from r where k = 'cuenta'), pg_temp.me(), 'Titular', null, null), public.save_card(null, (select id from r where k = 'cuenta'), pg_temp.member(2), 'Adicional', null, null)$$, 'hogar 1: titular y adicional');
+select is((select string_agg(split_weight::text, ',') from public.household_members), '1.00,1.00', 'hogar 1: partes iguales');
+select is((select count(*) || '/' || count(distinct holder_member_id) from public.payment_cards), '2/2', 'hogar 1: cada tarjeta es de alguien');
+select is((select string_agg((p.payer_member_id = pg_temp.me())::text || (c.seq), ',' order by c.seq) from public.payment_methods p
+             join public.card_statements s on s.payment_method_id = p.id join public.billing_cycles c on c.id = s.cycle_id),
+          (select 'true' || min(c.seq) || ',true' || max(c.seq) from public.billing_cycles c join public.card_statements s on s.cycle_id = c.id), 'hogar 1: primer resumen de cada cuenta, en el período elegido');
+select is((select max(c.seq) - min(c.seq) from public.billing_cycles c join public.card_statements s on s.cycle_id = c.id), 1, 'hogar 1: uno en el del cierre y otro en el siguiente');
+
+-- 2. Pareja según ingresos
+select tests.as_user(pg_temp.u(3));
+select lives_ok($$select tests.run($q$select pg_temp.crear('Dos', 'percentage', 100)$q$)$$, 'hogar 2: lo crea con porcentajes, sola');
+select lives_ok($$select tests.run($q$select public.create_invitation('cinco4@example.test', 'admin', null); select pg_temp.entrar(4)$q$)$$, 'hogar 2: entra la otra persona');
+select tests.as_user(pg_temp.u(4));
+select lives_ok($$select tests.run($q$select public.set_household_split('percentage', jsonb_build_array(
+  jsonb_build_object('member_id', pg_temp.member(3), 'weight', 65), jsonb_build_object('member_id', pg_temp.member(4), 'weight', 35)))$q$)$$, 'hogar 2: reparten 65/35');
+select is((select split_weight from public.household_members where id = pg_temp.member(3)), 65.00::numeric, 'hogar 2: queda 65');
+
+-- 3. Tres roommates
+select tests.as_user(pg_temp.u(5));
+select lives_ok($$select tests.run($q$select pg_temp.crear('Tres'); select public.create_invitation('cinco6@example.test', 'member', null); select public.create_invitation('cinco7@example.test', 'member', null)$q$)$$, 'hogar 3: lo crea e invita a dos');
+select lives_ok($$select tests.run($q$select pg_temp.entrar(6); select pg_temp.entrar(7); select public.set_my_profile('Siete', 'private', true)$q$)$$, 'hogar 3: entran y una es privada');
+select tests.as_user(pg_temp.u(5));
+select lives_ok($$select public.save_payment_method(null, 'Débito ' || n, pg_temp.member(n), 'household_rule', null, false, null, null, null, null) from generate_series(5, 7) n$$, 'hogar 3: cada una con su medio');
+select is((select count(distinct payer_member_id) || '/' || (select count(*) from public.household_members where visibility = 'private') from public.payment_methods), '3/1', 'hogar 3: tres pagadoras, una privada');
+
+-- 4. Familia con cuenta conjunta
+select tests.as_user(pg_temp.u(8));
+select lives_ok($$select tests.run($q$select pg_temp.crear('Cuatro', others => '[{"display_name":"Hijo","split_weight":0}]'); select public.create_invitation('cinco9@example.test', 'admin', null); select pg_temp.entrar(9)$q$)$$, 'hogar 4: con un hijo sin conexión');
+select tests.as_user(pg_temp.u(9));
+select lives_ok($$insert into r select 'fondo', public.enable_fund('Conjunta', pg_temp.me()); insert into r select 'tarjeta', pg_temp.cuenta('Tarjeta', (select id from r where k = 'fondo'))$$, 'hogar 4: el fondo paga la tarjeta');
+select is((select guardian_member_id from public.household_members where display_name = 'Hijo'), pg_temp.member(8), 'hogar 4: responsable del hijo');
+select is((select guardian_member_id from public.household_members where kind = 'fund'), pg_temp.member(9), 'hogar 4: responsable del fondo');
+select is((select payer_member_id || '/' || (select count(*) from public.card_statements) from public.payment_methods where name = 'Tarjeta'), (select id from r where k = 'fondo') || '/1', 'hogar 4: pagador y primer resumen');
+
+-- 5. Una persona
+select tests.as_user(pg_temp.u(10));
+select lives_ok($$select tests.run($q$select pg_temp.crear('Cinco', vis => 'private')$q$)$$, 'hogar 5: se arma sin dividir nada');
+select lives_ok($$update public.households set settlement_enabled = false$$, 'hogar 5: apaga los saldos');
+select is((select count(*) || '/' || (select settlement_enabled from public.households) from public.household_members), '1/false', 'hogar 5: un solo miembro, sin saldos');
+
+select * from finish();
+rollback;

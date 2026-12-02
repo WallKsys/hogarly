@@ -97,7 +97,7 @@ select throws_ok($$select public.leave_household(null, '{}', false)$$, '22023', 
 select is((select count(*) from public.households), 1::bigint, 'sigue su hogar');
 select lives_ok($$select tests.run($q$select public.leave_household('Otra', '{}', false)$q$)$$, 'bien escrito, sale');
 select tests.as_owner();
-select is((select string_agg(name, ',') from public.households), 'Casa', 'su hogar se borró y el otro no');
+select is((select string_agg(name, ',') from public.households where id in (pg_temp.m('10'), pg_temp.m('20'))), 'Casa', 'su hogar se borró y el otro no');
 select tests.as_user(pg_temp.u('f1'));
 select lives_ok($$select tests.run($q$select public.accept_invitation((select id from inv where k = 'zoe'))$q$)$$, 'y ahora entra al de Ana');
 
