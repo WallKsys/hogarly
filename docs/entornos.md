@@ -3,7 +3,7 @@
 | Entorno | Para qué | Datos |
 |---|---|---|
 | Local (`npm run db:start`) | Desarrollo y pruebas | Se borran con `npm run db:reset` |
-| Remoto de prueba (Supabase, `hogarly`, São Paulo) | Celulares reales | Migraciones aplicadas el 2026-12-02; hogares de prueba |
+| Remoto de prueba (Supabase, `hogarly`, São Paulo) | Celulares reales | Migraciones de las fases 1 y 2 aplicadas el 2026-12-02; hogares de prueba |
 
 ## Qué ofrece el plan gratuito
 
@@ -37,11 +37,44 @@ En curso desde el 2026-12-02, con un solo celular Android. Compilación de desar
 |---|---|
 | Dos cuentas entran | Sí, en el mismo celular |
 | Cada una crea su hogar | Sí |
-| Ninguna ve el otro | La segunda cuenta vio "Crear hogar" y nada del primero. Falta en dos celulares a la vez |
+| Ninguna ve el otro | Sí, también con dos cuentas en dos celulares a la vez |
 | Cerrar y reabrir mantiene la sesión | Sí, también forzando el cierre |
 | Cancelar el ingreso no rompe | Sí |
 | En modo avión se ve "Reintentar" y no "Crear hogar" | Sí, con la compilación autónoma hecha en la Mac y el cierre forzado; "Reintentar" vuelve al hogar al recuperar la red |
 | Doble toque en "Crear hogar" deja un solo hogar | Sí: el botón se apaga al primer toque |
 | El teclado no tapa los campos ni "Crear hogar" con varios miembros | Sí, con 4 personas y una tercera cuenta, en la compilación de desarrollo |
-| Abrir en modo avión después de más de una hora | |
+| Abrir en modo avión después de más de una hora | Sí |
 | Con el celular en modo oscuro se lee todo | Sí: la app queda clara, sin cambios. El modo oscuro no está hecho |
+
+## Prueba de la fase 2
+
+Hecha el 2026-12-02 con dos cuentas propias en dos celulares Android (A administra, B se suma). Con la compilación de desarrollo, la Mac con Metro y los tres en el mismo wifi. Antes: cerrar y abrir la app en A.
+
+| # | Qué hacer | Qué tiene que pasar | Resultado |
+|---|---|---|---|
+| 0 | A en Cueva3 y B en otro hogar (otra cuenta), a la vez | Ninguno ve nada del otro (cierra el pendiente de la fase 1) | Sí: cada cuenta ve solo su hogar |
+| 1 | B sale de su hogar, siendo su único registrado: Configuración → Salir del hogar | Pide escribir el nombre. Con el nombre mal no deja; bien escrito lo borra y B ve la creación del hogar | Sí: el botón se habilita recién con el nombre bien escrito |
+| 2 | A, en Miembros: "Agregar a alguien sin la app", con el nombre de B | Aparece en la lista: "Sin la app · responde…" | Sí |
+| 3 | A, en Invitaciones: email de Google de B y, en "¿Es alguien que ya está en la lista?", su perfil | Queda "Pendiente" | Sí |
+| 4 | B toca "Buscar una invitación" | Ve "Te invitaron", con quién invita y a qué hogar | Sí |
+| 5 | B toca "Entrar" | Entra al hogar con el perfil del paso 2, sin uno duplicado | Sí |
+| 6 | A vuelve a la app y mira Miembros e Invitaciones | B figura como "Miembro" y la invitación ya no está pendiente | Sí. Observación: la invitación aceptada desaparece; convendría ver un historial con su estado |
+| 7 | A, en Reparto: porcentajes que sumen 100 entre todos (60/40 si son dos), guardar y volver a abrir | Quedan guardados | Sí (el control del 100 % también al crear un hogar) |
+| 8 | B mira Configuración | No ve Reparto, Invitaciones ni Período | Sí |
+| 9 | Con A en el inicio: B cambia su nombre en Mi perfil; A entra a Configuración y vuelve al inicio | A ve el nombre nuevo, sin cerrar sesión | Sí, después de corregirlo: el inicio no se releía al volver |
+| 10 | A, en Medios de pago → Visa mica → Datos: Tarjeta de crédito, quién paga, cierre y vencimiento según un resumen real del banco | Al guardar vuelve al medio y propone tres resúmenes. Anotar si coinciden con los del banco | Sí, después de rediseñar la pantalla y repetido con medios nuevos |
+| 11 | A abre un resumen y corrige la fecha; abre otro y lo confirma | Los dos quedan como "Confirmado" | Sí, en la primera vuelta (Visa mica: tres confirmados en la base). En la segunda se informó bien, pero Visa Wallito no tiene ninguno confirmado |
+| 12 | A, en Visa mica: "Agregar una adicional" para B, con nombre; abrirla, cambiarle el nombre y guardar | Se ve el cambio, y la pantalla se entiende | Sí, repetido con medios nuevos |
+| 13 | B, con la app cerrada del todo, la vuelve a abrir | Sigue en el hogar, sin volver a ingresar | Sí |
+
+Con la **misma cuenta** en los dos celulares (después de lo anterior):
+
+| # | Qué hacer | Qué tiene que pasar | Resultado |
+|---|---|---|---|
+| 14 | Entrar con la cuenta de A también en el otro celular | Los dos quedan adentro, en el mismo hogar | Sí |
+| 15 | En uno, cambiar el nombre en Mi perfil; en el otro, salir de la app y volver a Miembros | Se ve el nombre nuevo | Sí |
+| 16 | Cerrar la sesión en uno solo | Ese vuelve al ingreso; el otro sigue adentro, también al cerrarlo y abrirlo | Sí |
+| 17 | A mira Invitaciones | La aceptada está en Historial, con su fecha | Sí |
+| 18 | B, en Medios de pago | Solo se abren los que paga B. Dice "Podés cambiar los que pagás vos." | Sí. Después se agregó que cada uno vea en la lista la tarjeta que usa; eso no se probó en el celular |
+| 19 | B: "Agregar medio" | No ofrece Efectivo y solo B puede pagar. Al guardar, abre el medio | Sí |
+| 20 | B edita ese medio y le agrega una adicional para A; A lo mira | A ve los cambios | Sí, después de corregir que las listas se releyeran al volver atrás |

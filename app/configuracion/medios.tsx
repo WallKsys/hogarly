@@ -1,0 +1,38 @@
+import { useQuery } from '@tanstack/react-query';
+import { useRouter } from 'expo-router';
+import { useSession } from '@/features/auth/SessionProvider';
+import { canManage } from '@/features/members/members';
+import { useMembers } from '@/features/members/useMembers';
+import { fetchMethods, methodsKey, type Method } from '@/features/payment-methods/api';
+import { es } from '@/i18n/es';
+import { Help, InfoRow, LinkButton, Row, Screen } from '@/ui/controls';
+import { QueryStatus } from '@/ui/QueryStatus';
+
+export default function MethodsScreen() {
+  const router = useRouter();
+  const { userId } = useSession();
+  const { query, me, isAdmin } = useMembers();
+  const methods = useQuery({ queryKey: methodsKey(userId), queryFn: fetchMethods });
+  if (!query.data || !me || !methods.data) {
+    return <Screen title={es.methods.title}><QueryStatus query={query.data ? methods : query} /></Screen>;
+  }
+  const { members } = query.data;
+  const payer = (id: string | null) => es.methods.paidBy(members.find((m) => m.id === id)?.name ?? es.methods.whoLoads);
+  const detail = (method: Method) => {
+    const mine = method.cards.filter((c) => c.holderId === me.id).map((c) => c.label ?? es.methods.unnamedCard);
+    return mine.length > 0 ? `${payer(method.payerId)} · ${es.methods.yourCards(mine)}` : payer(method.payerId);
+  };
+  return (
+    <Screen title={es.methods.title}>
+      {methods.data.map((method) =>
+        canManage(method.payerId, me, members) ? (
+          <Row key={method.id} label={method.name} detail={detail(method)} onPress={() => router.push(`/configuracion/medio/${method.id}`)} />
+        ) : (
+          <InfoRow key={method.id} label={method.name} detail={detail(method)} />
+        ),
+      )}
+      {!isAdmin && <Help>{es.methods.ownOnly}</Help>}
+      <LinkButton label={es.methods.add} onPress={() => router.push('/configuracion/medio/nuevo')} />
+    </Screen>
+  );
+}

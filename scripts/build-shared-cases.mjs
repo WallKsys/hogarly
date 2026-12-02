@@ -3,6 +3,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 const source = new URL('../shared-cases/date-rules.json', import.meta.url);
+const statementSource = new URL('../shared-cases/statements.json', import.meta.url);
 const target = new URL('../supabase/tests/15_shared_date_rules.test.sql', import.meta.url);
 const sqlNames = {
   resolveDateRule: 'private.resolve_date_rule',
@@ -16,10 +17,16 @@ const lines = cases.map(({ fn, rule, date, expected }) => {
   if (!sqlNames[fn]) throw new Error(`Función desconocida: ${fn}`);
   return `select is(${sqlNames[fn]}(${text(JSON.stringify(rule))}, ${text(date)}), ${text(expected)}::date, ${text(`${fn} ${date}`)});`;
 });
+const statements = JSON.parse(readFileSync(statementSource, 'utf8'));
+for (const s of statements) {
+  lines.push(`select is((select closes_on || '/' || due_on from private.next_statement(${[
+    text(JSON.stringify(s.closing)), text(JSON.stringify(s.due)), text(s.lastClosesOn), text(s.lastDueOn),
+  ].join(', ')})), ${text(`${s.closesOn}/${s.dueOn}`)}, ${text(s.name)});`);
+}
 const sql = [
   '-- Generado por scripts/build-shared-cases.mjs. No editar a mano.',
   'begin;',
-  `select plan(${cases.length});`,
+  `select plan(${lines.length});`,
   '',
   ...lines,
   '',

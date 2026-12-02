@@ -1,5 +1,5 @@
 begin;
-select plan(26);
+select plan(27);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000a1', 'u1@example.test'),
@@ -85,8 +85,19 @@ select set_eq($$
    where p.pronamespace = 'private'::regnamespace
      and has_function_privilege('authenticated', p.oid, 'execute')
 $$, array['my_member_id', 'my_household_id', 'is_admin', 'my_represented_ids', 'my_payable_ids', 'has_share',
-          'can_see_transaction', 'can_see_purchase', 'can_see_recurring', 'household_is_open'],
+          'can_see_transaction', 'can_see_purchase', 'can_see_recurring', 'household_is_open', 'is_date_rule'],
   'de private, la app ejecuta solo las funciones de acceso');
+
+select set_eq($$
+  select p.proname::text from pg_proc p
+   where p.pronamespace = 'public'::regnamespace
+     and has_function_privilege('authenticated', p.oid, 'execute')
+$$, array['my_balances', 'create_household', 'set_my_profile', 'add_unconnected_member', 'update_member',
+          'set_household_split', 'deactivate_member', 'enable_fund', 'create_invitation', 'revoke_invitation',
+          'preview_invitation', 'accept_invitation', 'leave_household', 'set_period_rule',
+          'save_payment_method', 'save_card', 'archive_payment_method',
+          'confirm_statement', 'set_statement_dates', 'prepare_statements', 'archive_card'],
+  'de public, la app ejecuta solo estas funciones');
 
 select * from finish();
 rollback;

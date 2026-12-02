@@ -1,0 +1,10 @@
+[
+  { "name": "primer jueves, vence el miércoles de la segunda semana", "closing": { "kind": "week_of_month", "week": "1", "weekday": 4 }, "due": { "kind": "week_of_month", "week": "2", "weekday": 3 }, "lastClosesOn": "2026-12-03", "lastDueOn": "2026-12-09", "closesOn": "2027-01-07", "dueOn": "2027-01-13" },
+  { "name": "vence al mes siguiente", "closing": { "kind": "day_of_month", "day": 25 }, "due": { "kind": "day_of_month", "day": 5 }, "lastClosesOn": "2026-11-25", "lastDueOn": "2026-12-05", "closesOn": "2026-12-25", "dueOn": "2027-01-05" },
+  { "name": "día 31 en febrero", "closing": { "kind": "day_of_month", "day": 31 }, "due": { "kind": "day_of_month", "day": 10 }, "lastClosesOn": "2027-01-31", "lastDueOn": "2027-02-10", "closesOn": "2027-02-28", "dueOn": "2027-03-10" },
+  { "name": "a mano, un mes después", "closing": { "kind": "manual" }, "due": { "kind": "manual" }, "lastClosesOn": "2027-01-31", "lastDueOn": "2027-02-12", "closesOn": "2027-02-28", "dueOn": "2027-03-12" },
+  { "name": "diciembre a enero", "closing": { "kind": "day_of_month", "day": 20 }, "due": { "kind": "day_of_month", "day": 5 }, "lastClosesOn": "2026-12-20", "lastDueOn": "2027-01-05", "closesOn": "2027-01-20", "dueOn": "2027-02-05" },
+  { "name": "vencimiento a mano que quedaría antes del cierre", "closing": { "kind": "week_of_month", "week": "1", "weekday": 4 }, "due": { "kind": "manual" }, "lastClosesOn": "2026-12-03", "lastDueOn": "2026-12-05", "closesOn": "2027-01-07", "dueOn": "2027-01-09" },
+  { "name": "cierre corregido unos días antes", "closing": { "kind": "day_of_month", "day": 25 }, "due": { "kind": "day_of_month", "day": 5 }, "lastClosesOn": "2026-12-23", "lastDueOn": "2027-01-05", "closesOn": "2027-01-25", "dueOn": "2027-02-05" },
+  { "name": "último viernes en un mes con cinco", "closing": { "kind": "week_of_month", "week": "last", "weekday": 5 }, "due": { "kind": "day_of_month", "day": 6 }, "lastClosesOn": "2026-12-25", "lastDueOn": "2027-01-06", "closesOn": "2027-01-29", "dueOn": "2027-02-06" }
+]

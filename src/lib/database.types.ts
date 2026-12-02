@@ -573,13 +573,72 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "create_household":
+            "accept_invitation":
+{ Args: { "p_invitation": string }; Returns: string
+                           },
+"add_unconnected_member":
+{ Args: { "p_display_name": string,"p_guardian": string }; Returns: string
+                           },
+"archive_card":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
+"archive_payment_method":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
+"confirm_statement":
+{ Args: { "p_statement": string }; Returns: undefined
+                           },
+"create_household":
 { Args: { "p_cash_name": string,"p_categories": (string)[],"p_currency_code": string,"p_currency_exponent": number,"p_default_visibility": Database["public"]['Enums']["visibility"],"p_display_name": string,"p_my_weight": number,"p_name": string,"p_period_rule": Json,"p_split_basis": Database["public"]['Enums']["split_basis"],"p_time_zone": string,"p_unconnected": Json }; Returns: string
+                           },
+"create_invitation":
+{ Args: { "p_email": string,"p_member": string,"p_role": Database["public"]['Enums']["member_role"] }; Returns: string
+                           },
+"deactivate_member":
+{ Args: { "p_archive": boolean,"p_guardian": string,"p_member": string }; Returns: undefined
+                           },
+"enable_fund":
+{ Args: { "p_display_name": string,"p_guardian": string }; Returns: string
+                           },
+"leave_household":
+{ Args: { "p_archive": boolean,"p_confirm_name": string,"p_successors": (string)[] }; Returns: undefined
                            },
 "my_balances":
 { Args: { "p_member"?: string }; Returns: {
               "other_member_id": string,"owed_minor": number
             }[]
+                           },
+"prepare_statements":
+{ Args: { "p_method": string }; Returns: undefined
+                           },
+"preview_invitation":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "household_name": string,"id": string,"invited_by": string
+            }[]
+                           },
+"revoke_invitation":
+{ Args: { "p_invitation": string }; Returns: undefined
+                           },
+"save_card":
+{ Args: { "p_assigned": string,"p_holder": string,"p_id": string,"p_label": string,"p_method": string,"p_split_mode": Database["public"]['Enums']["split_mode"] }; Returns: string
+                           },
+"save_payment_method":
+{ Args: { "p_assigned": string,"p_closing_rule": Json,"p_due_rule": Json,"p_first_closes_on": string,"p_first_cycle_offset": number,"p_id": string,"p_installments": boolean,"p_name": string,"p_payer": string,"p_split_mode": Database["public"]['Enums']["split_mode"] }; Returns: string
+                           },
+"set_household_split":
+{ Args: { "p_basis": Database["public"]['Enums']["split_basis"],"p_weights": Json }; Returns: undefined
+                           },
+"set_my_profile":
+{ Args: { "p_display_name": string,"p_notifications": boolean,"p_visibility": Database["public"]['Enums']["visibility"] }; Returns: undefined
+                           },
+"set_period_rule":
+{ Args: { "p_rule": Json }; Returns: undefined
+                           },
+"set_statement_dates":
+{ Args: { "p_closes_on": string,"p_due_on": string,"p_statement": string }; Returns: undefined
+                           },
+"update_member":
+{ Args: { "p_display_name": string,"p_guardian": string,"p_member": string,"p_role": Database["public"]['Enums']["member_role"] }; Returns: undefined
                            }
           }
           Enums: {

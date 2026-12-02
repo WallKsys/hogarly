@@ -1,6 +1,6 @@
 import { currencyExponent } from '@/domain/currencies';
 import type { DateRule } from '@/domain/dateRule';
-import type { SplitBasis } from '@/domain/split';
+import { toWeight, type SplitBasis } from '@/domain/split';
 import { es } from '@/i18n/es';
 import { splitMessage } from '@/i18n/format';
 import type { Database } from '@/lib/database.types';
@@ -42,7 +42,6 @@ export function draftErrors(d: Draft): DraftErrors {
 export function toRpcParams(d: Draft): CreateHouseholdParams {
   const exponent = currencyExponent(d.currencyCode);
   if (exponent === undefined) throw new Error(`Moneda no admitida: ${d.currencyCode}`);
-  const weight = (value: number) => (d.basis === 'percentage' ? value / 100 : value);
   return {
     p_name: d.name.trim(),
     p_currency_code: d.currencyCode,
@@ -52,8 +51,8 @@ export function toRpcParams(d: Draft): CreateHouseholdParams {
     p_default_visibility: d.visibility,
     p_split_basis: d.basis,
     p_display_name: d.displayName.trim(),
-    p_my_weight: weight(d.myValue),
-    p_unconnected: d.unconnected.map((m) => ({ display_name: m.displayName.trim(), split_weight: weight(m.value) })),
+    p_my_weight: toWeight(d.basis, d.myValue),
+    p_unconnected: d.unconnected.map((m) => ({ display_name: m.displayName.trim(), split_weight: toWeight(d.basis, m.value) })),
     p_categories: [...es.defaults.categories],
     p_cash_name: es.defaults.cashMethodName,
   };

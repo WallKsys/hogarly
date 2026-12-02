@@ -1,0 +1,109 @@
+import { fireEvent, screen } from '@testing-library/react-native';
+import Detalle from '../../../app/configuracion/medio/[id]/index';
+import Resumen from '../../../app/configuracion/medio/[id]/resumen/[statementId]';
+import Medios from '../../../app/configuracion/medios';
+import { useSession } from '@/features/auth/SessionProvider';
+import { fetchPeriodSettings } from '@/features/household/period';
+import { fetchMembers } from '@/features/members/api';
+import type { Member } from '@/features/members/members';
+import { fetchMethods, type Method } from '@/features/payment-methods/api';
+import { confirmStatement, fetchStatements, setStatementDates, upcoming } from '@/features/payment-methods/statements';
+import { es } from '@/i18n/es';
+import { renderScreen } from '@/test/renderScreen';
+
+jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/features/auth/SessionProvider', () => ({ useSession: jest.fn() }));
+jest.mock('@/features/members/api', () => ({ ...jest.requireActual('@/features/members/api'), fetchMembers: jest.fn() }));
+jest.mock('@/features/household/period', () => ({ ...jest.requireActual('@/features/household/period'), fetchPeriodSettings: jest.fn() }));
+jest.mock('@/features/payment-methods/api', () => ({ ...jest.requireActual('@/features/payment-methods/api'), fetchMethods: jest.fn() }));
+jest.mock('@/features/payment-methods/statements', () => ({
+  ...jest.requireActual('@/features/payment-methods/statements'),
+  fetchStatements: jest.fn(), confirmStatement: jest.fn(), setStatementDates: jest.fn(),
+}));
+
+const ana: Member = { id: 'ana', name: 'Ana', kind: 'person', userId: 'u1', role: 'admin', guardianId: null, weight: 1 };
+const beto: Member = { ...ana, id: 'beto', name: 'Beto', userId: 'u2', role: 'member' };
+const visa: Method = {
+  id: 'visa', name: 'Visa', payerId: 'beto', splitMode: 'household_rule', assignedId: null, installments: true,
+  closing: { kind: 'day_of_month', day: 20 }, due: { kind: 'day_of_month', day: 5 }, hasStatements: true, cards: [],
+};
+const december = { id: 's1', closesOn: '2026-12-20', dueOn: '2027-01-05', confirmed: false };
+const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
+const asUser = (userId: string) => jest.mocked(useSession).mockReturnValue({ status: 'signed-in', userId, retry: async () => {} });
+const open = () => renderScreen(Medios, {
+  'configuracion/medio/[id]/index': Detalle, 'configuracion/medio/[id]/resumen/[statementId]': Resumen,
+}, '/configuracion/medio/visa');
+const closing = es.statements.closes('20 dic 2026', '5 ene 2027');
+
+beforeEach(() => {
+  jest.useFakeTimers();
+  jest.clearAllMocks();
+  asUser('u1');
+  jest.mocked(fetchMembers).mockResolvedValue({ name: 'Casa', basis: 'equal', members: [ana, beto] });
+  jest.mocked(fetchPeriodSettings).mockResolvedValue({ rule: { kind: 'day_of_month', day: 25 }, today: '2026-12-02', currentEndsOn: '2026-12-24' });
+  jest.mocked(fetchMethods).mockResolvedValue([visa]);
+  jest.mocked(fetchStatements).mockResolvedValue([december]);
+  jest.mocked(confirmStatement).mockResolvedValue();
+  jest.mocked(setStatementDates).mockResolvedValue();
+});
+
+test('muestra los próximos tres por vencer, y todos se abren', async () => {
+  const past = { id: 's0', closesOn: '2026-10-20', dueOn: '2026-11-05', confirmed: true };
+  const later = ['2027-01', '2027-02', '2027-03'].map((m, n) => ({ id: `l${n}`, closesOn: `${m}-20`, dueOn: `${m}-28`, confirmed: false }));
+  jest.mocked(fetchStatements).mockResolvedValue([past, december, ...later]);
+  await open();
+  await screen.findByRole('button', { name: closing });
+  expect(screen.getAllByText(/^Cierra .* vence /)).toHaveLength(3);
+  expect(screen.getByRole('button', { name: es.statements.closes('20 feb 2027', '28 feb 2027') })).toBeTruthy();
+  expect(upcoming([past, december, ...later], '2026-12-02').map((s) => s.id)).toEqual(['s1', 'l0', 'l1']);
+});
+
+test('se confirma uno estimado', async () => {
+  await open();
+  await press(closing);
+  await press(es.statements.confirm);
+  expect(jest.mocked(confirmStatement).mock.calls[0]?.[0]).toBe('s1');
+});
+
+test('se corrigen las fechas', async () => {
+  await open();
+  await press(closing);
+  await fireEvent.changeText(await screen.findByLabelText(es.statements.closesField), '17/12/2026');
+  await fireEvent.changeText(screen.getByLabelText(es.statements.dueField), '4/1/2027');
+  await press(es.statements.saveDates);
+  expect(jest.mocked(setStatementDates).mock.calls[0]?.[0]).toEqual({ id: 's1', closesOn: '2026-12-17', dueOn: '2027-01-04' });
+});
+
+test('una fecha imposible o un vencimiento anterior no se manda', async () => {
+  await open();
+  await press(closing);
+  await fireEvent.changeText(await screen.findByLabelText(es.statements.closesField), '31/02/2027');
+  expect(screen.getByRole('button', { name: es.statements.saveDates })).toBeDisabled();
+  await fireEvent.changeText(await screen.findByLabelText(es.statements.closesField), '10/01/2027');
+  expect(screen.getByRole('button', { name: es.statements.saveDates })).toBeDisabled();
+});
+
+test('un cruce con otro resumen se explica y deja lo escrito', async () => {
+  jest.mocked(setStatementDates).mockRejectedValue({ code: '23514' });
+  await open();
+  await press(closing);
+  await fireEvent.changeText(await screen.findByLabelText(es.statements.closesField), '17/12/2026');
+  await press(es.statements.saveDates);
+  expect(await screen.findByText(es.statements.crossed)).toBeTruthy();
+  expect(screen.getByLabelText(es.statements.closesField).props.value).toBe('17/12/2026');
+});
+
+test('el titular que no administra corrige y edita el suyo', async () => {
+  asUser('u2');
+  await open();
+  expect(await screen.findByRole('button', { name: closing })).toBeTruthy();
+  expect(screen.getByRole('button', { name: es.methods.data })).toBeTruthy();
+  expect(screen.getByRole('button', { name: es.methods.archive })).toBeTruthy();
+});
+
+test('quien no es titular ni responsable no ve para corregir', async () => {
+  asUser('u2');
+  jest.mocked(fetchMethods).mockResolvedValue([{ ...visa, payerId: 'ana' }]);
+  await open();
+  expect(await screen.findByText(es.members.unavailable)).toBeTruthy();
+});

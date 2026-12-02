@@ -1,0 +1,79 @@
+import { fireEvent, screen } from '@testing-library/react-native';
+import Categorias from '../../../app/configuracion/categorias';
+import Periodo from '../../../app/configuracion/periodo';
+import { useSession } from '@/features/auth/SessionProvider';
+import { fetchCategories, saveCategory } from '@/features/household/categories';
+import { fetchPeriodSettings, setPeriodRule } from '@/features/household/period';
+import { fetchMembers } from '@/features/members/api';
+import { es } from '@/i18n/es';
+import { renderScreen } from '@/test/renderScreen';
+
+jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/features/auth/SessionProvider', () => ({ useSession: jest.fn() }));
+jest.mock('@/features/members/api', () => ({ ...jest.requireActual('@/features/members/api'), fetchMembers: jest.fn() }));
+jest.mock('@/features/household/period', () => ({ ...jest.requireActual('@/features/household/period'), fetchPeriodSettings: jest.fn(), setPeriodRule: jest.fn() }));
+jest.mock('@/features/household/categories', () => ({ ...jest.requireActual('@/features/household/categories'), fetchCategories: jest.fn(), saveCategory: jest.fn() }));
+
+const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
+const asRole = (role: 'admin' | 'member') => jest.mocked(fetchMembers).mockResolvedValue({
+  name: 'Casa', basis: 'equal',
+  members: [{ id: 'ana', name: 'Ana', kind: 'person', userId: 'u1', role, guardianId: null, weight: 1 }],
+});
+
+beforeEach(() => {
+  jest.useFakeTimers();
+  jest.clearAllMocks();
+  jest.mocked(useSession).mockReturnValue({ status: 'signed-in', userId: 'u1', retry: async () => {} });
+  asRole('admin');
+  jest.mocked(fetchPeriodSettings).mockResolvedValue({ rule: { kind: 'day_of_month', day: 25 }, today: '2026-12-02', currentEndsOn: '2026-12-24' });
+  jest.mocked(fetchCategories).mockResolvedValue([{ id: 'c1', name: 'Comida' }]);
+  jest.mocked(setPeriodRule).mockResolvedValue();
+  jest.mocked(saveCategory).mockResolvedValue();
+});
+
+test('antes de guardar muestra el empalme', async () => {
+  await renderScreen(Periodo);
+  await fireEvent.press(await screen.findByRole('radio', { name: '10' }));
+  expect(screen.getByText(es.settings.transition('25 dic 2026', '9 ene 2027'))).toBeTruthy();
+  await press(es.settings.save);
+  expect(jest.mocked(setPeriodRule).mock.calls[0]?.[0]).toEqual({ kind: 'day_of_month', day: 10 });
+});
+
+test('sin cambios no hay nada que guardar', async () => {
+  await renderScreen(Periodo);
+  expect(await screen.findByRole('button', { name: es.settings.save })).toBeDisabled();
+});
+
+test('agrega una categoría', async () => {
+  await renderScreen(Categorias);
+  await fireEvent.changeText(await screen.findByLabelText(es.categories.newName), 'Viajes');
+  await press(es.categories.add);
+  expect(jest.mocked(saveCategory).mock.calls[0]?.[0]).toEqual({ id: null, name: 'Viajes' });
+});
+
+test('un nombre repetido se explica y queda escrito', async () => {
+  jest.mocked(saveCategory).mockRejectedValue({ code: '23505' });
+  await renderScreen(Categorias);
+  await fireEvent.changeText(await screen.findByLabelText(es.categories.newName), 'comida');
+  await press(es.categories.add);
+  expect(await screen.findByText(es.categories.repeated)).toBeTruthy();
+  expect(screen.getByLabelText(es.categories.newName).props.value).toBe('comida');
+});
+
+test('cambia el nombre de una y la archiva', async () => {
+  await renderScreen(Categorias);
+  await press('Comida');
+  await fireEvent.changeText(screen.getByLabelText(es.categories.name), 'Súper');
+  await press(es.settings.save);
+  expect(jest.mocked(saveCategory).mock.calls[0]?.[0]).toEqual({ id: 'c1', name: 'Súper' });
+  await press('Comida');
+  await press(es.categories.archive);
+  expect(jest.mocked(saveCategory).mock.calls[1]?.[0]).toEqual({ id: 'c1', archive: true });
+});
+
+test('un miembro común ve las categorías y no las cambia', async () => {
+  asRole('member');
+  await renderScreen(Categorias);
+  expect(await screen.findByText('Comida')).toBeTruthy();
+  expect(screen.queryByLabelText(es.categories.newName)).toBeNull();
+});

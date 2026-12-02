@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { SignOutButton } from '@/features/auth/SignOutButton';
 import { draftErrors } from '@/features/household/onboarding';
 import { toDraft, useOnboardingForm } from '@/features/household/OnboardingForm';
+import { useSearchInvitations } from '@/features/invitations/useMyInvitations';
 import { es } from '@/i18n/es';
-import { Button, Chips, Field, Help, Screen } from '@/ui/controls';
+import { Button, Chips, Field, Help, LinkButton, Screen } from '@/ui/controls';
 
 const VISIBILITIES = [
   { value: 'open', label: es.onboarding.visibilityOpen },
@@ -13,6 +14,7 @@ const VISIBILITIES = [
 
 export default function HouseholdStep() {
   const router = useRouter();
+  const search = useSearchInvitations();
   const { form, update } = useOnboardingForm();
   const [checked, setChecked] = useState(false);
   const { name, displayName, currency } = draftErrors(toDraft(form));
@@ -39,6 +41,7 @@ export default function HouseholdStep() {
       <Chips<'open' | 'private'> label={es.onboarding.visibility} options={VISIBILITIES} value={form.visibility} onChange={(visibility) => update({ visibility })} />
       <Help>{es.onboarding.visibilityHelp}</Help>
       <Button label={es.onboarding.next} onPress={next} />
+      <LinkButton label={es.invitations.search} onPress={search} />
       <SignOutButton />
     </Screen>
   );

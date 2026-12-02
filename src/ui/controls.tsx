@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { es } from '@/i18n/es';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 const COLORS = { ink: '#111', soft: '#555', line: '#c9c9c9', brand: '#1f5f4a', error: '#b3261e' };
@@ -47,11 +48,58 @@ export function Button({ label, onPress, disabled = false }: { label: string; on
   );
 }
 
-export function LinkButton({ label, onPress }: { label: string; onPress: () => void }) {
+export function LinkButton({ label, onPress, disabled = false }: { label: string; onPress: () => void; disabled?: boolean }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={styles.link}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={[styles.link, disabled && styles.disabled]}
+    >
       <Text style={styles.linkText}>{label}</Text>
     </Pressable>
+  );
+}
+
+/** Una fila con flecha abre algo. */
+export function Row({ label, detail, onPress }: { label: string; detail?: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.row}>
+      <View style={styles.fill}>
+        <Text style={styles.rowLabel}>{label}</Text>
+        {detail && <Text style={styles.help}>{detail}</Text>}
+      </View>
+      <Text style={styles.help}>›</Text>
+    </Pressable>
+  );
+}
+
+/** Se marca o desmarca ahí mismo. */
+export function CheckRow({ label, checked, onToggle }: { label: string; checked: boolean; onToggle: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityLabel={label}
+      accessibilityState={{ checked }}
+      onPress={onToggle}
+      style={styles.row}
+    >
+      <Text style={[styles.rowLabel, styles.fill]}>{label}</Text>
+      <Text style={styles.rowLabel}>{checked ? '✓' : '–'}</Text>
+    </Pressable>
+  );
+}
+
+/** Una fila que solo informa. */
+export function InfoRow({ label, detail }: { label: string; detail?: string }) {
+  return (
+    <View style={styles.row}>
+      <View style={styles.fill}>
+        <Text style={styles.rowLabel}>{label}</Text>
+        {detail && <Text style={styles.help}>{detail}</Text>}
+      </View>
+    </View>
   );
 }
 
@@ -69,11 +117,17 @@ export function Field({ label, error, ...input }: FieldProps) {
   );
 }
 
+export const YES_NO = [
+  { value: 'on', label: es.settings.on },
+  { value: 'off', label: es.settings.off },
+] as const;
+
 /** Pastillas: se elige una ahí mismo. */
 export function Chips<T extends string | number>({ label, options, value, onChange }: {
   label: string;
   options: readonly { value: T; label: string }[];
-  value: T;
+  /** `null`: todavía no se eligió. */
+  value: T | null;
   onChange: (value: T) => void;
 }) {
   return (
@@ -114,6 +168,8 @@ const styles = StyleSheet.create({
   buttonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   link: { minHeight: 48, justifyContent: 'center' },
   linkText: { color: COLORS.brand, fontSize: 16, fontWeight: '600' },
+  row: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  rowLabel: { fontSize: 16, color: COLORS.ink },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: 48, minWidth: 48, paddingHorizontal: 14, borderRadius: 24, borderWidth: 1, borderColor: COLORS.line, alignItems: 'center', justifyContent: 'center' },
   chipSelected: { backgroundColor: COLORS.brand, borderColor: COLORS.brand },

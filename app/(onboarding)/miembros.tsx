@@ -4,7 +4,7 @@ import { useSession } from '@/features/auth/SessionProvider';
 import { createHousehold } from '@/features/household/api';
 import { draftErrors } from '@/features/household/onboarding';
 import { toDraft, useOnboardingForm } from '@/features/household/OnboardingForm';
-import { myHouseholdKey } from '@/features/household/useMyHousehold';
+import { changeMyHousehold } from '@/features/household/useMyHousehold';
 import { es } from '@/i18n/es';
 import { Button, ErrorText, Field, Help, LinkButton, Screen } from '@/ui/controls';
 import { SplitEditor } from '@/ui/SplitEditor';
@@ -19,8 +19,7 @@ export default function MembersStep() {
     mutationFn: createHousehold,
     onSuccess: async (householdId) => {
       // Una lectura anterior que llegue tarde diría que todavía no hay hogar.
-      await queryClient.cancelQueries({ queryKey: myHouseholdKey(userId) });
-      queryClient.setQueryData(myHouseholdKey(userId), householdId);
+      await changeMyHousehold(queryClient, userId, householdId);
     },
   });
 
