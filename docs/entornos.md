@@ -41,6 +41,6 @@ En curso desde el 2026-12-02, con un solo celular Android y la compilación de d
 | Cancelar el ingreso no rompe | Sí |
 | En modo avión se ve "Reintentar" y no "Crear hogar" | |
 | Doble toque en "Crear hogar" deja un solo hogar | Sí: el botón se apaga al primer toque |
-| El teclado no tapa los campos ni "Crear hogar" con varios miembros | |
+| El teclado no tapa los campos ni "Crear hogar" con varios miembros | Sí, con 4 personas y una tercera cuenta, en la compilación de desarrollo |
 | Abrir en modo avión después de más de una hora | |
 | Con el celular en modo oscuro se lee todo | Sí: la app queda clara, sin cambios. El modo oscuro no está hecho |
