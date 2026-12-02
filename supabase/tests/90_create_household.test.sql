@@ -1,5 +1,5 @@
 begin;
-select plan(26);
+select plan(27);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000a1', 'u1@example.test'),
@@ -87,6 +87,13 @@ select set_eq($$
 $$, array['my_member_id', 'my_household_id', 'is_admin', 'my_represented_ids', 'my_payable_ids', 'has_share',
           'can_see_transaction', 'can_see_purchase', 'can_see_recurring', 'household_is_open'],
   'de private, la app ejecuta solo las funciones de acceso');
+
+select set_eq($$
+  select p.proname::text from pg_proc p
+   where p.pronamespace = 'public'::regnamespace
+     and has_function_privilege('authenticated', p.oid, 'execute')
+$$, array['my_balances', 'create_household', 'set_my_profile'],
+  'de public, la app ejecuta solo estas funciones');
 
 select * from finish();
 rollback;

@@ -580,6 +580,9 @@ isOneToOne: false
 { Args: { "p_member"?: string }; Returns: {
               "other_member_id": string,"owed_minor": number
             }[]
+                           },
+"set_my_profile":
+{ Args: { "p_display_name": string,"p_notifications": boolean,"p_visibility": Database["public"]['Enums']["visibility"] }; Returns: undefined
                            }
           }
           Enums: {

@@ -70,6 +70,16 @@ export const es = {
     signOut: 'Cerrar sesión',
     signOutFailed: 'No pudimos cerrar la sesión. Probá de nuevo.',
   },
+  settings: {
+    title: 'Configuración',
+    save: 'Guardar',
+    failed: 'No pudimos guardar. Probá de nuevo.',
+    profile: 'Mi perfil',
+    visibilityHelp: 'Vale para los gastos nuevos. Los que ya cargaste no cambian.',
+    notifications: 'Avisos',
+    on: 'Sí',
+    off: 'No',
+  },
   defaults: {
     cashMethodName: 'Efectivo',
     categories: ['Comida', 'Casa', 'Servicios', 'Transporte', 'Salud', 'Salidas', 'Ropa', 'Otros'],

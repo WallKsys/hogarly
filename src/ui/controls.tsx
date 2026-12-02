@@ -55,6 +55,19 @@ export function LinkButton({ label, onPress }: { label: string; onPress: () => v
   );
 }
 
+/** Una fila con flecha abre algo. */
+export function Row({ label, detail, onPress }: { label: string; detail?: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.row}>
+      <View style={styles.fill}>
+        <Text style={styles.rowLabel}>{label}</Text>
+        {detail && <Text style={styles.help}>{detail}</Text>}
+      </View>
+      <Text style={styles.help}>›</Text>
+    </Pressable>
+  );
+}
+
 type FieldProps = { label: string; error?: string } & Pick<
   TextInputProps, 'value' | 'onChangeText' | 'maxLength' | 'autoCapitalize' | 'keyboardType'
 >;
@@ -114,6 +127,8 @@ const styles = StyleSheet.create({
   buttonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   link: { minHeight: 48, justifyContent: 'center' },
   linkText: { color: COLORS.brand, fontSize: 16, fontWeight: '600' },
+  row: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  rowLabel: { fontSize: 16, color: COLORS.ink },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: 48, minWidth: 48, paddingHorizontal: 14, borderRadius: 24, borderWidth: 1, borderColor: COLORS.line, alignItems: 'center', justifyContent: 'center' },
   chipSelected: { backgroundColor: COLORS.brand, borderColor: COLORS.brand },

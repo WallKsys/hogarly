@@ -9,6 +9,8 @@ import Miembros from '../../../app/(onboarding)/miembros';
 import Periodo from '../../../app/(onboarding)/periodo';
 import TabsLayout from '../../../app/(tabs)/_layout';
 import Home from '../../../app/(tabs)/index';
+import SettingsLayout from '../../../app/configuracion/_layout';
+import Settings from '../../../app/configuracion/index';
 import { signOut } from '@/features/auth/api';
 import { useSession } from '@/features/auth/SessionProvider';
 import { createHousehold, fetchHouseholdSummary, fetchMyHouseholdId } from '@/features/household/api';
@@ -35,6 +37,8 @@ async function open() {
     '(onboarding)/periodo': Periodo,
     '(tabs)/_layout': TabsLayout,
     '(tabs)/index': Home,
+    'configuracion/_layout': SettingsLayout,
+    'configuracion/index': Settings,
   });
   await act(async () => {});
 }
@@ -218,4 +222,11 @@ test('si quita a los demás con un porcentaje a medias, queda sola y se crea en 
   await press(es.onboarding.removeMember);
   await press(es.onboarding.create);
   expect(jest.mocked(createHousehold).mock.calls[0]?.[0]).toMatchObject({ basis: 'equal', myValue: 1, unconnected: [] });
+});
+
+test('desde el inicio se llega a la configuración', async () => {
+  householdId.mockResolvedValue('h1');
+  await open();
+  await press(es.settings.title);
+  expect(await screen.findByRole('button', { name: es.settings.profile })).toBeTruthy();
 });

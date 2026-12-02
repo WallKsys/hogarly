@@ -59,6 +59,7 @@ function Routes() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={route === 'home'}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="configuracion" />
       </Stack.Protected>
       <Stack.Protected guard={route === 'onboarding'}>
         <Stack.Screen name="(onboarding)" />
