@@ -1,6 +1,6 @@
 # Hogarly: diseño
 
-Fecha: 2 de diciembre de 2026 · Estado: **aprobado el 2 de diciembre de 2026**. Cambios posteriores, **a la espera de aprobación**: varios hogares por persona, invitación sin enlace y salida de un miembro (secciones 1, 5.1, 5.5, 8, 10 y 11)
+Fecha: 2 de diciembre de 2026 · Estado: **aprobado el 2 de diciembre de 2026**. Después se decidieron la invitación sin enlace, la salida de un miembro y quién administra los medios (secciones 5.1 y 5.5)
 
 Esquema: [2026-12-02-hogarly-schema.sql](2026-12-02-hogarly-schema.sql)
 
@@ -21,6 +21,7 @@ Hoy el hogar lleva sus gastos en una planilla manual. La información llega tard
 - Publicar en las tiendas: primero versión de prueba [D].
 - **Apple por ahora** [D]: ni ingreso con Apple ni versión para iPhone, para no pagar la cuenta de desarrollador (US$99 por año). Se entra con Google, obligatorio (sección 5.1).
 - Cuentas propias de la app: no hay usuario y contraseña ni código por email [D].
+- Que un mismo usuario esté en varios hogares [D]. Se verá si la app crece y hace falta.
 - Elegir la privacidad en cada gasto [P]. **La privacidad por persona sí está en el MVP** [D] (sección 5.2).
 - Cálculo de horas de personal y millas [P]. Más de una moneda por hogar [N].
 
@@ -79,7 +80,6 @@ Celular (Expo)                         Supabase
 ## 5. Modelo de dominio
 
 ### 5.1 Usuarios y miembros
-- **Varios hogares** [P]: una persona puede estar en más de uno, con un perfil, rol, privacidad y saldos por hogar. Los hogares no se ven entre sí y sus saldos no se mezclan. La app pide elegir hogar solo si hay más de uno, y Inicio y Carga muestran siempre en cuál se está. Cada función recibe el hogar, o lo saca del objeto, y verifica que quien llama sea miembro activo.
 - **Usuario** inicia sesión; **miembro** participa del reparto. Crear un hogar y cargar exige usuario registrado [D].
 - **Miembro sin conexión:** nunca entra. Cualquier registrado carga por él [D]; su **responsable** confirma los pagos que recibe [P].
 - Se guarda siempre quién cargó, editó o borró. Lo completa el servidor [P].
@@ -88,11 +88,11 @@ Celular (Expo)                         Supabase
 - **Invitación:** para un email de Google concreto, de un uso, con vencimiento a los 7 días y anulable [P]. Puede reclamar un perfil sin conexión y conserva su historial. **Sin enlace:** quien entra con ese email ve la invitación en la app [D].
 - **Roles:** administrador y miembro. **Puede haber varios administradores** [P], con los mismos permisos, y siempre queda al menos uno. Quien crea el hogar es el primero; cualquier administrador puede dar o quitar el rol, pero no al último [N]. Cada uno edita lo que cargó; el administrador, también lo común y lo de miembros sin usuario, siempre que pueda verlo [P].
 - Un registrado puede cargar un gasto que pagó otro registrado; queda el autor a la vista [N].
-- **Salida:** el miembro se desactiva y pierde el acceso en el momento. Antes hay que reasignar a quienes tenía a cargo y dejar un administrador.
+- **Salida:** el miembro se desactiva y pierde el acceso en el momento. Antes hay que reasignar a quienes tenía a cargo y dejar un administrador. La app no resuelve disputas.
   - **Saldo:** para salir por su cuenta, sus saldos tienen que estar en cero y sin pagos por confirmar [D].
-  - **Deuda que no se va a cobrar:** el acreedor registra un pago recibido, que nace confirmado. No hay un estado especial [D].
+  - **Deuda que no se va a cobrar:** el acreedor la marca como pagada (un pago recibido, que nace confirmado) o la anula borrando el gasto [D]. No hay un estado especial.
   - **Si el otro no confirma:** un administrador ajeno a esa deuda puede sacarlo con el saldo pendiente [D]; si no hay, sale con un aviso [P]. El saldo queda y un administrador pasa a ser responsable solo de sus pagos, sin ver sus privados [N].
-  - **Cuotas futuras:** las de sus tarjetas o cuentas se van con él y no generan deuda; lo que corresponda se acuerda fuera de la app [D]. En las de medios de otro, su parte pasa a quien paga [N].
+  - **Cuotas futuras:** las de sus tarjetas o cuentas se van con él y no generan deuda. Las que están en la tarjeta de otro quedan ahí: la parte del que se fue pasa a quien paga, y los que quedan pueden dividirla editando el gasto [D].
   - **Recursos:** se listan sus tarjetas y las cuentas que paga y, al confirmar, se archivan [D]. Se avisa si otra persona usa una de esas cuentas [N].
 - **Borrar cuenta:** el miembro queda como "ex miembro"; los gastos que solo lo involucran a él se borran [N]. Si era el único registrado, se borra el hogar [N].
 - **Fondo común:** es un miembro especial, opcional, con responsable que confirma los aportes [P].
@@ -125,7 +125,7 @@ Celular (Expo)                         Supabase
 ### 5.5 Tarjetas y resúmenes
 - **Cuenta** (quién paga, cierre, vencimiento) y **tarjeta** (quién la usa) son cosas separadas y opcionales [P].
 - Cierre y vencimiento llevan cada uno su regla: día del mes, día de semana o a mano [P]. El vencimiento es el primero posterior al cierre.
-- Los administradores crean y editan medios y tarjetas [D]. Las fechas son estimadas hasta que las confirma o corrige un administrador [P].
+- Los administradores crean y editan medios y tarjetas [D]. Las fechas son estimadas hasta que las confirma o corrige el titular, su responsable o un administrador [D].
 - Con fechas "a mano", las que todavía no se cargaron se estiman un mes después de la anterior [N].
 - **Un resumen por cuenta y por período.** Se elige en qué período cae el primero y los demás siguen en orden [P].
 - Un consumo entra en el primer resumen que cierra ese día o después. Corregir un cierre mueve solo los consumos entre la fecha vieja y la nueva, con sus cuotas. "Mover al próximo resumen" corrige un caso puntual [P].
@@ -197,7 +197,7 @@ El estilo final (color, tipografía) queda para la construcción: limpio, minima
 ## 8. Sin señal
 
 - Solo gastos nuevos, incluidas cuotas y reintegros [D]. El resto necesita conexión.
-- El celular genera el id de la compra: reenviar no duplica. Cada gasto en cola guarda su hogar.
+- El celular genera el id de la compra: reenviar no duplica.
 - Se envía la intención (común, porcentajes, persona), no los montos repartidos; la base calcula. La fecha elegida se conserva.
 - Se envían en orden. Si la base rechaza uno (por ejemplo, ya no sos miembro), queda en "No enviados" con el motivo, para corregir o descartar, y no frena a los demás.
 - Se aceptan medios, categorías o tarjetas archivados mientras tanto.
@@ -316,8 +316,6 @@ Después: dos meses de uso real, importación de resúmenes, ingresos y tiendas.
 16. Inicio muestra también las compras de un pago que cuentan más adelante.
 17. Al borrar una compra con reintegros, la app pregunta si borrarlos.
 18. Migraciones con la CLI de Supabase y dos entornos: local y prueba.
-19. Al irse un miembro, su parte en cuotas futuras de medios de otro pasa a quien paga.
-20. `create_household` recibe un id que genera el celular, para que un doble toque no cree dos hogares.
 
 ## 15. Queda a criterio de quien construye
 
