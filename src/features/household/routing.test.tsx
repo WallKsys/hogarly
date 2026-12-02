@@ -1,3 +1,4 @@
+import { AppState } from 'react-native';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import RootLayout from '../../../app/_layout';
@@ -38,7 +39,9 @@ async function open() {
   await act(async () => {});
 }
 
+// La caché de consultas deja temporizadores de 5 minutos, que con reloj real no dejan terminar a Jest.
 beforeEach(() => {
+  jest.useFakeTimers();
   jest.clearAllMocks();
   session.mockReturnValue({ status: 'signed-in', userId: 'u1', retry: async () => {} });
   jest.mocked(fetchHouseholdSummary).mockResolvedValue({
@@ -116,13 +119,11 @@ test('también puede salir desde el reintento', async () => {
 });
 
 test('si la espera se alarga, ofrece reintentar', async () => {
-  jest.useFakeTimers();
   session.mockReturnValue({ status: 'loading', userId: null, retry: async () => {} });
   await open();
   expect(screen.queryByText(es.offline.retry)).toBeNull();
   await act(async () => jest.advanceTimersByTime(3000));
   expect(screen.getByText(es.offline.retry)).toBeTruthy();
-  jest.useRealTimers();
 });
 
 test('al reintentar se ve que está trabajando', async () => {
@@ -139,4 +140,62 @@ test('si falla la lectura del hogar, se ve el reintento y no la creación', asyn
   await open();
   expect(await screen.findByText(es.offline.retry)).toBeTruthy();
   expect(screen.queryByText(es.onboarding.householdTitle)).toBeNull();
+});
+
+const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
+
+async function goToMembers() {
+  householdId.mockResolvedValue(null);
+  await open();
+  await fireEvent.changeText(await screen.findByLabelText(es.onboarding.name), 'Casa');
+  await fireEvent.changeText(screen.getByLabelText(es.onboarding.displayName), 'Ana');
+  await fireEvent.changeText(screen.getByLabelText(es.onboarding.currency), 'ARS');
+  await press(es.onboarding.next);
+  await screen.findByText(es.onboarding.periodHelp);
+  await press(es.onboarding.next);
+  await screen.findByRole('button', { name: es.onboarding.create });
+}
+
+async function returnToApp() {
+  const handlers = jest.mocked(AppState.addEventListener).mock.calls.map(([, handler]) => handler);
+  await act(async () => handlers.forEach((handler) => handler('background')));
+  await act(async () => handlers.forEach((handler) => handler('active')));
+}
+
+test('un miembro sin nombre explica por qué no se puede crear', async () => {
+  await goToMembers();
+  await press(es.onboarding.addMember);
+  expect(await screen.findByText(es.errors.members)).toBeTruthy();
+  expect(screen.getByRole('button', { name: es.onboarding.create })).toBeDisabled();
+});
+
+test('si falla la creación, se avisa y se puede reintentar', async () => {
+  jest.mocked(createHousehold).mockRejectedValue(new Error('Network request failed'));
+  await goToMembers();
+  await press(es.onboarding.create);
+  expect(await screen.findByText(es.onboarding.failed)).toBeTruthy();
+  expect(screen.getByRole('button', { name: es.onboarding.create })).toBeEnabled();
+});
+
+test('al volver a la app, el inicio se actualiza', async () => {
+  householdId.mockResolvedValue('h1');
+  await open();
+  await screen.findByText('Casa de prueba');
+  const before = jest.mocked(fetchHouseholdSummary).mock.calls.length;
+  await returnToApp();
+  expect(jest.mocked(fetchHouseholdSummary).mock.calls.length).toBeGreaterThan(before);
+});
+
+test('una lectura vieja que llega tarde no saca del hogar recién creado', async () => {
+  jest.mocked(createHousehold).mockImplementation(async () => {
+    householdId.mockResolvedValue('h1');
+    return 'h1';
+  });
+  await goToMembers();
+  let late: (id: null) => void = () => {};
+  householdId.mockReturnValueOnce(new Promise((resolve) => { late = resolve; }));
+  await returnToApp();
+  await press(es.onboarding.create);
+  await act(async () => late(null));
+  expect(await screen.findByText('Casa de prueba')).toBeTruthy();
 });

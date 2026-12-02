@@ -2,11 +2,9 @@ import type { LocalDate } from '@/domain/dateRule';
 import { checkSplit, formatPercent, type SplitBasis } from '@/domain/split';
 import { es } from '@/i18n/es';
 
-const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-
 export function formatDate(date: LocalDate): string {
   const [year, month, day] = date.split('-').map(Number);
-  return `${day} ${MONTHS[(month ?? 1) - 1]} ${year}`;
+  return `${day} ${es.months[(month ?? 1) - 1]} ${year}`;
 }
 
 /** `null` si el reparto cierra. */

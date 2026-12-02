@@ -17,12 +17,15 @@ export default function MembersStep() {
   const { form, update } = useOnboardingForm();
   const create = useMutation({
     mutationFn: createHousehold,
-    onSuccess: (householdId) => queryClient.setQueryData(myHouseholdKey(userId), householdId),
+    onSuccess: async (householdId) => {
+      // Una lectura anterior que llegue tarde diría que todavía no hay hogar.
+      await queryClient.cancelQueries({ queryKey: myHouseholdKey(userId) });
+      queryClient.setQueryData(myHouseholdKey(userId), householdId);
+    },
   });
 
   const draft = toDraft(form);
   const membersError = draftErrors(draft).members;
-  const named = form.others.every((other) => other.name.trim());
 
   const updateOther = (id: string, change: Partial<(typeof form.others)[number]>) =>
     update({ others: form.others.map((other) => (other.id === id ? { ...other, ...change } : other)) });
@@ -40,7 +43,7 @@ export default function MembersStep() {
         </View>
       ))}
       <LinkButton label={es.onboarding.addMember} onPress={add} />
-      <ErrorText>{named ? membersError : undefined}</ErrorText>
+      <ErrorText>{membersError}</ErrorText>
       <SplitEditor
         basis={form.basis}
         rows={[

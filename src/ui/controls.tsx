@@ -115,7 +115,7 @@ const styles = StyleSheet.create({
   link: { minHeight: 48, justifyContent: 'center' },
   linkText: { color: COLORS.brand, fontSize: 16, fontWeight: '600' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { minHeight: 40, minWidth: 44, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: COLORS.line, alignItems: 'center', justifyContent: 'center' },
+  chip: { minHeight: 48, minWidth: 48, paddingHorizontal: 14, borderRadius: 24, borderWidth: 1, borderColor: COLORS.line, alignItems: 'center', justifyContent: 'center' },
   chipSelected: { backgroundColor: COLORS.brand, borderColor: COLORS.brand },
   chipText: { fontSize: 15, color: COLORS.ink },
   chipTextSelected: { color: '#fff' },

@@ -1,7 +1,8 @@
-import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import { focusManager, QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
 import { SignOutButton } from '@/features/auth/SignOutButton';
 import { SessionProvider, useSession } from '@/features/auth/SessionProvider';
 import { nextRoute } from '@/features/household/nextRoute';
@@ -71,6 +72,13 @@ function Routes() {
 
 export default function RootLayout() {
   const [queryClient] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false } } }));
+
+  // Al volver a la app se releen los datos.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => focusManager.setFocused(state === 'active'));
+    return () => subscription.remove();
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       <SessionProvider>
