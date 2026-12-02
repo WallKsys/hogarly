@@ -9,17 +9,22 @@ const toText = (date: LocalDate) => date.split('-').reverse().join('/');
 
 export function EditStatement({ statement, onClose }: { statement: Statement; onClose: () => void }) {
   const { id } = statement;
-  const [closesText, setClosesText] = useState(toText(statement.closesOn));
-  const [dueText, setDueText] = useState(toText(statement.dueOn));
+  // Lo no tocado sigue al resumen, por si cambia mientras está abierto; lo escrito no se pisa.
+  const [closesEdit, setClosesText] = useState<string | null>(null);
+  const [dueEdit, setDueText] = useState<string | null>(null);
+  const closesText = closesEdit ?? toText(statement.closesOn);
+  const dueText = dueEdit ?? toText(statement.dueOn);
   const confirm = useSave(confirmStatement, onClose);
   const correct = useSave(setStatementDates, onClose);
   const closesOn = parseDate(closesText);
   const dueOn = parseDate(dueText);
   const busy = confirm.isPending || correct.isPending;
+  // Confirmar vale solo para las fechas guardadas: con otras escritas, se guardan esas.
+  const unchanged = closesOn === statement.closesOn && dueOn === statement.dueOn;
   const crossed = (correct.error as { code?: string } | null)?.code === '23514';
   return (
     <>
-      {!statement.confirmed && <Button label={es.statements.confirm} disabled={busy} onPress={() => confirm.mutate(id)} />}
+      {!statement.confirmed && unchanged && <Button label={es.statements.confirm} disabled={busy} onPress={() => confirm.mutate(id)} />}
       <Field label={es.statements.closesField} value={closesText} onChangeText={setClosesText} maxLength={10} />
       <Field label={es.statements.dueField} value={dueText} onChangeText={setDueText} maxLength={10} />
       <ErrorText>{crossed ? es.statements.crossed : confirm.isError || correct.isError ? es.settings.failed : undefined}</ErrorText>
