@@ -11,6 +11,7 @@ import { SearchInvitationsContext, useMyInvitations } from '@/features/invitatio
 import { useMyHousehold } from '@/features/household/useMyHousehold';
 import { es } from '@/i18n/es';
 import { Button, Help, Screen, Spinner } from '@/ui/controls';
+import { useRefetchOnNavigation } from '@/ui/useRefetchOnNavigation';
 
 const SLOW_MS = 3000;
 const RETRY_FEEDBACK_MS = 1000;
@@ -46,6 +47,7 @@ function Retry({ onRetry }: { onRetry: () => Promise<unknown> }) {
 function Routes() {
   const queryClient = useQueryClient();
   const session = useSession();
+  useRefetchOnNavigation();
   const membership = useMyHousehold(session.userId);
   const withoutHousehold = membership.status === 'ready' && membership.householdId === null;
   const [createMine, setCreateMine] = useState(false);

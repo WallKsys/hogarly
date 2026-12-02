@@ -12,11 +12,14 @@ import TabsLayout from '../../../app/(tabs)/_layout';
 import Home from '../../../app/(tabs)/index';
 import SettingsLayout from '../../../app/configuracion/_layout';
 import Settings from '../../../app/configuracion/index';
+import Medios from '../../../app/configuracion/medios';
+import NuevoMedio from '../../../app/configuracion/medio/nuevo';
 import { signOut } from '@/features/auth/api';
 import { useSession } from '@/features/auth/SessionProvider';
 import { createHousehold, fetchHouseholdSummary, fetchMyHouseholdId } from '@/features/household/api';
 import { acceptInvitation, fetchMyInvitations } from '@/features/invitations/api';
 import { fetchMembers } from '@/features/members/api';
+import { fetchMethods, type Method } from '@/features/payment-methods/api';
 import { es } from '@/i18n/es';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
@@ -27,6 +30,11 @@ jest.mock('@/features/auth/SessionProvider', () => ({
 }));
 jest.mock('@/features/members/api', () => ({ ...jest.requireActual('@/features/members/api'), fetchMembers: jest.fn(async () => ({ name: 'Casa', basis: 'equal', members: [] })) }));
 jest.mock('@/features/invitations/api', () => ({ ...jest.requireActual('@/features/invitations/api'), fetchMyInvitations: jest.fn(), acceptInvitation: jest.fn() }));
+jest.mock('@/features/household/period', () => ({
+  ...jest.requireActual('@/features/household/period'),
+  fetchPeriodSettings: jest.fn(async () => ({ rule: { kind: 'day_of_month', day: 25 }, today: '2026-12-02', currentEndsOn: null })),
+}));
+jest.mock('@/features/payment-methods/api', () => ({ ...jest.requireActual('@/features/payment-methods/api'), fetchMethods: jest.fn() }));
 jest.mock('@/features/household/api', () => ({ fetchMyHouseholdId: jest.fn(), fetchHouseholdSummary: jest.fn(), createHousehold: jest.fn() }));
 
 const session = jest.mocked(useSession);
@@ -46,6 +54,8 @@ async function open() {
     '(tabs)/index': Home,
     'configuracion/_layout': SettingsLayout,
     'configuracion/index': Settings,
+    'configuracion/medios': Medios,
+    'configuracion/medio/nuevo': NuevoMedio,
   });
   await act(async () => {});
 }
@@ -358,4 +368,39 @@ test('al volver de Configuración, el inicio se actualiza', async () => {
   });
   await act(async () => router.back());
   expect(await screen.findByText('Anita')).toBeTruthy();
+});
+
+test('al volver atrás, una lista que quedó abierta se actualiza', async () => {
+  const visa: Method = {
+    id: 'visa', name: 'Visa', payerId: 'm1', splitMode: 'household_rule', assignedId: null, installments: false,
+    closing: null, due: null, hasStatements: false, cards: [],
+  };
+  householdId.mockResolvedValue('h1');
+  jest.mocked(fetchMembers).mockResolvedValue({
+    name: 'Casa', basis: 'equal',
+    members: [{ id: 'm1', name: 'Ana', kind: 'person', userId: 'u1', role: 'admin', guardianId: null, weight: 1 }],
+  });
+  jest.mocked(fetchMethods).mockResolvedValue([visa]);
+  await open();
+  await press(es.settings.title);
+  await press(es.methods.title);
+  await press(es.methods.add);
+  await screen.findByText(es.methods.newTitle);
+  jest.mocked(fetchMethods).mockResolvedValue([visa, { ...visa, id: 'master', name: 'Master' }]);
+  await act(async () => router.back());
+  expect(await screen.findByText('Master')).toBeTruthy();
+});
+
+test('entrar a una pantalla no pide dos veces lo mismo', async () => {
+  householdId.mockResolvedValue('h1');
+  jest.mocked(fetchMembers).mockResolvedValue({
+    name: 'Casa', basis: 'equal',
+    members: [{ id: 'm1', name: 'Ana', kind: 'person', userId: 'u1', role: 'admin', guardianId: null, weight: 1 }],
+  });
+  jest.mocked(fetchMethods).mockResolvedValue([]);
+  await open();
+  await press(es.settings.title);
+  await press(es.methods.title);
+  await screen.findByRole('button', { name: es.methods.add });
+  expect(fetchMethods).toHaveBeenCalledTimes(1);
 });

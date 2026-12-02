@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback } from 'react';
+import { useRouter } from 'expo-router';
 import { Text } from 'react-native';
 import { useSession } from '@/features/auth/SessionProvider';
 import { SignOutButton } from '@/features/auth/SignOutButton';
@@ -22,11 +21,6 @@ export default function Home() {
     queryFn: () => fetchHouseholdSummary(householdId ?? ''),
     enabled: householdId !== null,
   });
-  const { refetch } = summary;
-  // El inicio sigue montado mientras se usan otras pantallas: al volver, se relee.
-  useFocusEffect(useCallback(() => {
-    if (householdId !== null) void refetch();
-  }, [householdId, refetch]));
 
   return (
     <Screen title={summary.data?.name ?? es.appName}>
