@@ -573,7 +573,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "my_balances":
+            "create_household":
+{ Args: { "p_cash_name": string,"p_categories": (string)[],"p_currency_code": string,"p_currency_exponent": number,"p_default_visibility": Database["public"]['Enums']["visibility"],"p_display_name": string,"p_my_weight": number,"p_name": string,"p_period_rule": Json,"p_split_basis": Database["public"]['Enums']["split_basis"],"p_time_zone": string,"p_unconnected": Json }; Returns: string
+                           },
+"my_balances":
 { Args: { "p_member"?: string }; Returns: {
               "other_member_id": string,"owed_minor": number
             }[]
