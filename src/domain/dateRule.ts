@@ -67,3 +67,13 @@ export function parseDate(text: string): LocalDate | null {
   const date = new Date(Date.UTC(year, month - 1, day));
   return date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? toLocalDate(date.getTime()) : null;
 }
+
+/** Un mes después; si ese día no existe, el último del mes. Como `+ interval '1 month'`. */
+export function addMonth(date: LocalDate): LocalDate {
+  const day = Number(date.slice(8));
+  return toLocalDate(Math.min(monthStart(date, 1) + (day - 1) * DAY_MS, monthStart(date, 2) - DAY_MS));
+}
+
+export function daysBetween(from: LocalDate, to: LocalDate): number {
+  return (toMs(to) - toMs(from)) / DAY_MS;
+}

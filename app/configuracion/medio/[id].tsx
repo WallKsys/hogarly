@@ -4,9 +4,10 @@ import { useState } from 'react';
 import { nextOccurrence, parseDate, type AnyDateRule, type LocalDate } from '@/domain/dateRule';
 import { useSession } from '@/features/auth/SessionProvider';
 import { fetchPeriodSettings, periodKey } from '@/features/household/period';
-import type { Member } from '@/features/members/members';
+import { canConfirmFor, type Member } from '@/features/members/members';
 import { useMembers } from '@/features/members/useMembers';
 import { archiveMethod, fetchMethods, methodsKey, saveCard, saveMethod, type Method, type SplitMode } from '@/features/payment-methods/api';
+import { StatementList } from '@/features/payment-methods/StatementList';
 import { es } from '@/i18n/es';
 import { Button, Chips, ErrorText, Field, Help, InfoRow, Label, LinkButton, Screen } from '@/ui/controls';
 import { defaultRule, StatementRulePicker } from '@/ui/DateRulePicker';
@@ -182,12 +183,14 @@ export default function MethodScreen() {
     const pending = [query, methods, period].find((q) => !q.data) ?? query;
     return <Screen title={es.methods.title}><QueryStatus query={pending} /></Screen>;
   }
-  if (!isAdmin || (!isNew && !method)) return <Screen title={es.methods.title}><Help>{es.members.unavailable}</Help></Screen>;
+  const allowed = isNew ? isAdmin : method && (isAdmin || (method.closing && canConfirmFor(method.payerId, me, query.data.members)));
+  if (!allowed) return <Screen title={es.methods.title}><Help>{es.members.unavailable}</Help></Screen>;
   return (
     <Screen title={title}>
-      <MethodForm key={id} method={method} members={query.data.members} today={period.data.today} />
-      {method && <Cards method={method} people={query.data.members.filter((m) => m.kind === 'person')} me={me} />}
-      {method && <Archive method={method} />}
+      {isAdmin && <MethodForm key={id} method={method} members={query.data.members} today={period.data.today} />}
+      {method?.closing && method.due && <StatementList methodId={method.id} closing={method.closing} due={method.due} today={period.data.today} />}
+      {isAdmin && method && <Cards method={method} people={query.data.members.filter((m) => m.kind === 'person')} me={me} />}
+      {isAdmin && method && <Archive method={method} />}
     </Screen>
   );
 }

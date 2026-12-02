@@ -1,0 +1,108 @@
+import { fireEvent, screen } from '@testing-library/react-native';
+import Medio from '../../../app/configuracion/medio/[id]';
+import Medios from '../../../app/configuracion/medios';
+import { useSession } from '@/features/auth/SessionProvider';
+import { fetchPeriodSettings } from '@/features/household/period';
+import { fetchMembers } from '@/features/members/api';
+import type { Member } from '@/features/members/members';
+import { fetchMethods, type Method } from '@/features/payment-methods/api';
+import { confirmStatement, fetchStatements, setStatementDates, upcoming } from '@/features/payment-methods/statements';
+import { es } from '@/i18n/es';
+import { renderScreen } from '@/test/renderScreen';
+
+jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/features/auth/SessionProvider', () => ({ useSession: jest.fn() }));
+jest.mock('@/features/members/api', () => ({ ...jest.requireActual('@/features/members/api'), fetchMembers: jest.fn() }));
+jest.mock('@/features/household/period', () => ({ ...jest.requireActual('@/features/household/period'), fetchPeriodSettings: jest.fn() }));
+jest.mock('@/features/payment-methods/api', () => ({ ...jest.requireActual('@/features/payment-methods/api'), fetchMethods: jest.fn() }));
+jest.mock('@/features/payment-methods/statements', () => ({
+  ...jest.requireActual('@/features/payment-methods/statements'),
+  fetchStatements: jest.fn(), confirmStatement: jest.fn(), setStatementDates: jest.fn(),
+}));
+
+const ana: Member = { id: 'ana', name: 'Ana', kind: 'person', userId: 'u1', role: 'admin', guardianId: null, weight: 1 };
+const beto: Member = { ...ana, id: 'beto', name: 'Beto', userId: 'u2', role: 'member' };
+const visa: Method = {
+  id: 'visa', name: 'Visa', payerId: 'beto', splitMode: 'household_rule', assignedId: null, installments: true,
+  closing: { kind: 'day_of_month', day: 20 }, due: { kind: 'day_of_month', day: 5 }, hasStatements: true, cards: [],
+};
+const december = { id: 's1', closesOn: '2026-12-20', dueOn: '2027-01-05', confirmed: false };
+const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
+const asUser = (userId: string) => jest.mocked(useSession).mockReturnValue({ status: 'signed-in', userId, retry: async () => {} });
+const open = () => renderScreen(Medios, { 'medio/[id]': Medio }, '/medio/visa');
+const closing = es.statements.closes('20 dic 2026', '5 ene 2027');
+
+beforeEach(() => {
+  jest.useFakeTimers();
+  jest.clearAllMocks();
+  asUser('u1');
+  jest.mocked(fetchMembers).mockResolvedValue({ name: 'Casa', basis: 'equal', members: [ana, beto] });
+  jest.mocked(fetchPeriodSettings).mockResolvedValue({ rule: { kind: 'day_of_month', day: 25 }, today: '2026-12-02', currentEndsOn: '2026-12-24' });
+  jest.mocked(fetchMethods).mockResolvedValue([visa]);
+  jest.mocked(fetchStatements).mockResolvedValue([december]);
+  jest.mocked(confirmStatement).mockResolvedValue();
+  jest.mocked(setStatementDates).mockResolvedValue();
+});
+
+test('completa hasta tres con los que todavía no existen', () => {
+  const past = { id: 's0', closesOn: '2026-10-20', dueOn: '2026-11-05', confirmed: true };
+  expect(upcoming(visa.closing!, visa.due!, [past, december], '2026-12-02')).toEqual([
+    december,
+    { id: null, closesOn: '2027-01-20', dueOn: '2027-02-05', confirmed: false },
+    { id: null, closesOn: '2027-02-20', dueOn: '2027-03-05', confirmed: false },
+  ]);
+});
+
+test('con un resumen viejo, los calculados empiezan desde hoy', () => {
+  const past = { id: 's0', closesOn: '2026-08-20', dueOn: '2026-09-05', confirmed: true };
+  expect(upcoming(visa.closing!, visa.due!, [past], '2026-12-02').map((s) => s.closesOn)).toEqual(['2026-11-20', '2026-12-20', '2027-01-20']);
+});
+
+test('se confirma uno estimado', async () => {
+  await open();
+  await press(closing);
+  await press(es.statements.confirm);
+  expect(jest.mocked(confirmStatement).mock.calls[0]?.[0]).toBe('s1');
+});
+
+test('se corrigen las fechas', async () => {
+  await open();
+  await press(closing);
+  await fireEvent.changeText(screen.getByLabelText(es.statements.closesField), '17/12/2026');
+  await fireEvent.changeText(screen.getByLabelText(es.statements.dueField), '4/1/2027');
+  await press(es.statements.saveDates);
+  expect(jest.mocked(setStatementDates).mock.calls[0]?.[0]).toEqual({ id: 's1', closesOn: '2026-12-17', dueOn: '2027-01-04' });
+});
+
+test('una fecha imposible o un vencimiento anterior no se manda', async () => {
+  await open();
+  await press(closing);
+  await fireEvent.changeText(screen.getByLabelText(es.statements.closesField), '31/02/2027');
+  expect(screen.getByRole('button', { name: es.statements.saveDates })).toBeDisabled();
+  await fireEvent.changeText(screen.getByLabelText(es.statements.closesField), '10/01/2027');
+  expect(screen.getByRole('button', { name: es.statements.saveDates })).toBeDisabled();
+});
+
+test('un cruce con otro resumen se explica y deja lo escrito', async () => {
+  jest.mocked(setStatementDates).mockRejectedValue({ code: '23514' });
+  await open();
+  await press(closing);
+  await fireEvent.changeText(screen.getByLabelText(es.statements.closesField), '17/12/2026');
+  await press(es.statements.saveDates);
+  expect(await screen.findByText(es.statements.crossed)).toBeTruthy();
+  expect(screen.getByLabelText(es.statements.closesField).props.value).toBe('17/12/2026');
+});
+
+test('el titular que no administra puede corregir, pero no editar el medio', async () => {
+  asUser('u2');
+  await renderScreen(Medios, { 'medio/[id]': Medio }, '/medio/visa');
+  expect(await screen.findByRole('button', { name: closing })).toBeTruthy();
+  expect(screen.queryByLabelText(es.methods.name)).toBeNull();
+});
+
+test('quien no es titular ni responsable no ve para corregir', async () => {
+  asUser('u2');
+  jest.mocked(fetchMethods).mockResolvedValue([{ ...visa, payerId: 'ana' }]);
+  await open();
+  expect(await screen.findByText(es.members.unavailable)).toBeTruthy();
+});

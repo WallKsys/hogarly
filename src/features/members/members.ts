@@ -12,6 +12,13 @@ export type Member = {
   weight: number;
 };
 
+/** Titular, su responsable (fondo o alguien sin la app) o administrador. */
+export function canConfirmFor(payerId: string | null, me: Member, all: Member[]): boolean {
+  if (me.role === 'admin') return true;
+  const payer = all.find((m) => m.id === payerId);
+  return payer !== undefined && (payer.id === me.id || (payer.userId === null && payer.guardianId === me.id));
+}
+
 export type ExitBlocker = 'lastAdmin' | 'wards' | 'share';
 
 const admins = (all: Member[]) => all.filter((m) => m.role === 'admin');

@@ -582,6 +582,9 @@ isOneToOne: false
 "archive_payment_method":
 { Args: { "p_id": string }; Returns: undefined
                            },
+"confirm_statement":
+{ Args: { "p_statement": string }; Returns: undefined
+                           },
 "create_household":
 { Args: { "p_cash_name": string,"p_categories": (string)[],"p_currency_code": string,"p_currency_exponent": number,"p_default_visibility": Database["public"]['Enums']["visibility"],"p_display_name": string,"p_my_weight": number,"p_name": string,"p_period_rule": Json,"p_split_basis": Database["public"]['Enums']["split_basis"],"p_time_zone": string,"p_unconnected": Json }; Returns: string
                            },
@@ -624,6 +627,9 @@ isOneToOne: false
                            },
 "set_period_rule":
 { Args: { "p_rule": Json }; Returns: undefined
+                           },
+"set_statement_dates":
+{ Args: { "p_closes_on": string,"p_due_on": string,"p_statement": string }; Returns: undefined
                            },
 "update_member":
 { Args: { "p_display_name": string,"p_guardian": string,"p_member": string,"p_role": Database["public"]['Enums']["member_role"] }; Returns: undefined

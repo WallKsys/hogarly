@@ -18,6 +18,11 @@ jest.mock('@/features/payment-methods/api', () => ({
   fetchMethods: jest.fn(), saveMethod: jest.fn(), saveCard: jest.fn(), archiveMethod: jest.fn(),
 }));
 
+jest.mock('@/features/payment-methods/statements', () => ({
+  ...jest.requireActual('@/features/payment-methods/statements'),
+  fetchStatements: jest.fn(async () => []),
+}));
+
 const ana: Member = { id: 'ana', name: 'Ana', kind: 'person', userId: 'u1', role: 'admin', guardianId: null, weight: 1 };
 const beto: Member = { ...ana, id: 'beto', name: 'Beto', userId: 'u2', role: 'member' };
 const pozo: Member = { ...beto, id: 'pozo', name: 'Pozo', kind: 'fund', userId: null, guardianId: 'ana', weight: 0 };

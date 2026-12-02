@@ -120,6 +120,17 @@ export const es = {
     archiveHelp: 'Deja de aparecer al cargar, con sus tarjetas. Lo ya cargado no cambia.',
     confirmArchive: 'Sí, archivar',
   },
+  statements: {
+    title: 'Próximos resúmenes',
+    closes: (closes: string, due: string) => `Cierra ${closes} · vence ${due}`,
+    estimated: 'Estimado',
+    confirmed: 'Confirmado',
+    confirm: 'Las fechas están bien',
+    closesField: 'Cierra (DD/MM/AAAA)',
+    dueField: 'Vence (DD/MM/AAAA)',
+    saveDates: 'Guardar fechas',
+    crossed: 'Ese cierre se cruza con el de otro resumen.',
+  },
   categories: {
     title: 'Categorías',
     name: 'Nombre de la categoría',
