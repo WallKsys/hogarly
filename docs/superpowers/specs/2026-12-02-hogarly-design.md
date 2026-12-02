@@ -93,6 +93,7 @@ Celular (Expo)                         Supabase
   - **Deuda que no se va a cobrar:** el acreedor la marca como pagada (un pago recibido, que nace confirmado) o la anula borrando el gasto [D]. No hay un estado especial.
   - **Si el otro no confirma:** un administrador ajeno a esa deuda puede sacarlo con el saldo pendiente [D]; si no hay, sale con un aviso [P]. El saldo queda y un administrador pasa a ser responsable solo de sus pagos, sin ver sus privados [N].
   - **Cuotas futuras:** las de sus tarjetas o cuentas se van con él y no generan deuda. Las que están en la tarjeta de otro quedan ahí: la parte del que se fue pasa a quien paga, y los que quedan pueden dividirla editando el gasto [D].
+  - **Único registrado:** al salir se borra el hogar con todos sus datos, tras escribir su nombre para confirmar [D].
   - **Recursos:** se listan sus tarjetas y las cuentas que paga y, al confirmar, se archivan [D]. Se avisa si otra persona usa una de esas cuentas [N].
 - **Borrar cuenta:** el miembro queda como "ex miembro"; los gastos que solo lo involucran a él se borran [N]. Si era el único registrado, se borra el hogar [N].
 - **Fondo común:** es un miembro especial, opcional, con responsable que confirma los aportes [P].

@@ -20,7 +20,9 @@
 4. Al irse, se listan sus recursos y se archivan al confirmar.
 5. Saldo cero para salir por su cuenta y cuotas futuras según el diseño 5.1. En esta fase no hay gastos: el control se agrega en la fase 3 (cuotas) y la 4 (saldos), con `create or replace` de `deactivate_member`.
 
-**Abierta:** quien ya creó un hogar y es invitado a otro. Es el único registrado del suyo y no puede dejarlo sin administrador. **Propuesta:** `leave_household`: si es el único registrado, borra ese hogar con todos sus datos, tras escribir el nombre. Afecta la tarea 3.
+6. "Salir del hogar": si es el único registrado, se borra el hogar con todos sus datos, tras escribir su nombre.
+
+**Abierta:** qué pasa cuando sale el único administrador y quedan otros registrados. **Propuesta:** elige a quién le deja el rol antes de salir. Afecta la tarea 3.
 
 ## Global Constraints
 
@@ -95,7 +97,7 @@ public.enable_fund(p_display_name text, p_guardian uuid) returns uuid           
 
 ### Task 3: Invitaciones
 
-**`leave_household` depende de la decisión abierta.** **Interfaces — Produces:**
+**El sucesor en `leave_household` depende de la decisión abierta.** **Interfaces — Produces:**
 
 ```sql
 public.create_invitation(p_email text, p_role public.member_role, p_member uuid) returns uuid   -- p_member: perfil a reclamar o null
