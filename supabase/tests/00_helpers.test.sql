@@ -1,0 +1,114 @@
+-- Ayudas para las demás pruebas. Quedan en la base local hasta el próximo reset.
+create extension if not exists pgtap with schema extensions;
+drop schema if exists tests cascade;
+create schema tests;
+grant usage on schema tests to anon, authenticated;
+
+create function tests.as_user(p_user uuid) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true);
+  perform set_config('role', 'authenticated', true);
+end $$;
+
+create function tests.as_anon() returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+  perform set_config('role', 'anon', true);
+end $$;
+
+create function tests.as_owner() returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('role', 'postgres', true);
+end $$;
+
+-- Ejecuta y fuerza los controles diferidos, que si no correrían recién en el commit.
+create function tests.run(q text) returns void language plpgsql as $$
+begin
+  execute q;
+  set constraints all immediate;
+  set constraints all deferred;
+end $$;
+
+-- Hogar 1: Ana (admin, abierta), Beto (privado), Caro, Abuela sin conexión y fondo,
+-- ambos a cargo de Ana. Hogar 2: Zoe.
+create function tests.seed_home() returns void language plpgsql as $$
+begin
+  insert into auth.users (id, email) values
+    ('00000000-0000-0000-0000-0000000000a1', 'ana@example.test'),
+    ('00000000-0000-0000-0000-0000000000b1', 'beto@example.test'),
+    ('00000000-0000-0000-0000-0000000000c1', 'caro@example.test'),
+    ('00000000-0000-0000-0000-0000000000f1', 'zoe@example.test');
+  insert into public.households (id, name, currency_code, currency_exponent, time_zone, period_rule) values
+    ('10000000-0000-0000-0000-000000000000', 'Casa', 'ARS', 2, 'America/Argentina/Buenos_Aires', '{"kind":"day_of_month","day":25}'),
+    ('20000000-0000-0000-0000-000000000000', 'Otra', 'ARS', 2, 'America/Argentina/Buenos_Aires', '{"kind":"day_of_month","day":1}');
+  insert into public.household_members (id, household_id, user_id, display_name, role, visibility) values
+    ('1a000000-0000-0000-0000-000000000000', '10000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 'Ana', 'admin', 'open'),
+    ('1b000000-0000-0000-0000-000000000000', '10000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', 'Beto', 'member', 'private'),
+    ('1c000000-0000-0000-0000-000000000000', '10000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000c1', 'Caro', 'member', 'open'),
+    ('2f000000-0000-0000-0000-000000000000', '20000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000f1', 'Zoe', 'admin', 'open');
+  insert into public.household_members (id, household_id, kind, display_name, guardian_member_id, split_weight) values
+    ('1d000000-0000-0000-0000-000000000000', '10000000-0000-0000-0000-000000000000', 'person', 'Abuela', '1a000000-0000-0000-0000-000000000000', 0),
+    ('1e000000-0000-0000-0000-000000000000', '10000000-0000-0000-0000-000000000000', 'fund', 'Fondo', '1a000000-0000-0000-0000-000000000000', 0);
+  insert into public.billing_cycles (id, household_id, seq, starts_on, ends_on) values
+    ('c0000000-0000-0000-0000-000000000000', '10000000-0000-0000-0000-000000000000', 0, current_date - 20, current_date + 9),
+    ('c1000000-0000-0000-0000-000000000000', '10000000-0000-0000-0000-000000000000', 1, current_date + 10, current_date + 40);
+  insert into public.categories (id, household_id, name) values
+    ('ca000000-0000-0000-0000-000000000000', '10000000-0000-0000-0000-000000000000', 'Comida'),
+    ('cb000000-0000-0000-0000-000000000000', '20000000-0000-0000-0000-000000000000', 'Ajena');
+  insert into public.payment_methods (id, household_id, name) values
+    ('da000000-0000-0000-0000-000000000000', '10000000-0000-0000-0000-000000000000', 'Visa');
+end $$;
+
+-- Un gasto del hogar 1. Los miembros se nombran por su prefijo: 1a, 1b, 1c, 1d, 1e.
+create function tests.tx(payer text, amt bigint, sc text, vis text, shares jsonb,
+                         cyc text default 'c0', creator text default '1a', cat text default 'ca')
+returns uuid language plpgsql as $$
+declare
+  p uuid := gen_random_uuid();
+  t uuid;
+  k text;
+  v text;
+  z constant text := '000000-0000-0000-0000-000000000000';
+  hh constant uuid := '10000000-0000-0000-0000-000000000000';
+begin
+  insert into public.purchases (id, household_id, payment_method_id, purchased_on, created_by_member_id)
+  values (p, hh, ('da' || z)::uuid, current_date, (creator || z)::uuid);
+  insert into public.transactions (household_id, purchase_id, cycle_id, category_id, payment_method_id,
+    paid_by_member_id, purchased_on, amount_minor, is_refund, scope, visibility, created_by_member_id)
+  values (hh, p, (cyc || z)::uuid, (cat || z)::uuid, ('da' || z)::uuid, (payer || z)::uuid, current_date,
+    amt, amt < 0, sc::public.split_scope, vis::public.visibility, (creator || z)::uuid)
+  returning id into t;
+  for k, v in select * from jsonb_each_text(shares) loop
+    insert into public.transaction_shares values (t, hh, (k || z)::uuid, v::bigint);
+  end loop;
+  return t;
+end $$;
+
+-- El ejemplo del boceto: Beto le debe 550.000 a Ana y cargó un pago de 500.000.
+create function tests.seed_balances() returns void language plpgsql as $$
+begin
+  perform tests.tx('1a', 92000000, 'common', 'open', '{"1a":46000000,"1b":46000000}');
+  perform tests.tx('1b', 20000000, 'common', 'open', '{"1a":10000000,"1b":10000000}', creator => '1b');
+  perform tests.tx('1a', 15000000, 'personal', 'private', '{"1b":15000000}', creator => '1b');
+  perform tests.tx('1a', 4000000, 'personal', 'private', '{"1b":4000000}', creator => '1b');
+  perform tests.tx('1a', 9900000, 'common', 'open', '{"1a":4950000,"1b":4950000}', 'c1');  -- período futuro
+  perform tests.tx('1e', 3000000, 'personal', 'open', '{"1c":3000000}');                   -- pagó el fondo
+  insert into public.settlement_payments (household_id, from_member_id, to_member_id, amount_minor, paid_on, created_by_member_id)
+  values ('10000000-0000-0000-0000-000000000000', '1b000000-0000-0000-0000-000000000000',
+          '1a000000-0000-0000-0000-000000000000', 50000000, current_date, '1b000000-0000-0000-0000-000000000000');
+end $$;
+
+create function tests.confirm_payments() returns void language sql as $$
+  update public.settlement_payments
+     set status = 'confirmed', resolved_by_member_id = '1a000000-0000-0000-0000-000000000000', resolved_at = now()
+   where household_id = '10000000-0000-0000-0000-000000000000';
+$$;
+
+grant execute on all functions in schema tests to anon, authenticated;
+
+begin;
+select plan(1);
+select has_function('tests', 'as_user', array['uuid'], 'ayudas instaladas');
+select * from finish();
+rollback;
