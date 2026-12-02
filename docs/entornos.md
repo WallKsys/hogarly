@@ -48,7 +48,7 @@ En curso desde el 2026-12-02, con un solo celular Android. Compilación de desar
 
 ## Prueba de la fase 2
 
-Hecha el 2026-12-02 con dos cuentas propias en dos celulares Android (A administra, B se suma); falta repetir el 12. Con la compilación de desarrollo, la Mac con Metro y los tres en el mismo wifi. Antes: cerrar y abrir la app en A.
+Hecha el 2026-12-02 con dos cuentas propias en dos celulares Android (A administra, B se suma); faltan el 12 y el 18 a 20. Con la compilación de desarrollo, la Mac con Metro y los tres en el mismo wifi. Antes: cerrar y abrir la app en A.
 
 | # | Qué hacer | Qué tiene que pasar | Resultado |
 |---|---|---|---|
@@ -64,7 +64,7 @@ Hecha el 2026-12-02 con dos cuentas propias en dos celulares Android (A administ
 | 9 | Con A en el inicio: B cambia su nombre en Mi perfil; A entra a Configuración y vuelve al inicio | A ve el nombre nuevo, sin cerrar sesión | Sí, después de corregirlo: el inicio no se releía al volver |
 | 10 | A, en Medios de pago → Visa mica → Datos: Tarjeta de crédito, quién paga, cierre y vencimiento según un resumen real del banco | Al guardar vuelve al medio y propone tres resúmenes. Anotar si coinciden con los del banco | Sí, después de rediseñar la pantalla |
 | 11 | A abre un resumen y corrige la fecha; abre otro y lo confirma | Los dos quedan como "Confirmado" | Sí |
-| 12 | A, en ese medio: Agregar tarjeta para B, con nombre; abrirla, cambiarle el nombre y guardar | Se ve el cambio, y la pantalla se entiende | **No confirmado:** se informó que sí, pero en la base quedó un medio nuevo ("Tarjeta para B") y ninguna tarjeta con nombre dentro de Visa mica |
+| 12 | A, en Visa mica: "Agregar una adicional" para B, con nombre; abrirla, cambiarle el nombre y guardar | Se ve el cambio, y la pantalla se entiende | **No confirmado:** se informó que sí, pero en la base quedó un medio nuevo ("Tarjeta para B") y ninguna tarjeta con nombre dentro de Visa mica |
 | 13 | B, con la app cerrada del todo, la vuelve a abrir | Sigue en el hogar, sin volver a ingresar | Sí |
 
 Con la **misma cuenta** en los dos celulares (después de lo anterior):
@@ -75,3 +75,6 @@ Con la **misma cuenta** en los dos celulares (después de lo anterior):
 | 15 | En uno, cambiar el nombre en Mi perfil; en el otro, salir de la app y volver a Miembros | Se ve el nombre nuevo | Sí |
 | 16 | Cerrar la sesión en uno solo | Ese vuelve al ingreso; el otro sigue adentro, también al cerrarlo y abrirlo | Sí |
 | 17 | A mira Invitaciones | La aceptada está en Historial, con su fecha | Sí |
+| 18 | B, en Medios de pago | Solo se abren los que paga B. Dice "Podés cambiar los que pagás vos." | |
+| 19 | B: "Agregar medio" | No ofrece Efectivo y solo B puede pagar. Al guardar, abre el medio | |
+| 20 | B edita ese medio y le agrega una adicional para A; A lo mira | A ve los cambios | |
