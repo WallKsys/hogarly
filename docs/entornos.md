@@ -3,7 +3,7 @@
 | Entorno | Para qué | Datos |
 |---|---|---|
 | Local (`npm run db:start`) | Desarrollo y pruebas | Se borran con `npm run db:reset` |
-| Remoto de prueba (Supabase, `hogarly`, São Paulo) | Celulares reales | Migraciones aplicadas el 2026-12-02; sin datos |
+| Remoto de prueba (Supabase, `hogarly`, São Paulo) | Celulares reales | Migraciones aplicadas el 2026-12-02; hogares de prueba |
 
 ## Qué ofrece el plan gratuito
 
@@ -31,7 +31,7 @@ Leído el 2026-12-02.
 
 ## Prueba de la fase 1
 
-En curso desde el 2026-12-02, con un solo celular Android y la compilación de desarrollo.
+En curso desde el 2026-12-02, con un solo celular Android. Compilación de desarrollo, salvo donde se aclara.
 
 | Caso | Resultado |
 |---|---|
