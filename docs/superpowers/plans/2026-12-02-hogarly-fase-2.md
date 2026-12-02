@@ -1,6 +1,6 @@
 # Hogarly, fase 2: configuración — Plan de implementación
 
-> **Estado: borrador para revisar. No se programa hasta que el dueño lo apruebe y responda las decisiones abiertas.**
+> **Estado: decisiones cerradas, a la espera de la aprobación del dueño. No se programa antes.**
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -22,7 +22,7 @@
 
 6. "Salir del hogar": si es el único registrado, se borra el hogar con todos sus datos, tras escribir su nombre.
 
-**Abierta:** qué pasa cuando sale el único administrador y quedan otros registrados. **Propuesta:** elige a quién le deja el rol antes de salir. Afecta la tarea 3.
+7. Si sale el único administrador y quedan otros registrados, antes elige a quién o quiénes les deja el rol. Al borrar la cuenta sin elegir, pasa al registrado más antiguo (fase 5).
 
 ## Global Constraints
 
@@ -97,14 +97,14 @@ public.enable_fund(p_display_name text, p_guardian uuid) returns uuid           
 
 ### Task 3: Invitaciones
 
-**El sucesor en `leave_household` depende de la decisión abierta.** **Interfaces — Produces:**
+**Interfaces — Produces:**
 
 ```sql
 public.create_invitation(p_email text, p_role public.member_role, p_member uuid) returns uuid   -- p_member: perfil a reclamar o null
 public.revoke_invitation(p_invitation uuid) returns void
 public.preview_invitation() returns table (id uuid, household_name text, invited_by text)       -- las de mi email
 public.accept_invitation(p_invitation uuid) returns uuid                                        -- household_id
-public.leave_household(p_confirm_name text) returns void
+public.leave_household(p_confirm_name text, p_successors uuid[], p_archive boolean) returns void   -- p_confirm_name: solo si es el único registrado
 ```
 
 El email sale de `auth.users`, con `email_confirmed_at` no nulo; nunca de un parámetro.
@@ -114,7 +114,7 @@ El email sale de `auth.users`, con `email_confirmed_at` no nulo; nunca de un par
   - Reclamar un perfil: conserva su id y su historial, pierde el responsable y toma la visibilidad inicial del hogar. Uno ya conectado, inactivo o el fondo: `23514`.
   - Aceptar: otro email, vencida, anulada o usada, todas `P0002`. Con hogar activo `23505`. Dos aceptaciones seguidas: una sola entra.
   - `preview_invitation` no devuelve nada a otro email.
-  - Salir: único registrado con el nombre mal escrito `22023`; bien escrito borra el hogar y no toca otros. Con más registrados, rigen las reglas de `deactivate_member`.
+  - Salir: único registrado con el nombre mal escrito `22023`; bien escrito borra el hogar y no toca otros. Con más registrados, rigen las reglas de `deactivate_member`, y el único administrador que no nombra sucesor recibe `23514`; un sucesor sin conexión, inactivo o el fondo `23514`, de otro hogar `P0002`; dos sucesores quedan los dos como administradores; si la salida falla, nadie cambia de rol.
 - [ ] **Step 2:** `npm run db:test`. Expected: FAIL.
 - [ ] **Step 3:** Implementar, bloqueando la invitación con `for update`.
 - [ ] **Step 4:** `nextRoute` suma `'invited'` entre `splash` y `onboarding`: sin hogar y con invitación. Un error al consultarlas es `retry`, nunca `onboarding`. Pantallas `invitaciones` y "Te invitaron a…" (Entrar / Crear el mío).
