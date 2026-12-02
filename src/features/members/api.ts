@@ -22,7 +22,7 @@ export async function setMyProfile(profile: Profile): Promise<void> {
   if (error) throw error;
 }
 
-export type Household = { basis: SplitBasis; members: Member[] };
+export type Household = { name: string; basis: SplitBasis; members: Member[] };
 /** Un medio o tarjeta que se archiva si alguien sale, y quién más lo usa. */
 export type Resource = { id: string; name: string; usedBy: string[] };
 
@@ -30,13 +30,14 @@ export const membersKey = (userId: string | null) => ['members', userId] as cons
 
 export async function fetchMembers(): Promise<Household> {
   const [household, members] = await Promise.all([
-    supabase.from('households').select('split_basis').single(),
+    supabase.from('households').select('name, split_basis').single(),
     supabase.from('household_members').select('id, display_name, kind, user_id, role, guardian_member_id, split_weight')
       .eq('status', 'active').order('created_at').order('display_name'),
   ]);
   if (household.error) throw household.error;
   if (members.error) throw members.error;
   return {
+    name: household.data.name,
     basis: household.data.split_basis,
     members: members.data.map((m) => ({
       id: m.id, name: m.display_name, kind: m.kind, userId: m.user_id, role: m.role,

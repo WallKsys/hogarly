@@ -93,7 +93,8 @@ select set_eq($$
    where p.pronamespace = 'public'::regnamespace
      and has_function_privilege('authenticated', p.oid, 'execute')
 $$, array['my_balances', 'create_household', 'set_my_profile', 'add_unconnected_member', 'update_member',
-          'set_household_split', 'deactivate_member', 'enable_fund'],
+          'set_household_split', 'deactivate_member', 'enable_fund', 'create_invitation', 'revoke_invitation',
+          'preview_invitation', 'accept_invitation', 'leave_household'],
   'de public, la app ejecuta solo estas funciones');
 
 select * from finish();

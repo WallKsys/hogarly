@@ -5,7 +5,9 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import { SignOutButton } from '@/features/auth/SignOutButton';
 import { SessionProvider, useSession } from '@/features/auth/SessionProvider';
-import { nextRoute } from '@/features/household/nextRoute';
+import { nextRoute, type Invitations } from '@/features/household/nextRoute';
+import { Invited } from '@/features/invitations/Invited';
+import { SearchInvitationsContext, useMyInvitations } from '@/features/invitations/useMyInvitations';
 import { useMyHousehold } from '@/features/household/useMyHousehold';
 import { es } from '@/i18n/es';
 import { Button, Help, Screen, Spinner } from '@/ui/controls';
@@ -45,29 +47,53 @@ function Routes() {
   const queryClient = useQueryClient();
   const session = useSession();
   const membership = useMyHousehold(session.userId);
-  const route = nextRoute(session.status, membership);
+  const withoutHousehold = membership.status === 'ready' && membership.householdId === null;
+  const invitations = useMyInvitations(session.userId, withoutHousehold);
+  const [createMine, setCreateMine] = useState(false);
+  const route = nextRoute(session.status, membership, invitationState());
+
+  function invitationState(): Invitations {
+    if (invitations.data) return invitations.data.length > 0 && !createMine ? 'some' : 'none';
+    return invitations.isError && !invitations.isFetching ? 'error' : 'loading';
+  }
 
   // Lo leído por una persona no queda en memoria para la siguiente.
   useEffect(() => {
     if (session.status === 'signed-out') queryClient.clear();
   }, [session.status, queryClient]);
 
-  const retry = <Retry onRetry={session.status === 'signed-in' ? membership.retry : session.retry} />;
+  // "Crear el mío" vale para esta vez: al entrar a un hogar o salir de la cuenta se olvida.
+  useEffect(() => {
+    if (route === 'home' || route === 'sign-in') setCreateMine(false);
+  }, [route]);
+
+  function searchInvitations() {
+    setCreateMine(false);
+    void invitations.refetch();
+  }
+
+  const retryMissing = withoutHousehold ? () => invitations.refetch() : membership.retry;
+  const retry = <Retry onRetry={session.status === 'signed-in' ? retryMissing : session.retry} />;
   if (route === 'splash') return <Splash slow={retry} />;
   if (route === 'retry') return retry;
+  if (route === 'invited') {
+    return <Invited userId={session.userId} invitations={invitations.data ?? []} onCreateMine={() => setCreateMine(true)} />;
+  }
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={route === 'home'}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="configuracion" />
-      </Stack.Protected>
-      <Stack.Protected guard={route === 'onboarding'}>
-        <Stack.Screen name="(onboarding)" />
-      </Stack.Protected>
-      <Stack.Protected guard={route === 'sign-in'}>
-        <Stack.Screen name="(auth)/ingresar" />
-      </Stack.Protected>
-    </Stack>
+    <SearchInvitationsContext value={searchInvitations}>
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Protected guard={route === 'home'}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="configuracion" />
+        </Stack.Protected>
+        <Stack.Protected guard={route === 'onboarding'}>
+          <Stack.Screen name="(onboarding)" />
+        </Stack.Protected>
+        <Stack.Protected guard={route === 'sign-in'}>
+          <Stack.Screen name="(auth)/ingresar" />
+        </Stack.Protected>
+      </Stack>
+    </SearchInvitationsContext>
   );
 }
 

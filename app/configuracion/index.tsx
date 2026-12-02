@@ -12,6 +12,8 @@ export default function Settings() {
       <Row label={es.settings.profile} onPress={() => router.push('/configuracion/perfil')} />
       <Row label={es.members.title} onPress={() => router.push('/configuracion/miembros')} />
       {isAdmin && <Row label={es.split.title} onPress={() => router.push('/configuracion/reparto')} />}
+      {isAdmin && <Row label={es.invitations.title} onPress={() => router.push('/configuracion/invitaciones')} />}
+      <Row label={es.leave.title} onPress={() => router.push('/configuracion/salir')} />
       <SignOutButton />
     </Screen>
   );

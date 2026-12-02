@@ -1,0 +1,100 @@
+import { fireEvent, screen } from '@testing-library/react-native';
+import Invitaciones from '../../../app/configuracion/invitaciones';
+import Salir from '../../../app/configuracion/salir';
+import { useSession } from '@/features/auth/SessionProvider';
+import { createInvitation, fetchPendingInvitations, leaveHousehold, revokeInvitation } from '@/features/invitations/api';
+import { fetchMemberResources, fetchMembers } from '@/features/members/api';
+import type { Member } from '@/features/members/members';
+import { es } from '@/i18n/es';
+import { renderScreen } from '@/test/renderScreen';
+
+jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/features/auth/SessionProvider', () => ({ useSession: jest.fn() }));
+jest.mock('@/features/members/api', () => ({ ...jest.requireActual('@/features/members/api'), fetchMembers: jest.fn(), fetchMemberResources: jest.fn() }));
+jest.mock('@/features/invitations/api', () => ({
+  ...jest.requireActual('@/features/invitations/api'),
+  createInvitation: jest.fn(), fetchPendingInvitations: jest.fn(), leaveHousehold: jest.fn(), revokeInvitation: jest.fn(),
+}));
+
+const ana: Member = { id: 'ana', name: 'Ana', kind: 'person', userId: 'u1', role: 'admin', guardianId: null, weight: 1 };
+const beto: Member = { id: 'beto', name: 'Beto', kind: 'person', userId: 'u2', role: 'member', guardianId: null, weight: 1 };
+const caro: Member = { ...beto, id: 'caro', name: 'Caro', userId: 'u3' };
+const abuela: Member = { id: 'abuela', name: 'Abuela', kind: 'person', userId: null, role: 'member', guardianId: 'ana', weight: 1 };
+const household = (members: Member[]) => jest.mocked(fetchMembers).mockResolvedValue({ name: 'Casa', basis: 'equal', members });
+const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
+
+beforeEach(() => {
+  jest.useFakeTimers();
+  jest.clearAllMocks();
+  jest.mocked(useSession).mockReturnValue({ status: 'signed-in', userId: 'u1', retry: async () => {} });
+  household([ana, abuela]);
+  jest.mocked(fetchMemberResources).mockResolvedValue([]);
+  jest.mocked(fetchPendingInvitations).mockResolvedValue([]);
+  for (const write of [createInvitation, leaveHousehold, revokeInvitation]) jest.mocked(write as () => Promise<void>).mockResolvedValue();
+});
+
+test('invita con rol y perfil a reclamar', async () => {
+  await renderScreen(Invitaciones);
+  await fireEvent.changeText(await screen.findByLabelText(es.invitations.email), 'dani@example.test');
+  await fireEvent.press(screen.getByRole('radio', { name: es.members.admin }));
+  await fireEvent.press(screen.getByRole('radio', { name: 'Abuela' }));
+  await press(es.invitations.send);
+  expect(jest.mocked(createInvitation).mock.calls[0]?.[0]).toEqual({ email: 'dani@example.test', role: 'admin', memberId: 'abuela' });
+});
+
+test('un email repetido se explica y no se pierde lo escrito', async () => {
+  jest.mocked(createInvitation).mockRejectedValue({ code: '23505' });
+  await renderScreen(Invitaciones);
+  await fireEvent.changeText(await screen.findByLabelText(es.invitations.email), 'dani@example.test');
+  await press(es.invitations.send);
+  expect(await screen.findByText(es.invitations.repeated)).toBeTruthy();
+  expect(screen.getByLabelText(es.invitations.email).props.value).toBe('dani@example.test');
+});
+
+test('una pendiente se puede anular', async () => {
+  jest.mocked(fetchPendingInvitations).mockResolvedValue([{ id: 'i1', email: 'dani@example.test', expired: false }]);
+  await renderScreen(Invitaciones);
+  await press(es.invitations.revoke('dani@example.test'));
+  expect(jest.mocked(revokeInvitation).mock.calls[0]?.[0]).toBe('i1');
+});
+
+test('el único registrado borra el hogar solo si escribe su nombre', async () => {
+  await renderScreen(Salir);
+  expect(await screen.findByText(es.leave.deletesHousehold('Casa'))).toBeTruthy();
+  expect(screen.getByText(es.leave.alsoDeletes('Abuela'))).toBeTruthy();
+  expect(screen.getByRole('button', { name: es.leave.deleteAndLeave })).toBeDisabled();
+  await fireEvent.changeText(screen.getByLabelText(es.leave.typeName), 'Casa');
+  await press(es.leave.deleteAndLeave);
+  expect(jest.mocked(leaveHousehold).mock.calls[0]?.[0]).toEqual({ confirmName: 'Casa', successors: [], archive: false });
+});
+
+test('con un solo registrado más, ya viene elegido como administrador', async () => {
+  household([ana, beto]);
+  await renderScreen(Salir);
+  expect(await screen.findByText(es.leave.willAdminister('Beto'))).toBeTruthy();
+  await press(es.leave.leave);
+  expect(jest.mocked(leaveHousehold).mock.calls[0]?.[0]).toEqual({ confirmName: null, successors: ['beto'], archive: true });
+});
+
+test('con varios, hay que elegir al menos uno', async () => {
+  household([ana, beto, caro]);
+  await renderScreen(Salir);
+  expect(await screen.findByRole('button', { name: es.leave.leave })).toBeDisabled();
+  await fireEvent.press(screen.getByRole('checkbox', { name: 'Caro' }));
+  await press(es.leave.leave);
+  expect(jest.mocked(leaveHousehold).mock.calls[0]?.[0]).toEqual({ confirmName: null, successors: ['caro'], archive: true });
+});
+
+test('si ya hay otro administrador, no pide sucesor', async () => {
+  household([ana, { ...beto, role: 'admin' }]);
+  await renderScreen(Salir);
+  await press(es.leave.leave);
+  expect(jest.mocked(leaveHousehold).mock.calls[0]?.[0]).toEqual({ confirmName: null, successors: [], archive: true });
+});
+
+test('con alguien a cargo, explica qué falta', async () => {
+  household([ana, beto, abuela]);
+  await renderScreen(Salir);
+  expect(await screen.findByText(es.members.blockers.wards)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: es.leave.leave })).toBeNull();
+});

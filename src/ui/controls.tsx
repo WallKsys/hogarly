@@ -74,6 +74,22 @@ export function Row({ label, detail, onPress }: { label: string; detail?: string
   );
 }
 
+/** Se marca o desmarca ahí mismo. */
+export function CheckRow({ label, checked, onToggle }: { label: string; checked: boolean; onToggle: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityLabel={label}
+      accessibilityState={{ checked }}
+      onPress={onToggle}
+      style={styles.row}
+    >
+      <Text style={[styles.rowLabel, styles.fill]}>{label}</Text>
+      <Text style={styles.rowLabel}>{checked ? '✓' : '–'}</Text>
+    </Pressable>
+  );
+}
+
 /** Una fila que solo informa. */
 export function InfoRow({ label, detail }: { label: string; detail?: string }) {
   return (

@@ -14,6 +14,7 @@ import Settings from '../../../app/configuracion/index';
 import { signOut } from '@/features/auth/api';
 import { useSession } from '@/features/auth/SessionProvider';
 import { createHousehold, fetchHouseholdSummary, fetchMyHouseholdId } from '@/features/household/api';
+import { acceptInvitation, fetchMyInvitations } from '@/features/invitations/api';
 import { es } from '@/i18n/es';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
@@ -22,11 +23,14 @@ jest.mock('@/features/auth/SessionProvider', () => ({
   SessionProvider: ({ children }: { children: unknown }) => children,
   useSession: jest.fn(),
 }));
-jest.mock('@/features/members/api', () => ({ ...jest.requireActual('@/features/members/api'), fetchMembers: jest.fn(async () => ({ basis: 'equal', members: [] })) }));
+jest.mock('@/features/members/api', () => ({ ...jest.requireActual('@/features/members/api'), fetchMembers: jest.fn(async () => ({ name: 'Casa', basis: 'equal', members: [] })) }));
+jest.mock('@/features/invitations/api', () => ({ ...jest.requireActual('@/features/invitations/api'), fetchMyInvitations: jest.fn(), acceptInvitation: jest.fn() }));
 jest.mock('@/features/household/api', () => ({ fetchMyHouseholdId: jest.fn(), fetchHouseholdSummary: jest.fn(), createHousehold: jest.fn() }));
 
 const session = jest.mocked(useSession);
 const householdId = jest.mocked(fetchMyHouseholdId);
+const invitations = jest.mocked(fetchMyInvitations);
+const fromAna = { id: 'i1', householdName: 'Casa de Ana', invitedBy: 'Ana' };
 
 async function open() {
   await renderRouter({
@@ -49,6 +53,7 @@ beforeEach(() => {
   jest.useFakeTimers();
   jest.clearAllMocks();
   session.mockReturnValue({ status: 'signed-in', userId: 'u1', retry: async () => {} });
+  invitations.mockResolvedValue([]);
   jest.mocked(fetchHouseholdSummary).mockResolvedValue({
     name: 'Casa de prueba', cycle: { starts_on: '2026-11-25', ends_on: '2026-12-24' }, members: [{ id: 'm1', display_name: 'Ana' }],
   });
@@ -230,4 +235,61 @@ test('desde el inicio se llega a la configuración', async () => {
   await open();
   await press(es.settings.title);
   expect(await screen.findByRole('button', { name: es.settings.profile })).toBeTruthy();
+});
+
+test('sin hogar y con invitación, se ve quién invita y se puede entrar', async () => {
+  householdId.mockResolvedValue(null);
+  invitations.mockResolvedValue([fromAna]);
+  jest.mocked(acceptInvitation).mockImplementation(async () => {
+    householdId.mockResolvedValue('h1');
+    return 'h1';
+  });
+  await open();
+  expect(await screen.findByText(es.invitations.from('Ana', 'Casa de Ana'))).toBeTruthy();
+  await press(es.invitations.accept);
+  expect(jest.mocked(acceptInvitation).mock.calls[0]?.[0]).toBe('i1');
+  expect(await screen.findByText('Casa de prueba')).toBeTruthy();
+});
+
+test('con invitación también puede crear el suyo', async () => {
+  householdId.mockResolvedValue(null);
+  invitations.mockResolvedValue([fromAna]);
+  await open();
+  await press(es.invitations.createMine);
+  expect(await screen.findByText(es.onboarding.householdTitle)).toBeTruthy();
+});
+
+test('una invitación que ya no sirve se avisa y no rompe', async () => {
+  householdId.mockResolvedValue(null);
+  invitations.mockResolvedValue([fromAna]);
+  jest.mocked(acceptInvitation).mockRejectedValue({ code: 'P0002' });
+  await open();
+  await press(es.invitations.accept);
+  expect(await screen.findByText(es.invitations.acceptFailed)).toBeTruthy();
+});
+
+test('un error al consultar invitaciones es reintento, nunca la creación', async () => {
+  householdId.mockResolvedValue(null);
+  invitations.mockRejectedValue(new Error('Network request failed'));
+  await open();
+  expect(await screen.findByText(es.offline.retry)).toBeTruthy();
+  expect(screen.queryByText(es.onboarding.householdTitle)).toBeNull();
+});
+
+test('mientras crea su hogar puede buscar una invitación nueva', async () => {
+  householdId.mockResolvedValue(null);
+  await open();
+  await screen.findByText(es.onboarding.householdTitle);
+  invitations.mockResolvedValue([fromAna]);
+  await press(es.invitations.search);
+  expect(await screen.findByText(es.invitations.from('Ana', 'Casa de Ana'))).toBeTruthy();
+});
+
+test('volver a la app no saca de la creación aunque haya una invitación nueva', async () => {
+  householdId.mockResolvedValue(null);
+  await open();
+  await screen.findByText(es.onboarding.householdTitle);
+  invitations.mockResolvedValue([fromAna]);
+  await returnToApp();
+  expect(screen.getByText(es.onboarding.householdTitle)).toBeTruthy();
 });

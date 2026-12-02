@@ -22,7 +22,7 @@ const ana: Member = { id: 'ana', name: 'Ana', kind: 'person', userId: 'u1', role
 const beto: Member = { id: 'beto', name: 'Beto', kind: 'person', userId: 'u2', role: 'member', guardianId: null, weight: 40 };
 const abuela: Member = { id: 'abuela', name: 'Abuela', kind: 'person', userId: null, role: 'member', guardianId: 'ana', weight: 0 };
 const household = (members: Member[], basis: 'equal' | 'percentage' = 'percentage') =>
-  jest.mocked(fetchMembers).mockResolvedValue({ basis, members });
+  jest.mocked(fetchMembers).mockResolvedValue({ name: 'Casa', basis, members });
 const asUser = (userId: string) => jest.mocked(useSession).mockReturnValue({ status: 'signed-in', userId, retry: async () => {} });
 const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
 const openMember = (id: string) => renderScreen(Miembros, { 'miembro/[id]': Miembro }, `/miembro/${id}`);

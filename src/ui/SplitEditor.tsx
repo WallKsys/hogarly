@@ -1,8 +1,8 @@
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { parsePercent, type SplitBasis } from '@/domain/split';
 import { es } from '@/i18n/es';
 import { splitMessage } from '@/i18n/format';
-import { Button, Chips, ErrorText } from '@/ui/controls';
+import { Button, CheckRow, Chips, ErrorText } from '@/ui/controls';
 
 export type SplitRow = { id: string; label: string; participates: boolean; percentText: string };
 
@@ -35,17 +35,12 @@ export function SplitEditor({ basis, rows, busy = false, continueLabel, onBasisC
       <Chips<SplitBasis> label={es.split.title} options={BASES} value={basis} onChange={onBasisChange} />
       {rows.map((row) =>
         basis === 'equal' ? (
-          <Pressable
+          <CheckRow
             key={row.id}
-            accessibilityRole="checkbox"
-            accessibilityLabel={row.label}
-            accessibilityState={{ checked: row.participates }}
-            onPress={() => onRowChange(row.id, { participates: !row.participates })}
-            style={styles.row}
-          >
-            <Text style={styles.name}>{row.label}</Text>
-            <Text style={styles.name}>{row.participates ? '✓' : '–'}</Text>
-          </Pressable>
+            label={row.label}
+            checked={row.participates}
+            onToggle={() => onRowChange(row.id, { participates: !row.participates })}
+          />
         ) : (
           <View key={row.id} style={styles.row}>
             <Text style={styles.name}>{row.label}</Text>
