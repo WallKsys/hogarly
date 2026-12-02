@@ -48,7 +48,7 @@ En curso desde el 2026-12-02, con un solo celular Android. Compilación de desar
 
 ## Prueba de la fase 2
 
-Hecha el 2026-12-02 con dos cuentas propias en dos celulares Android (A administra, B se suma); faltan 10 a 12. Con la compilación de desarrollo, la Mac con Metro y los tres en el mismo wifi. Antes: cerrar y abrir la app en A.
+Hecha el 2026-12-02 con dos cuentas propias en dos celulares Android (A administra, B se suma); falta repetir 9 a 12. Con la compilación de desarrollo, la Mac con Metro y los tres en el mismo wifi. Antes: cerrar y abrir la app en A.
 
 | # | Qué hacer | Qué tiene que pasar | Resultado |
 |---|---|---|---|
@@ -61,10 +61,10 @@ Hecha el 2026-12-02 con dos cuentas propias en dos celulares Android (A administ
 | 6 | A vuelve a la app y mira Miembros e Invitaciones | B figura como "Miembro" y la invitación ya no está pendiente | Sí. Observación: la invitación aceptada desaparece; convendría ver un historial con su estado |
 | 7 | A, en Reparto: porcentajes que sumen 100 entre todos (60/40 si son dos), guardar y volver a abrir | Quedan guardados | Sí (el control del 100 % también al crear un hogar) |
 | 8 | B mira Configuración | No ve Reparto, Invitaciones ni Período | Sí |
-| 9 | B cambia su nombre en Mi perfil; A sale de la app y vuelve a Miembros | A ve el nombre nuevo | Se ve el cambio, pero el dueño cuenta que tuvo que cerrar sesión. A aclarar |
-| 10 | A, en Medios de pago: una tarjeta con cierre y vencimiento según un resumen real del banco, y la abre | Propone tres resúmenes. Anotar si coinciden con los del banco | **No.** Con "Paga: Quien carga" (el valor inicial) la pantalla no ofrece cierre ni vencimiento |
-| 11 | A corrige la fecha de uno y confirma otro | Quedan como "Confirmado" | No se pudo, por el 10 |
-| 12 | A agrega una tarjeta adicional para B, la abre, cambia el nombre y la guarda | Se ve el cambio | **No confirmado:** la tarjeta quedó guardada sin nombre y la pantalla no se entiende |
+| 9 | Con A en el inicio: B cambia su nombre en Mi perfil; A entra a Configuración y vuelve al inicio | A ve el nombre nuevo, sin cerrar sesión | Falló: hubo que cerrar sesión. El inicio no se releía al volver; corregido. Falta repetirlo |
+| 10 | A, en Medios de pago → Visa mica → Datos: Tarjeta de crédito, quién paga, cierre y vencimiento según un resumen real del banco | Al guardar vuelve al medio y propone tres resúmenes. Anotar si coinciden con los del banco | Falló: la pantalla no ofrecía cierre ni vencimiento. Rediseñada. Falta repetirlo |
+| 11 | A abre un resumen y corrige la fecha; abre otro y lo confirma | Los dos quedan como "Confirmado" | No se pudo, por el 10. Falta repetirlo |
+| 12 | A, en ese medio: Agregar tarjeta para B, con nombre; abrirla, cambiarle el nombre y guardar | Se ve el cambio, y la pantalla se entiende | No confirmado: la pantalla no se entendía. Rediseñada. Falta repetirlo |
 | 13 | B, con la app cerrada del todo, la vuelve a abrir | Sigue en el hogar, sin volver a ingresar | Sí |
 
 Con la **misma cuenta** en los dos celulares (después de lo anterior):
@@ -74,3 +74,4 @@ Con la **misma cuenta** en los dos celulares (después de lo anterior):
 | 14 | Entrar con la cuenta de A también en el otro celular | Los dos quedan adentro, en el mismo hogar | Sí |
 | 15 | En uno, cambiar el nombre en Mi perfil; en el otro, salir de la app y volver a Miembros | Se ve el nombre nuevo | Sí |
 | 16 | Cerrar la sesión en uno solo | Ese vuelve al ingreso; el otro sigue adentro, también al cerrarlo y abrirlo | Sí |
+| 17 | A mira Invitaciones | La aceptada está en Historial, con su fecha | |
