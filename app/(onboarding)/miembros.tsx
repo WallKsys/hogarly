@@ -6,7 +6,7 @@ import { draftErrors } from '@/features/household/onboarding';
 import { toDraft, useOnboardingForm } from '@/features/household/OnboardingForm';
 import { myHouseholdKey } from '@/features/household/useMyHousehold';
 import { es } from '@/i18n/es';
-import { ErrorText, Field, Help, LinkButton, Screen } from '@/ui/controls';
+import { Button, ErrorText, Field, Help, LinkButton, Screen } from '@/ui/controls';
 import { SplitEditor } from '@/ui/SplitEditor';
 
 const ME = 'me';
@@ -44,18 +44,25 @@ export default function MembersStep() {
       ))}
       <LinkButton label={es.onboarding.addMember} onPress={add} />
       <ErrorText>{membersError}</ErrorText>
-      <SplitEditor
-        basis={form.basis}
-        rows={[
-          { ...form.me, id: ME, label: form.displayName.trim() || es.onboarding.me },
-          ...form.others.map((other) => ({ ...other, label: other.name.trim() || es.onboarding.unnamed })),
-        ]}
-        busy={create.isPending || membersError !== undefined}
-        continueLabel={es.onboarding.create}
-        onBasisChange={(basis) => update({ basis })}
-        onRowChange={(id, change) => (id === ME ? update({ me: { ...form.me, ...change } }) : updateOther(id, change))}
-        onContinue={() => create.mutate(draft)}
-      />
+      {form.others.length === 0 ? (
+        <>
+          <Help>{es.split.alone}</Help>
+          <Button label={es.onboarding.create} disabled={create.isPending} onPress={() => create.mutate(draft)} />
+        </>
+      ) : (
+        <SplitEditor
+          basis={form.basis}
+          rows={[
+            { ...form.me, id: ME, label: form.displayName.trim() || es.onboarding.me },
+            ...form.others.map((other) => ({ ...other, label: other.name.trim() || es.onboarding.unnamed })),
+          ]}
+          busy={create.isPending || membersError !== undefined}
+          continueLabel={es.onboarding.create}
+          onBasisChange={(basis) => update({ basis })}
+          onRowChange={(id, change) => (id === ME ? update({ me: { ...form.me, ...change } }) : updateOther(id, change))}
+          onContinue={() => create.mutate(draft)}
+        />
+      )}
       <ErrorText>{create.isError ? es.onboarding.failed : undefined}</ErrorText>
     </Screen>
   );

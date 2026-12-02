@@ -46,6 +46,7 @@ export const es = {
     equal: 'Partes iguales',
     percentage: 'Porcentajes',
     invalid: 'Usá números de 0 a 100, con hasta dos decimales.',
+    alone: 'Cuando se sume alguien, vas a poder elegir cómo se reparten los gastos.',
     nobody: 'Tiene que participar al menos una persona.',
     missing: (percent: string) => `Falta ${percent} %`,
     extra: (percent: string) => `Sobra ${percent} %`,

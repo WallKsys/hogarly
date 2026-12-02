@@ -199,3 +199,23 @@ test('una lectura vieja que llega tarde no saca del hogar recién creado', async
   await act(async () => late(null));
   expect(await screen.findByText('Casa de prueba')).toBeTruthy();
 });
+
+test('una persona sola no elige reparto y puede crear el hogar', async () => {
+  await goToMembers();
+  expect(screen.queryByRole('radio', { name: es.split.percentage })).toBeNull();
+  expect(screen.getByText(es.split.alone)).toBeTruthy();
+  expect(screen.getByRole('button', { name: es.onboarding.create })).toBeEnabled();
+});
+
+test('si quita a los demás con un porcentaje a medias, queda sola y se crea en partes iguales', async () => {
+  jest.mocked(createHousehold).mockResolvedValue('h1');
+  await goToMembers();
+  await press(es.onboarding.addMember);
+  await fireEvent.changeText(await screen.findByLabelText(es.onboarding.memberName), 'Abuela');
+  await fireEvent.press(screen.getByRole('radio', { name: es.split.percentage }));
+  await fireEvent.changeText(screen.getByLabelText('Ana %'), '60');
+  expect(screen.getByText('Falta 40 %')).toBeTruthy();
+  await press(es.onboarding.removeMember);
+  await press(es.onboarding.create);
+  expect(jest.mocked(createHousehold).mock.calls[0]?.[0]).toMatchObject({ basis: 'equal', myValue: 1, unconnected: [] });
+});

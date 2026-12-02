@@ -36,9 +36,11 @@ const initialForm = (): OnboardingForm => ({
 
 export function toDraft(form: OnboardingForm): Draft {
   const { me, others, ...rest } = form;
+  const shared = { ...rest, timeZone: deviceTimeZone() };
+  // Una persona sola no tiene con quién repartir, aunque antes haya escrito porcentajes.
+  if (others.length === 0) return { ...shared, basis: 'equal', myValue: 1, unconnected: [] };
   return {
-    ...rest,
-    timeZone: deviceTimeZone(),
+    ...shared,
     myValue: rowValue(form.basis, me) ?? 0,
     unconnected: others.map((o) => ({ displayName: o.name, value: rowValue(form.basis, o) ?? 0 })),
   };
