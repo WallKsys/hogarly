@@ -1,0 +1,14 @@
+[
+  { "fn": "resolveDateRule", "rule": { "kind": "week_of_month", "week": "1", "weekday": 4 }, "date": "2026-12-15", "expected": "2026-12-03" },
+  { "fn": "resolveDateRule", "rule": { "kind": "week_of_month", "week": "1", "weekday": 4 }, "date": "2027-01-01", "expected": "2027-01-07" },
+  { "fn": "resolveDateRule", "rule": { "kind": "week_of_month", "week": "1", "weekday": 4 }, "date": "2027-02-01", "expected": "2027-02-04" },
+  { "fn": "resolveDateRule", "rule": { "kind": "week_of_month", "week": "1", "weekday": 4 }, "date": "2027-05-31", "expected": "2027-05-06" },
+  { "fn": "resolveDateRule", "rule": { "kind": "day_of_month", "day": 31 }, "date": "2027-02-10", "expected": "2027-02-28" },
+  { "fn": "resolveDateRule", "rule": { "kind": "week_of_month", "week": "last", "weekday": 5 }, "date": "2026-12-01", "expected": "2026-12-25" },
+  { "fn": "nextOccurrence", "rule": { "kind": "week_of_month", "week": "2", "weekday": 3 }, "date": "2026-12-03", "expected": "2026-12-09" },
+  { "fn": "nextOccurrence", "rule": { "kind": "week_of_month", "week": "1", "weekday": 3 }, "date": "2026-12-24", "expected": "2027-01-06" },
+  { "fn": "nextOccurrence", "rule": { "kind": "day_of_month", "day": 25 }, "date": "2026-12-25", "expected": "2027-01-25" },
+  { "fn": "lastOccurrence", "rule": { "kind": "day_of_month", "day": 25 }, "date": "2026-12-25", "expected": "2026-12-25" },
+  { "fn": "lastOccurrence", "rule": { "kind": "day_of_month", "day": 25 }, "date": "2026-12-02", "expected": "2026-11-25" },
+  { "fn": "lastOccurrence", "rule": { "kind": "day_of_month", "day": 25 }, "date": "2027-01-10", "expected": "2026-12-25" }
+]
