@@ -39,7 +39,7 @@ En curso desde el 2026-12-02, con un solo celular Android y la compilación de d
 | Ninguna ve el otro | La segunda cuenta vio "Crear hogar" y nada del primero. Falta en dos celulares a la vez |
 | Cerrar y reabrir mantiene la sesión | Sí, también forzando el cierre |
 | Cancelar el ingreso no rompe | Sí |
-| En modo avión se ve "Reintentar" y no "Crear hogar" | |
+| En modo avión se ve "Reintentar" y no "Crear hogar" | Parcial: reabriendo sin forzar el cierre sigue el hogar ya leído, como se espera. Falta forzando el cierre, con la compilación autónoma |
 | Doble toque en "Crear hogar" deja un solo hogar | Sí: el botón se apaga al primer toque |
 | El teclado no tapa los campos ni "Crear hogar" con varios miembros | Sí, con 4 personas y una tercera cuenta, en la compilación de desarrollo |
 | Abrir en modo avión después de más de una hora | |
