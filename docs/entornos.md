@@ -3,7 +3,7 @@
 | Entorno | Para qué | Datos |
 |---|---|---|
 | Local (`npm run db:start`) | Desarrollo y pruebas | Se borran con `npm run db:reset` |
-| Remoto de prueba (Supabase) | Celulares reales | **Pendiente de crear** |
+| Remoto de prueba (Supabase, `hogarly`, São Paulo) | Celulares reales | Migraciones aplicadas el 2026-12-02; sin datos |
 
 ## Qué ofrece el plan gratuito
 

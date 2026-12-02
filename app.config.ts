@@ -19,6 +19,7 @@ const config: ExpoConfig = {
     },
   },
   plugins: ['expo-router', 'expo-localization'],
+  extra: { eas: { projectId: '71aca218-c648-4766-b611-327fae53cb66' } },
 };
 
 export default config;
