@@ -1,5 +1,9 @@
-import type { SplitBasis } from '@/domain/split';
+// Roles y permisos dentro del hogar. Los usa la función para decidir y la app para mostrar lo que
+// se puede hacer. Los imports llevan la extensión porque Deno también carga este archivo.
+import type { RuleReason } from './errors.ts';
+import type { SplitBasis } from './split.ts';
 
+/** Un miembro activo del hogar. */
 export type Member = {
   id: string;
   name: string;
@@ -23,7 +27,8 @@ export function canManage(payerId: string | null, me: Member, all: Member[]): bo
   return me.role === 'admin' || payersFor(me, all).some((m) => m.id === payerId);
 }
 
-export type ExitBlocker = 'lastAdmin' | 'wards' | 'share';
+/** Lo que frena una salida. Son motivos de `rule`: la función devuelve el primero. */
+export type ExitBlocker = Extract<RuleReason, 'last_admin' | 'has_wards' | 'has_share'>;
 
 const admins = (all: Member[]) => all.filter((m) => m.role === 'admin');
 
@@ -31,12 +36,20 @@ export function canDropRole(member: Member, all: Member[]): boolean {
   return member.role === 'admin' && admins(all).length > 1;
 }
 
-/** Lo que falta resolver antes de que alguien salga. La base lo vuelve a controlar. */
+/** Lo que falta resolver antes de que alguien salga (`all`: los miembros activos). */
 export function exitBlockers(member: Member, all: Member[], basis: SplitBasis): ExitBlocker[] {
   const blockers: ExitBlocker[] = [];
-  if (member.role === 'admin' && !canDropRole(member, all)) blockers.push('lastAdmin');
-  if (all.some((m) => m.guardianId === member.id)) blockers.push('wards');
+  if (member.role === 'admin' && !canDropRole(member, all)) blockers.push('last_admin');
+  if (all.some((m) => m.guardianId === member.id)) blockers.push('has_wards');
   const othersWeight = all.filter((m) => m.id !== member.id).reduce((sum, m) => sum + m.weight, 0);
-  if (basis === 'percentage' ? member.weight > 0 : member.weight > 0 && othersWeight === 0) blockers.push('share');
+  if (basis === 'percentage' ? member.weight > 0 : member.weight > 0 && othersWeight === 0) blockers.push('has_share');
   return blockers;
+}
+
+/**
+ * Quién responde por alguien sin la app o por el fondo: una persona registrada. Por los pagos de
+ * quien sale, además, un administrador.
+ */
+export function canBeGuardian(guardian: Member, { admin }: { admin: boolean }): boolean {
+  return guardian.kind === 'person' && guardian.userId !== null && (!admin || guardian.role === 'admin');
 }

@@ -1,10 +1,10 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 import Invitaciones from '../../../app/configuracion/invitaciones';
 import Salir from '../../../app/configuracion/salir';
+import type { Member } from '@/domain/permissions';
 import { useSession } from '@/features/auth/SessionProvider';
 import { createInvitation, fetchInvitations, leaveHousehold, revokeInvitation } from '@/features/invitations/api';
 import { fetchMemberResources, fetchMembers } from '@/features/members/api';
-import type { Member } from '@/features/members/members';
 import { es } from '@/i18n/es';
 import { renderScreen } from '@/test/renderScreen';
 
@@ -20,7 +20,7 @@ const ana: Member = { id: 'ana', name: 'Ana', kind: 'person', userId: 'u1', role
 const beto: Member = { id: 'beto', name: 'Beto', kind: 'person', userId: 'u2', role: 'member', guardianId: null, weight: 1 };
 const caro: Member = { ...beto, id: 'caro', name: 'Caro', userId: 'u3' };
 const abuela: Member = { id: 'abuela', name: 'Abuela', kind: 'person', userId: null, role: 'member', guardianId: 'ana', weight: 1 };
-const household = (members: Member[]) => jest.mocked(fetchMembers).mockResolvedValue({ name: 'Casa', basis: 'equal', members });
+const household = (members: Member[]) => jest.mocked(fetchMembers).mockResolvedValue({ name: 'Casa', basis: 'equal', splitVersion: 1, members });
 const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
 
 beforeEach(() => {
@@ -117,6 +117,6 @@ test('si ya hay otro administrador, no pide sucesor', async () => {
 test('con alguien a cargo, explica qué falta', async () => {
   household([ana, beto, abuela]);
   await renderScreen(Salir);
-  expect(await screen.findByText(es.members.blockers.wards)).toBeTruthy();
+  expect(await screen.findByText(es.members.blockers.has_wards)).toBeTruthy();
   expect(screen.queryByRole('button', { name: es.leave.leave })).toBeNull();
 });

@@ -95,8 +95,12 @@ update auth.users set email = 'eva@example.test' where id = pg_temp.u('d2');
 delete from auth.identities where provider_id = 'mail-d2';
 
 -- Un perfil tiene una sola invitación pendiente
+-- Nene se suma como lo hace addUnconnectedMember de `api`.
+select tests.as_api(pg_temp.u('a1'));
+with nene as (insert into public.household_members (household_id, guardian_member_id, display_name)
+              values (pg_temp.m('10'), pg_temp.m('1a'), 'Nene') returning id)
+insert into inv select 'nene', id from nene;
 select tests.as_user(pg_temp.u('a1'));
-insert into inv select 'nene', public.add_unconnected_member('Nene', pg_temp.m('1a'));
 insert into inv select 'mal', public.create_invitation('mal@example.test', 'member', (select id from inv where k = 'nene'));
 select lives_ok($$insert into inv select 'bien', public.create_invitation('bien@example.test', 'member', (select id from inv where k = 'nene'))$$, 'se corrige el email de quien reclama a Nene');
 select ok((select revoked_at is not null from public.household_invitations where id = (select id from inv where k = 'mal')), 'y la anterior queda anulada');
@@ -144,7 +148,9 @@ select tests.as_user(pg_temp.u('d2'));
 select lives_ok($$select tests.run($q$select public.leave_household(null, '{}', false)$q$)$$, 'Eva sale: queda Ana');
 select tests.as_user(pg_temp.u('a1'));
 -- Antes, Ana deja de tener a alguien a cargo: solo el fondo.
-select lives_ok($$select public.update_member(pg_temp.m('1e'), 'Fondo', 'member', pg_temp.m('1b'))$$, 'el fondo pasa a Beto');
+select tests.as_api(pg_temp.u('a1'));
+select lives_ok($$update public.household_members set guardian_member_id = pg_temp.m('1b') where id = pg_temp.m('1e')$$, 'el fondo pasa a Beto (updateMember de api)');
+select tests.as_user(pg_temp.u('a1'));
 select throws_ok($$select public.leave_household(null, '{}', false)$$, '23514', null, 'la única administradora necesita nombrar sucesor');
 select throws_ok($$select public.leave_household(null, array[pg_temp.m('1e')], false)$$, '23514', null, 'el fondo no puede ser');
 select throws_ok($$select public.leave_household(null, array[pg_temp.m('3f')], false)$$, 'P0002', null, 'ni alguien de otro hogar');

@@ -68,9 +68,9 @@ begin
   perform public.create_invitation('seed4@example.test', 'admin', null);
   perform set_config('request.jwt.claims', json_build_object('sub', u[4])::text, true);
   perform public.accept_invitation((select id from public.preview_invitation()));
-  perform public.set_household_split('percentage', jsonb_build_array(
-    jsonb_build_object('member_id', (select id from public.household_members where user_id = u[3]), 'weight', 65),
-    jsonb_build_object('member_id', (select id from public.household_members where user_id = u[4]), 'weight', 35)));
+  -- Lo que hace setHouseholdSplit: el reparto completo de una vez.
+  update public.household_members set split_weight = case user_id when u[3] then 65 else 35 end
+   where user_id in (u[3], u[4]) and status = 'active';
 
   -- 3. Tres roommates, uno privado y varios pagadores: personas 5, 6 y 7.
   perform set_config('request.jwt.claims', json_build_object('sub', u[5])::text, true);
@@ -97,7 +97,10 @@ begin
   perform public.create_invitation('seed9@example.test', 'admin', null);
   perform set_config('request.jwt.claims', json_build_object('sub', u[9])::text, true);
   perform public.accept_invitation((select id from public.preview_invitation()));
-  m := public.enable_fund('Cuenta conjunta', private.my_member_id());
+  -- Lo que hace enableFund: el fondo, sin parte, a cargo de quien lo activa.
+  insert into public.household_members (household_id, kind, display_name, guardian_member_id, split_weight)
+  values (private.my_household_id(), 'fund', 'Cuenta conjunta', private.my_member_id(), 0)
+  returning id into m;
   perform public.save_payment_method(null, 'Tarjeta conjunta', m, 'household_rule', null, true, cierre, vence, private.next_occurrence(cierre, hoy), 0::smallint);
 
   -- 5. Una persona, sin dividir nada: persona 10.

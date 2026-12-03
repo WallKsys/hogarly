@@ -157,14 +157,14 @@ isOneToOne: false
                   ]
                 },"households": {
                   Row: {
-                    "card_counting": Database["public"]['Enums']["card_counting"],"created_at": string,"currency_code": string,"currency_exponent": number,"default_visibility": Database["public"]['Enums']["visibility"],"id": string,"name": string,"period_rule": NonNullable<Json>,"settlement_enabled": boolean,"split_basis": Database["public"]['Enums']["split_basis"],"time_zone": string
+                    "card_counting": Database["public"]['Enums']["card_counting"],"created_at": string,"currency_code": string,"currency_exponent": number,"default_visibility": Database["public"]['Enums']["visibility"],"id": string,"name": string,"period_rule": NonNullable<Json>,"settlement_enabled": boolean,"split_basis": Database["public"]['Enums']["split_basis"],"split_version": number,"time_zone": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "card_counting"?: Database["public"]['Enums']["card_counting"],"created_at"?: string,"currency_code": string,"currency_exponent": number,"default_visibility"?: Database["public"]['Enums']["visibility"],"id"?: string,"name": string,"period_rule": NonNullable<Json>,"settlement_enabled"?: boolean,"split_basis"?: Database["public"]['Enums']["split_basis"],"time_zone": string
+                    "card_counting"?: Database["public"]['Enums']["card_counting"],"created_at"?: string,"currency_code": string,"currency_exponent": number,"default_visibility"?: Database["public"]['Enums']["visibility"],"id"?: string,"name": string,"period_rule": NonNullable<Json>,"settlement_enabled"?: boolean,"split_basis"?: Database["public"]['Enums']["split_basis"],"split_version"?: number,"time_zone": string
                   }
                   Update: {
-                    "card_counting"?: Database["public"]['Enums']["card_counting"],"created_at"?: string,"currency_code"?: string,"currency_exponent"?: number,"default_visibility"?: Database["public"]['Enums']["visibility"],"id"?: string,"name"?: string,"period_rule"?: NonNullable<Json>,"settlement_enabled"?: boolean,"split_basis"?: Database["public"]['Enums']["split_basis"],"time_zone"?: string
+                    "card_counting"?: Database["public"]['Enums']["card_counting"],"created_at"?: string,"currency_code"?: string,"currency_exponent"?: number,"default_visibility"?: Database["public"]['Enums']["visibility"],"id"?: string,"name"?: string,"period_rule"?: NonNullable<Json>,"settlement_enabled"?: boolean,"split_basis"?: Database["public"]['Enums']["split_basis"],"split_version"?: number,"time_zone"?: string
                   }
                   Relationships: [
                     
@@ -576,9 +576,6 @@ isOneToOne: false
             "accept_invitation":
 { Args: { "p_invitation": string }; Returns: string
                            },
-"add_unconnected_member":
-{ Args: { "p_display_name": string,"p_guardian": string }; Returns: string
-                           },
 "archive_card":
 { Args: { "p_id": string }; Returns: undefined
                            },
@@ -590,12 +587,6 @@ isOneToOne: false
                            },
 "create_invitation":
 { Args: { "p_email": string,"p_member": string,"p_role": Database["public"]['Enums']["member_role"] }; Returns: string
-                           },
-"deactivate_member":
-{ Args: { "p_archive": boolean,"p_guardian": string,"p_member": string }; Returns: undefined
-                           },
-"enable_fund":
-{ Args: { "p_display_name": string,"p_guardian": string }; Returns: string
                            },
 "leave_household":
 { Args: { "p_archive": boolean,"p_confirm_name": string,"p_successors": (string)[] }; Returns: undefined
@@ -622,14 +613,8 @@ isOneToOne: false
 "save_payment_method":
 { Args: { "p_assigned": string,"p_closing_rule": Json,"p_due_rule": Json,"p_first_closes_on": string,"p_first_cycle_offset": number,"p_id": string,"p_installments": boolean,"p_name": string,"p_payer": string,"p_split_mode": Database["public"]['Enums']["split_mode"] }; Returns: string
                            },
-"set_household_split":
-{ Args: { "p_basis": Database["public"]['Enums']["split_basis"],"p_weights": Json }; Returns: undefined
-                           },
 "set_statement_dates":
 { Args: { "p_closes_on": string,"p_due_on": string,"p_statement": string }; Returns: undefined
-                           },
-"update_member":
-{ Args: { "p_display_name": string,"p_guardian": string,"p_member": string,"p_role": Database["public"]['Enums']["member_role"] }; Returns: undefined
                            }
           }
           Enums: {

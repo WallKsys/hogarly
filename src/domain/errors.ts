@@ -5,7 +5,9 @@ export const ERROR_KEYS = ['unauthenticated', 'no_household', 'no_permission', '
 export type ErrorKey = (typeof ERROR_KEYS)[number];
 
 /** Por qué se rompe una regla (`rule`). Lista cerrada: cada área suma las suyas. */
-export type RuleReason = 'integrity' | 'date_too_far';
+export type RuleReason = 'integrity' | 'date_too_far'
+  // Miembros y reparto
+  | 'split_total' | 'members_mismatch' | 'last_admin' | 'has_wards' | 'has_share' | 'has_resources' | 'guardian_invalid';
 
 export class DomainError extends Error {
   constructor(readonly key: ErrorKey, readonly data?: { reason?: RuleReason } & Record<string, unknown>) {

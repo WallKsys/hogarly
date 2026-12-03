@@ -1,7 +1,8 @@
 begin;
-select plan(25);
--- Los cinco hogares se arman con las funciones públicas que siguen en SQL; crear el hogar y
--- cambiar sus datos ya son de `api` (tests.create_household deja lo mismo que createHousehold).
+select plan(26);
+-- Los cinco hogares se arman con las funciones públicas que siguen en SQL; crear el hogar, cambiar
+-- sus datos, el reparto y el fondo ya son de `api` (tests.create_household deja lo mismo que
+-- createHousehold; lo demás se escribe como hogarly_api).
 create function pg_temp.u(n int) returns uuid language sql immutable as $$select ('f1e00000-0000-0000-0000-0000000000' || lpad(n::text, 2, '0'))::uuid$$;
 create function pg_temp.me() returns uuid language sql stable as $$select id from public.household_members where user_id = (select auth.uid()) and status = 'active'$$;
 create function pg_temp.member(n int) returns uuid language sql stable as $$select id from public.household_members where user_id = pg_temp.u(n) and status = 'active'$$;
@@ -45,8 +46,10 @@ select tests.as_user(pg_temp.u(3));
 select lives_ok($$select tests.run($q$select pg_temp.crear('Dos', 'percentage', 100)$q$)$$, 'hogar 2: lo crea con porcentajes, sola');
 select lives_ok($$select tests.run($q$select public.create_invitation('cinco4@example.test', 'admin', null); select pg_temp.entrar(4)$q$)$$, 'hogar 2: entra la otra persona');
 select tests.as_user(pg_temp.u(4));
-select lives_ok($$select tests.run($q$select public.set_household_split('percentage', jsonb_build_array(
-  jsonb_build_object('member_id', pg_temp.member(3), 'weight', 65), jsonb_build_object('member_id', pg_temp.member(4), 'weight', 35)))$q$)$$, 'hogar 2: reparten 65/35');
+-- El reparto ya no es una función SQL: lo cambia `api` (setHouseholdSplit) como hogarly_api.
+select tests.as_api(pg_temp.u(4));
+select lives_ok($$select tests.run($q$update public.household_members set split_weight = case id when pg_temp.member(3) then 65 else 35 end
+  where id in (pg_temp.member(3), pg_temp.member(4))$q$)$$, 'hogar 2: reparten 65/35');
 select is((select split_weight from public.household_members where id = pg_temp.member(3)), 65.00::numeric, 'hogar 2: queda 65');
 
 -- 3. Tres roommates
@@ -63,7 +66,13 @@ select is((select count(distinct payer_member_id) || '/' || (select count(*) fro
 select tests.as_user(pg_temp.u(8));
 select lives_ok($$select tests.run($q$select pg_temp.crear('Cuatro', others => '[{"display_name":"Hijo","split_weight":0}]'); select public.create_invitation('cinco9@example.test', 'admin', null); select pg_temp.entrar(9)$q$)$$, 'hogar 4: con un hijo sin conexión');
 select tests.as_user(pg_temp.u(9));
-select lives_ok($$insert into r select 'fondo', public.enable_fund('Conjunta', pg_temp.me()); insert into r select 'tarjeta', pg_temp.cuenta('Tarjeta', (select id from r where k = 'fondo'))$$, 'hogar 4: el fondo paga la tarjeta');
+-- El fondo, como lo crea enableFund de `api`.
+select tests.as_api(pg_temp.u(9));
+select lives_ok($$with f as (insert into public.household_members (household_id, kind, display_name, guardian_member_id, split_weight)
+                              values (private.my_household_id(), 'fund', 'Conjunta', pg_temp.me(), 0) returning id)
+                  insert into r select 'fondo', id from f$$, 'hogar 4: activa el fondo');
+select tests.as_user(pg_temp.u(9));
+select lives_ok($$insert into r select 'tarjeta', pg_temp.cuenta('Tarjeta', (select id from r where k = 'fondo'))$$, 'hogar 4: el fondo paga la tarjeta');
 select is((select guardian_member_id from public.household_members where display_name = 'Hijo'), pg_temp.member(8), 'hogar 4: responsable del hijo');
 select is((select guardian_member_id from public.household_members where kind = 'fund'), pg_temp.member(9), 'hogar 4: responsable del fondo');
 select is((select payer_member_id || '/' || (select count(*) from public.card_statements) from public.payment_methods where name = 'Tarjeta'), (select id from r where k = 'fondo') || '/1', 'hogar 4: pagador y primer resumen');

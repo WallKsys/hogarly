@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
+import type { Member } from '@/domain/permissions';
 import { useSession } from '@/features/auth/SessionProvider';
 import { createInvitation, fetchInvitations, invitationsKey, revokeInvitation, type Invitation } from '@/features/invitations/api';
-import type { Member } from '@/features/members/members';
 import { useMembers } from '@/features/members/useMembers';
 import { es } from '@/i18n/es';
 import { formatDate } from '@/i18n/format';

@@ -16,7 +16,7 @@ jest.mock('@/features/household/categories', () => ({ ...jest.requireActual('@/f
 
 const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
 const asRole = (role: 'admin' | 'member') => jest.mocked(fetchMembers).mockResolvedValue({
-  name: 'Casa', basis: 'equal',
+  name: 'Casa', basis: 'equal', splitVersion: 1,
   members: [{ id: 'ana', name: 'Ana', kind: 'person', userId: 'u1', role, guardianId: null, weight: 1 }],
 });
 

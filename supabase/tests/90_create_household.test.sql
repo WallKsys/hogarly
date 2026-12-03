@@ -21,8 +21,7 @@ select set_eq($$
   select p.proname::text from pg_proc p
    where p.pronamespace = 'public'::regnamespace
      and has_function_privilege('authenticated', p.oid, 'execute')
-$$, array['my_balances', 'add_unconnected_member', 'update_member',
-          'set_household_split', 'deactivate_member', 'enable_fund', 'create_invitation', 'revoke_invitation',
+$$, array['my_balances', 'create_invitation', 'revoke_invitation',
           'preview_invitation', 'accept_invitation', 'leave_household',
           'save_payment_method', 'save_card', 'archive_payment_method',
           'confirm_statement', 'set_statement_dates', 'prepare_statements', 'archive_card'],

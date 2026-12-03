@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { nextOccurrence, parseDate, type AnyDateRule, type LocalDate } from '@/domain/dateRule';
 import { methodKind, type MethodKind } from '@/domain/methodKind';
-import { payersFor, type Member } from '@/features/members/members';
+import { payersFor, type Member } from '@/domain/permissions';
 import { saveMethod, type Method } from '@/features/payment-methods/api';
 import { es } from '@/i18n/es';
 import { errorText } from '@/lib/api';

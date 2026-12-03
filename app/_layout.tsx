@@ -1,4 +1,4 @@
-import { focusManager, QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import { focusManager, MutationCache, QueryCache, QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -8,7 +8,7 @@ import { SessionProvider, useSession } from '@/features/auth/SessionProvider';
 import { nextRoute, type Invitations } from '@/features/household/nextRoute';
 import { Invited } from '@/features/invitations/Invited';
 import { SearchInvitationsContext, useMyInvitations } from '@/features/invitations/useMyInvitations';
-import { useMyHousehold } from '@/features/household/useMyHousehold';
+import { rereadIfNoHousehold, useMyHousehold } from '@/features/household/useMyHousehold';
 import { es } from '@/i18n/es';
 import { useHouseholdChanges } from '@/lib/realtime';
 import { Button, Help, Screen, Spinner } from '@/ui/controls';
@@ -99,8 +99,17 @@ function Routes() {
   );
 }
 
+function newQueryClient(): QueryClient {
+  const client: QueryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+    queryCache: new QueryCache({ onError: (error) => rereadIfNoHousehold(client, error) }),
+    mutationCache: new MutationCache({ onError: (error) => rereadIfNoHousehold(client, error) }),
+  });
+  return client;
+}
+
 export default function RootLayout() {
-  const [queryClient] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false } } }));
+  const [queryClient] = useState(newQueryClient);
 
   // Al volver a la app se releen los datos.
   useEffect(() => {

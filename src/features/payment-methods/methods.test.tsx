@@ -4,10 +4,10 @@ import Datos from '../../../app/configuracion/medio/[id]/datos';
 import Tarjeta from '../../../app/configuracion/medio/[id]/tarjeta/[cardId]';
 import Nuevo from '../../../app/configuracion/medio/nuevo';
 import Medios from '../../../app/configuracion/medios';
+import type { Member } from '@/domain/permissions';
 import { useSession } from '@/features/auth/SessionProvider';
 import { fetchPeriodSettings } from '@/features/household/period';
 import { fetchMembers } from '@/features/members/api';
-import type { Member } from '@/features/members/members';
 import { archiveCard, archiveMethod, fetchMethods, saveCard, saveMethod, type Method } from '@/features/payment-methods/api';
 import { es } from '@/i18n/es';
 import { renderScreen } from '@/test/renderScreen';
@@ -43,7 +43,7 @@ const openAt = (path: string) => renderScreen(Medios, {
   [`${BASE}/nuevo`]: Nuevo, [`${BASE}/[id]/index`]: Detalle, [`${BASE}/[id]/datos`]: Datos, [`${BASE}/[id]/tarjeta/[cardId]`]: Tarjeta,
 }, `/${BASE}/${path}`);
 const asRole = (role: 'admin' | 'member') =>
-  jest.mocked(fetchMembers).mockResolvedValue({ name: 'Casa', basis: 'equal', members: [{ ...ana, role }, beto, pozo] });
+  jest.mocked(fetchMembers).mockResolvedValue({ name: 'Casa', basis: 'equal', splitVersion: 1, members: [{ ...ana, role }, beto, pozo] });
 
 beforeEach(() => {
   jest.useFakeTimers();

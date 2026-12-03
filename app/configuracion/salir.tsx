@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { exitBlockers, type Member } from '@/domain/permissions';
 import { useSession } from '@/features/auth/SessionProvider';
 import { changeMyHousehold } from '@/features/household/useMyHousehold';
 import { leaveHousehold } from '@/features/invitations/api';
 import { fetchMemberResources, type Household } from '@/features/members/api';
-import { exitBlockers, type Member } from '@/features/members/members';
 import { ResourceList } from '@/features/members/ResourceList';
 import { useMembers } from '@/features/members/useMembers';
 import { es } from '@/i18n/es';
@@ -45,7 +45,7 @@ function Leave({ household, me }: { household: Household; me: Member }) {
   const [chosen, setChosen] = useState<string[]>(needsSuccessor && others.length === 1 ? others.map((m) => m.id) : []);
   const resources = useQuery({ queryKey: ['member-resources', me.id], queryFn: () => fetchMemberResources(me.id) });
   const leave = useLeave();
-  const blockers = exitBlockers(me, household.members, household.basis).filter((b) => b !== 'lastAdmin');
+  const blockers = exitBlockers(me, household.members, household.basis).filter((b) => b !== 'last_admin');
 
   if (blockers.length > 0) {
     return (

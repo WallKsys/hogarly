@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
+import type { Member } from '@/domain/permissions';
 import { addUnconnectedMember, enableFund } from '@/features/members/api';
-import type { Member } from '@/features/members/members';
 import { useMembers } from '@/features/members/useMembers';
 import { es } from '@/i18n/es';
 import { errorText } from '@/lib/api';

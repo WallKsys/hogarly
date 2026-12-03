@@ -1,13 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
+import type { Member } from '@/domain/permissions';
 import { formatPercent, fromWeight, type SplitBasis } from '@/domain/split';
 import { useSession } from '@/features/auth/SessionProvider';
 import { fetchSettlement, setSettlement, settlementKey } from '@/features/household/settlement';
 import { setHouseholdSplit } from '@/features/members/api';
-import type { Member } from '@/features/members/members';
 import { useMembers } from '@/features/members/useMembers';
 import { es } from '@/i18n/es';
+import { errorText } from '@/lib/api';
 import { Chips, ErrorText, Help, Screen, YES_NO } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { SplitEditor, type SplitRow } from '@/ui/SplitEditor';
@@ -20,8 +21,10 @@ const toRow = (basis: SplitBasis, m: Member): SplitRow => ({
   percentText: basis === 'percentage' ? formatPercent(fromWeight(basis, m.weight)) : '0',
 });
 
-function SplitForm({ basis: initialBasis, people }: { basis: SplitBasis; people: Member[] }) {
+/** Guarda con la versión del reparto que se abrió: si alguien lo cambió antes, `stale`. */
+function SplitForm({ basis: initialBasis, people, version: openedVersion }: { basis: SplitBasis; people: Member[]; version: number }) {
   const router = useRouter();
+  const [version] = useState(openedVersion);
   const [basis, setBasis] = useState(initialBasis);
   const [rows, setRows] = useState(() => people.map((m) => toRow(initialBasis, m)));
   const save = useSave(setHouseholdSplit, () => router.back());
@@ -35,9 +38,9 @@ function SplitForm({ basis: initialBasis, people }: { basis: SplitBasis; people:
         continueLabel={es.settings.save}
         onBasisChange={setBasis}
         onRowChange={(id, change) => setRows((current) => current.map((r) => (r.id === id ? { ...r, ...change } : r)))}
-        onContinue={(values) => save.mutate({ basis, values: rows.map((r, i) => ({ memberId: r.id, value: values[i] ?? 0 })) })}
+        onContinue={(values) => save.mutate({ basis, values: rows.map((r, i) => ({ memberId: r.id, value: values[i] ?? 0 })), version })}
       />
-      <ErrorText>{save.isError ? es.settings.failed : undefined}</ErrorText>
+      <ErrorText>{errorText(save.error)}</ErrorText>
     </>
   );
 }
@@ -71,7 +74,7 @@ export default function SplitScreen() {
         : (
           <>
             <Settlement />
-            {people.length === 1 ? <Help>{es.split.alone}</Help> : <SplitForm basis={query.data.basis} people={people} />}
+            {people.length === 1 ? <Help>{es.split.alone}</Help> : <SplitForm basis={query.data.basis} people={people} version={query.data.splitVersion} />}
           </>
         )}
     </Screen>

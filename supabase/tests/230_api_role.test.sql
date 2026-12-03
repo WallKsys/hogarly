@@ -13,20 +13,21 @@ select is((select count(*) from public.household_members), 0::bigint, 'sin ident
 select is((select count(*) from public.households), 0::bigint, 'ni ningún hogar');
 update public.household_members set display_name = 'Nadie';
 
--- Con identidad, solo su propio perfil.
+-- Con identidad, su hogar: su perfil y, desde miembros y reparto (las reglas están en `api`),
+-- los demás miembros de su hogar; nunca los de otro.
 select tests.as_api('00000000-0000-0000-0000-0000000000a1');
 select is((select count(*) from public.household_members), 5::bigint, 'Ana ve los miembros de su hogar');
 update public.household_members set display_name = 'Anita' where id = '1a000000-0000-0000-0000-000000000000';
 update public.household_members set display_name = 'Otro' where id = '1b000000-0000-0000-0000-000000000000';
 update public.household_members set display_name = 'Ajena' where id = '2f000000-0000-0000-0000-000000000000';
-select throws_ok($$update public.household_members set role = 'member' where id = '1a000000-0000-0000-0000-000000000000'$$,
-  '42501', null, 'el rol no es una columna que pueda cambiar');
+select throws_ok($$update public.household_members set user_id = null where id = '1a000000-0000-0000-0000-000000000000'$$,
+  '42501', null, 'el usuario no es una columna que pueda cambiar');
 select throws_ok($$update public.household_members set display_name = '  ' where id = '1a000000-0000-0000-0000-000000000000'$$,
   '23514', null, 'la base rechaza un nombre vacío');
 
 select tests.as_owner();
 select is((select display_name from public.household_members where id = '1a000000-0000-0000-0000-000000000000'), 'Anita', 'Ana cambió su nombre');
-select is((select display_name from public.household_members where id = '1b000000-0000-0000-0000-000000000000'), 'Beto', 'pero no el de otro miembro');
+select is((select display_name from public.household_members where id = '1b000000-0000-0000-0000-000000000000'), 'Otro', 'y el de otro miembro de su hogar');
 select is((select display_name from public.household_members where id = '2f000000-0000-0000-0000-000000000000'), 'Zoe', 'ni el de otro hogar');
 select is((select count(*) from public.household_members where display_name = 'Nadie'), 0::bigint, 'sin identidad no cambió nada');
 

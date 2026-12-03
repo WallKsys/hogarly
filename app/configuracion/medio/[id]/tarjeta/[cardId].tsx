@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import type { Member } from '@/features/members/members';
+import type { Member } from '@/domain/permissions';
 import { archiveCard, saveCard, type Card } from '@/features/payment-methods/api';
 import { MethodPage } from '@/features/payment-methods/MethodPage';
 import { es } from '@/i18n/es';
