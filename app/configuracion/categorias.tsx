@@ -4,12 +4,13 @@ import { useSession } from '@/features/auth/SessionProvider';
 import { categoriesKey, fetchCategories, saveCategory, type Category } from '@/features/household/categories';
 import { useMembers } from '@/features/members/useMembers';
 import { es } from '@/i18n/es';
+import { ApiError, errorText } from '@/lib/api';
 import { Button, ErrorText, Field, InfoRow, LinkButton, Row, Screen } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
 
 const saveError = (error: unknown) =>
-  !error ? undefined : (error as { code?: string }).code === '23505' ? es.categories.repeated : es.settings.failed;
+  error instanceof ApiError && error.key === 'already_exists' ? es.categories.repeated : errorText(error);
 
 function EditCategory({ category, onClose }: { category: Category; onClose: () => void }) {
   const [name, setName] = useState(category.name);

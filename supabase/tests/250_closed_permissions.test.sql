@@ -1,0 +1,226 @@
+-- Toda escritura pasa por `api` (opción D): la app (authenticated) solo lee, y hogarly_api tiene
+-- exactamente los permisos de escritura de las tareas 2 a 7. Las listas salen de la base y se
+-- comparan enteras: un permiso, una política o una función nueva hacen fallar esta prueba hasta que
+-- se sume acá a propósito.
+begin;
+select plan(23);
+select tests.seed_home();
+
+-- ---------------------------------------------------------------------------
+-- Permisos sobre tablas
+-- ---------------------------------------------------------------------------
+select is_empty($$
+  select table_schema || '.' || table_name || ' ' || privilege_type from information_schema.role_table_grants
+   where grantee = 'authenticated' and table_schema in ('public', 'private') and privilege_type <> 'SELECT'
+  union all
+  select table_schema || '.' || table_name || '.' || column_name || ' ' || privilege_type from information_schema.column_privileges
+   where grantee = 'authenticated' and table_schema in ('public', 'private') and privilege_type <> 'SELECT'
+$$, 'authenticated no tiene insert, update, delete ni nada más que select sobre ninguna tabla');
+
+select set_eq($$
+  select table_name::text from information_schema.role_table_grants
+   where grantee = 'authenticated' and table_schema in ('public', 'private')
+$$, array['households', 'household_members', 'household_invitations', 'billing_cycles', 'categories', 'payment_methods',
+          'payment_cards', 'card_statements', 'purchases', 'transactions', 'transaction_shares', 'recurring_expenses',
+          'recurring_shares', 'recurring_occurrences', 'settlement_payments', 'budget_configs', 'push_tokens'],
+  'authenticated lee las tablas de public y ninguna de private');
+
+select is_empty($$
+  select table_schema || '.' || table_name from information_schema.role_table_grants
+   where grantee in ('anon', 'PUBLIC') and table_schema in ('public', 'private')
+  union all
+  select table_schema || '.' || table_name from information_schema.column_privileges
+   where grantee in ('anon', 'PUBLIC') and table_schema in ('public', 'private')
+$$, 'anon y PUBLIC no tienen nada sobre las tablas');
+
+select set_eq($$
+  select table_name || ' ' || privilege_type from information_schema.role_table_grants
+   where grantee = 'hogarly_api' and table_schema in ('public', 'private')
+$$, array['households DELETE', 'card_statements DELETE'],
+  'hogarly_api borra solo hogares (salida del último) y resúmenes estimados; el resto, por columna');
+
+select set_eq($$
+  select table_name || ' ' || privilege_type || ' ' || string_agg(column_name, ',' order by column_name)
+    from information_schema.column_privileges
+   where grantee = 'hogarly_api' and table_schema in ('public', 'private')
+   group by table_name, privilege_type
+$$, array[
+  'billing_cycles INSERT ends_on,household_id,seq,starts_on',
+  'billing_cycles UPDATE ends_on,starts_on',
+  'budget_configs INSERT amount_minor,household_id,thresholds',
+  'budget_configs UPDATE amount_minor,thresholds',
+  'card_statements INSERT closes_on,cycle_id,due_on,household_id,payment_method_id',
+  'card_statements UPDATE closes_on,due_on,status',
+  'categories INSERT household_id,icon,name',
+  'categories UPDATE archived_at,icon,name',
+  'household_invitations INSERT email,household_id,member_id,role',
+  'household_invitations UPDATE accepted_at,revoked_at',
+  'household_members INSERT display_name,guardian_member_id,household_id,kind,role,split_weight,user_id,visibility',
+  'household_members UPDATE display_name,guardian_member_id,left_at,notifications_enabled,role,split_weight,status,user_id,visibility',
+  'households INSERT currency_code,currency_exponent,default_visibility,id,name,period_rule,split_basis,time_zone',
+  'households UPDATE card_counting,default_visibility,name,period_rule,settlement_enabled,split_basis,time_zone',
+  'payment_cards INSERT assigned_member_id,holder_member_id,household_id,label,payment_method_id,split_mode',
+  'payment_cards UPDATE archived_at,assigned_member_id,holder_member_id,label,split_mode',
+  'payment_methods INSERT allows_installments,assigned_member_id,closing_rule,default_split_mode,due_rule,household_id,name,payer_member_id',
+  'payment_methods UPDATE allows_installments,archived_at,assigned_member_id,closing_rule,default_split_mode,due_rule,name,payer_member_id',
+  'push_tokens INSERT platform,token,updated_at',
+  'push_tokens UPDATE platform,updated_at'],
+  'hogarly_api escribe exactamente estas columnas (lista cerrada de las tareas 2 a 7)');
+
+-- ---------------------------------------------------------------------------
+-- Políticas
+-- ---------------------------------------------------------------------------
+select is_empty($$
+  select schemaname || '.' || tablename || '.' || policyname from pg_policies
+   where schemaname in ('public', 'private', 'realtime') and cmd <> 'SELECT' and roles <> '{hogarly_api}'
+$$, 'toda política de escritura es solo de hogarly_api');
+
+select set_eq($$
+  select tablename || '.' || policyname || ' ' || cmd || ' ' || array_to_string(roles, ',') from pg_policies
+   where schemaname in ('public', 'private', 'realtime')
+$$, array[
+  'billing_cycles.cycles_read SELECT authenticated',
+  'billing_cycles.cycles_api_insert INSERT hogarly_api',
+  'billing_cycles.cycles_api_update UPDATE hogarly_api',
+  'budget_configs.budget_read SELECT authenticated',
+  'budget_configs.budget_api_insert INSERT hogarly_api',
+  'budget_configs.budget_api_update UPDATE hogarly_api',
+  'card_statements.statements_read SELECT authenticated',
+  'card_statements.statements_api_insert INSERT hogarly_api',
+  'card_statements.statements_api_update UPDATE hogarly_api',
+  'card_statements.statements_api_delete DELETE hogarly_api',
+  'categories.categories_read SELECT authenticated',
+  'categories.categories_api_insert INSERT hogarly_api',
+  'categories.categories_api_update UPDATE hogarly_api',
+  'household_invitations.invitations_admin_read SELECT authenticated',
+  'household_invitations.invitations_api_read SELECT hogarly_api',
+  'household_invitations.invitations_api_read_mine SELECT hogarly_api',
+  'household_invitations.invitations_api_create INSERT hogarly_api',
+  'household_invitations.invitations_api_accept UPDATE hogarly_api',
+  'household_invitations.invitations_api_revoke UPDATE hogarly_api',
+  'household_members.members_read SELECT authenticated',
+  'household_members.members_api_read_claimable SELECT hogarly_api',
+  'household_members.members_api_create_founder INSERT hogarly_api',
+  'household_members.members_api_insert_fund INSERT hogarly_api',
+  'household_members.members_api_insert_unconnected INSERT hogarly_api',
+  'household_members.members_api_join INSERT hogarly_api',
+  'household_members.members_api_claim UPDATE hogarly_api',
+  'household_members.members_api_update UPDATE hogarly_api',
+  'household_members.members_api_update_own_profile UPDATE hogarly_api',
+  'households.households_read SELECT authenticated',
+  'households.households_api_read_invited SELECT hogarly_api',
+  'households.households_api_create INSERT hogarly_api',
+  'households.households_api_update UPDATE hogarly_api',
+  'households.households_api_lock_invited UPDATE hogarly_api',
+  'households.households_api_delete DELETE hogarly_api',
+  'payment_cards.cards_read SELECT authenticated',
+  'payment_cards.cards_api_insert INSERT hogarly_api',
+  'payment_cards.cards_api_update UPDATE hogarly_api',
+  'payment_methods.methods_read SELECT authenticated',
+  'payment_methods.methods_api_insert INSERT hogarly_api',
+  'payment_methods.methods_api_update UPDATE hogarly_api',
+  'push_tokens.push_tokens_read SELECT authenticated',
+  'push_tokens.push_tokens_api_insert INSERT hogarly_api',
+  'push_tokens.push_tokens_api_update UPDATE hogarly_api',
+  'purchases.purchases_read SELECT authenticated',
+  'transactions.transactions_read SELECT authenticated',
+  'transaction_shares.shares_read SELECT authenticated',
+  'recurring_expenses.recurring_read SELECT authenticated',
+  'recurring_shares.recurring_shares_read SELECT authenticated',
+  'recurring_occurrences.occurrences_read SELECT authenticated',
+  'settlement_payments.payments_read SELECT authenticated',
+  'messages.household_listens SELECT authenticated'],
+  'las políticas son exactamente estas');
+
+-- ---------------------------------------------------------------------------
+-- Funciones: quién ejecuta cada una (app = authenticated, api = hogarly_api, que también hereda las
+-- de la app). Las de acceso las usan las políticas de lectura; los disparadores no los ejecuta nadie.
+-- ---------------------------------------------------------------------------
+select set_eq($$
+  select n.nspname || '.' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ') '
+         || coalesce(nullif(concat_ws(',',
+              case when has_function_privilege('anon', p.oid, 'execute') then 'anon' end,
+              case when has_function_privilege('authenticated', p.oid, 'execute') then 'app' end,
+              case when has_function_privilege('hogarly_api', p.oid, 'execute') then 'api' end), ''), 'nadie')
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname in ('public', 'private')
+$$, array[
+  'public.my_balances(p_member uuid) app,api',
+  'public.preview_invitation() app,api',
+  -- Ayudantes de RLS
+  'private.my_member_id() app,api',
+  'private.my_household_id() app,api',
+  'private.is_admin() app,api',
+  'private.my_represented_ids() app,api',
+  'private.my_payable_ids() app,api',
+  'private.has_share(p_transaction uuid) app,api',
+  'private.can_see_transaction(p_transaction uuid) app,api',
+  'private.can_see_purchase(p_purchase uuid) app,api',
+  'private.can_see_recurring(p_recurring uuid) app,api',
+  'private.household_is_open() app,api',
+  -- Solo la función: identidad, casos sin hogar y lo que lee sin ver
+  'private.my_email() api',
+  'private.my_open_invitations() api',
+  'private.email_in_my_household(p_email text) api',
+  'private.household_has_members(p_household uuid) api',
+  'private.is_date_rule(r jsonb, allow_manual boolean) api',
+  'private.statement_has_transactions(p_statement uuid) api',
+  -- Las usan otras funciones o la carga de datos, nunca la app
+  'private.google_email(p_user uuid) nadie',
+  'private.household_today(p_household uuid) nadie',
+  -- Disparadores
+  'private.check_household_split() nadie',
+  'private.check_shares() nadie',
+  'private.check_household_admin() nadie',
+  'private.bump_split_version() nadie',
+  'private.bump_split_version_on_basis() nadie',
+  'private.bump_version() nadie',
+  'private.guard_member_privacy() nadie',
+  'private.guard_member_user() nadie',
+  'private.notify_change() nadie'],
+  'las funciones y quién las ejecuta son exactamente estas');
+
+select is_empty($$
+  select p.oid::regprocedure::text from pg_proc p
+   where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)
+     and p.provolatile = 'v' and p.prorettype <> 'trigger'::regtype
+$$, 'ninguna función de escritura queda en SQL: solo escriben los disparadores');
+
+-- ---------------------------------------------------------------------------
+-- Lo que esta tarea pasó a `api`: la app ya no escribe directo, ni siendo administradora.
+-- ---------------------------------------------------------------------------
+select tests.as_user('00000000-0000-0000-0000-0000000000a1');
+select throws_ok($$insert into public.categories (household_id, name) values ('10000000-0000-0000-0000-000000000000', 'Viajes')$$,
+  '42501', null, 'la app no crea categorías');
+select throws_ok($$update public.categories set archived_at = now()$$, '42501', null, 'ni las archiva');
+select throws_ok($$insert into public.budget_configs (household_id, amount_minor) values ('10000000-0000-0000-0000-000000000000', 1000)$$,
+  '42501', null, 'ni pone el tope');
+select throws_ok($$insert into public.push_tokens (token, user_id, platform) values ('t', '00000000-0000-0000-0000-0000000000a1', 'android')$$,
+  '42501', null, 'ni guarda su token de avisos');
+
+-- La función sí, con el límite del hogar y, en categorías y tope, solo quien administra.
+select tests.as_api('00000000-0000-0000-0000-0000000000a1');
+select lives_ok($$insert into public.categories (household_id, name, icon) values ('10000000-0000-0000-0000-000000000000', 'Viajes', 'avion')$$,
+  'api crea categorías');
+select lives_ok($$update public.categories set name = 'Paseos', icon = null, archived_at = now() where name = 'Viajes'$$, 'y las cambia');
+select lives_ok($$insert into public.budget_configs (household_id, amount_minor) values ('10000000-0000-0000-0000-000000000000', 1000)
+                  on conflict (household_id) do update set amount_minor = excluded.amount_minor, thresholds = excluded.thresholds$$,
+  'y pone el tope');
+select throws_ok($$insert into public.budget_configs (household_id, amount_minor) values ('20000000-0000-0000-0000-000000000000', 1000)$$,
+  '42501', null, 'no el de otro hogar');
+select lives_ok($$insert into public.push_tokens (token, platform) values ('de-ana', 'android')$$, 'guarda un token, que la base pone a su nombre');
+select throws_ok($$insert into public.push_tokens (token, user_id, platform) values ('de-beto', '00000000-0000-0000-0000-0000000000b1', 'android')$$,
+  '42501', null, 'nunca a nombre de otro');
+
+select tests.as_api('00000000-0000-0000-0000-0000000000b1');
+select throws_ok($$insert into public.budget_configs (household_id, amount_minor) values ('10000000-0000-0000-0000-000000000000', 1)
+                   on conflict (household_id) do update set amount_minor = excluded.amount_minor$$,
+  '42501', null, 'un miembro común no cambia el tope aunque la operación se equivoque');
+select is((select count(*) from public.push_tokens), 0::bigint, 'Beto no ve el token de Ana');
+
+select tests.as_owner();
+select is((select user_id from public.push_tokens where token = 'de-ana'), '00000000-0000-0000-0000-0000000000a1'::uuid, 'el token quedó de Ana');
+select is((select amount_minor from public.budget_configs), 1000::bigint, 'y el tope de su hogar');
+
+select * from finish();
+rollback;

@@ -1,25 +1,26 @@
 import { saveCategory } from '@/features/household/categories';
-import { supabase } from '@/lib/supabase';
+import { ApiError, callApi } from '@/lib/api';
 
-jest.mock('@/lib/supabase', () => ({ supabase: { from: jest.fn() } }));
-jest.mock('@/features/household/api', () => ({ fetchMyHouseholdId: jest.fn(async () => 'h1') }));
+jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/api', () => ({ ...jest.requireActual('@/lib/api'), callApi: jest.fn() }));
 
-/** Un update que devuelve las filas que cambió. */
-const updating = (rows: unknown[]) => jest.mocked(supabase.from).mockReturnValue({
-  update: () => ({ eq: () => ({ select: async () => ({ data: rows, error: null }) }) }),
-} as never);
+beforeEach(() => jest.resetAllMocks());
 
-test('renombrar una que ya no existe no se da por guardado', async () => {
-  updating([]);
-  await expect(saveCategory({ id: 'vieja', name: 'Comida' })).rejects.toMatchObject({ code: 'P0002' });
+test('crear, renombrar y archivar pasan por api; la hora de archivar la pone api', async () => {
+  jest.mocked(callApi).mockResolvedValue(null);
+  await saveCategory({ id: null, name: 'Viajes' });
+  await saveCategory({ id: 'c1', name: 'Comida' });
+  await saveCategory({ id: 'c1', archive: true });
+  expect(jest.mocked(callApi).mock.calls).toEqual([
+    ['saveCategory', { name: 'Viajes' }],
+    ['saveCategory', { id: 'c1', name: 'Comida' }],
+    ['archiveCategory', { id: 'c1' }],
+  ]);
 });
 
-test('ni archivarla', async () => {
-  updating([]);
-  await expect(saveCategory({ id: 'vieja', archive: true })).rejects.toMatchObject({ code: 'P0002' });
-});
-
-test('si cambió su fila, está guardado', async () => {
-  updating([{ id: 'c1' }]);
-  await expect(saveCategory({ id: 'c1', name: 'Comida' })).resolves.toBeUndefined();
+test('un error de api se lanza tal cual: una que ya no existe no se da por guardada', async () => {
+  const error = new ApiError('not_found');
+  jest.mocked(callApi).mockRejectedValue(error);
+  await expect(saveCategory({ id: 'vieja', name: 'Comida' })).rejects.toBe(error);
+  await expect(saveCategory({ id: 'vieja', archive: true })).rejects.toBe(error);
 });

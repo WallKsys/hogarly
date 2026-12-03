@@ -47,14 +47,14 @@ Fuera del MVP: iPhone, publicación en tiendas, importar resúmenes, ingresos y 
 ```mermaid
 flowchart LR
   App["App (Expo)"] -- "lectura filtrada por RLS" --> DB[("PostgreSQL")]
-  App -- "escritura por funciones (RPC)" --> DB
+  App -- "toda escritura" --> Api["Función api (rol hogarly_api)"]
+  Api -- "como quien llama, con RLS" --> DB
   App -- "ingreso" --> Auth["Supabase Auth + Google"]
   Auth --> DB
 ```
 
-- **Las reglas viven en PostgreSQL.** El dinero se escribe solo por funciones; nadie inserta filas a mano.
+- **Las reglas viven en TypeScript** (`src/domain`), una sola vez: las usan la app para mostrar y la función `api`, la única que escribe. La app solo lee; la base guarda los invariantes, la privacidad y el límite del hogar.
 - **Montos enteros** en la unidad mínima de la moneda, y porcentajes en centésimas. Los porcentajes son positivos y suman 100.
-- **Cálculo duplicado a propósito:** las reglas de fechas existen en SQL (la verdad) y en TypeScript (la previa), y ambas se prueban con los mismos casos, en `shared-cases/`.
 - **Sin red no se asume nada:** si no se sabe si alguien tiene hogar, la app ofrece reintentar y nunca crear otro.
 
 Más detalle en el [diseño](docs/superpowers/specs/2026-12-02-hogarly-design.md).
@@ -169,10 +169,11 @@ src/
   ui/               Componentes
   i18n/             Textos y formatos
 supabase/
-  migrations/       Esquema y funciones
+  functions/api/    La función que escribe todo (operaciones en ops/)
+  migrations/       Esquema, permisos y políticas
   tests/            Pruebas pgTAP
   seed.sql          Los cinco hogares de ejemplo, solo en local
-shared-cases/       Casos que prueban SQL y TypeScript a la vez
+shared-cases/       Casos de las reglas de fecha, que prueba Jest
 scripts/            Generador de los casos compartidos
 docs/               Diseño, planes y entornos
 ```

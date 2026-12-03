@@ -49,7 +49,5 @@ export async function callApi<O extends Op>(op: O, input: Input<O>): Promise<Out
 /** El texto de un error para mostrar. */
 export const errorText = (error: unknown): string | undefined => {
   if (!error) return undefined;
-  if (error instanceof ApiError) return es.errors[error.key];
-  // Lo que todavía escribe directo en SQL (sale de a poco, área por área): un repetido se reconoce igual.
-  return (error as { code?: string }).code === '23505' ? es.errors.already_exists : es.errors.unexpected;
+  return error instanceof ApiError ? es.errors[error.key] : es.errors.unexpected;
 };

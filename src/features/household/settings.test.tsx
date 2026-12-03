@@ -6,6 +6,7 @@ import { fetchCategories, saveCategory } from '@/features/household/categories';
 import { fetchPeriodSettings, setPeriodRule } from '@/features/household/period';
 import { fetchMembers } from '@/features/members/api';
 import { es } from '@/i18n/es';
+import { ApiError } from '@/lib/api';
 import { renderScreen } from '@/test/renderScreen';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
@@ -52,12 +53,20 @@ test('agrega una categoría', async () => {
 });
 
 test('un nombre repetido se explica y queda escrito', async () => {
-  jest.mocked(saveCategory).mockRejectedValue({ code: '23505' });
+  jest.mocked(saveCategory).mockRejectedValue(new ApiError('already_exists'));
   await renderScreen(Categorias);
   await fireEvent.changeText(await screen.findByLabelText(es.categories.newName), 'comida');
   await press(es.categories.add);
   expect(await screen.findByText(es.categories.repeated)).toBeTruthy();
   expect(screen.getByLabelText(es.categories.newName).props.value).toBe('comida');
+});
+
+test('otro error de api se muestra con su texto', async () => {
+  jest.mocked(saveCategory).mockRejectedValue(new ApiError('no_permission'));
+  await renderScreen(Categorias);
+  await fireEvent.changeText(await screen.findByLabelText(es.categories.newName), 'Viajes');
+  await press(es.categories.add);
+  expect(await screen.findByText(es.errors.no_permission)).toBeTruthy();
 });
 
 test('cambia el nombre de una y la archiva', async () => {

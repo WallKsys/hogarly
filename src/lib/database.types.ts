@@ -277,7 +277,7 @@ isOneToOne: false
                   }
                   ComputedFields: never
                   Insert: {
-                    "platform": string,"token": string,"updated_at"?: string,"user_id": string
+                    "platform": string,"token": string,"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
                     "platform"?: string,"token"?: string,"updated_at"?: string,"user_id"?: string

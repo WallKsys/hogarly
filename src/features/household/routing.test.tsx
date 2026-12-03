@@ -294,7 +294,7 @@ test('con invitación también puede crear el suyo', async () => {
 test('una invitación que ya no sirve se avisa y no rompe', async () => {
   householdId.mockResolvedValue(null);
   invitations.mockResolvedValue([fromAna]);
-  jest.mocked(acceptInvitation).mockRejectedValue({ code: 'P0002' });
+  jest.mocked(acceptInvitation).mockRejectedValue(new ApiError('not_found'));
   await open();
   await press(es.invitations.accept);
   expect(await screen.findByText(es.invitations.acceptFailed)).toBeTruthy();
@@ -341,7 +341,7 @@ test('al volver a la app, "Te invitaron" muestra la invitación vigente', async 
 test('si falla entrar, se vuelven a leer las invitaciones', async () => {
   householdId.mockResolvedValue(null);
   invitations.mockResolvedValue([fromAna]);
-  jest.mocked(acceptInvitation).mockRejectedValueOnce({ code: 'P0002' });
+  jest.mocked(acceptInvitation).mockRejectedValueOnce(new ApiError('not_found'));
   await open();
   await screen.findByText(es.invitations.from('Ana', 'Casa de Ana'));
   invitations.mockResolvedValue([{ ...fromAna, id: 'i2' }]);

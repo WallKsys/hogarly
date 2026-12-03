@@ -4,11 +4,14 @@ import { z } from 'zod';
 import { contract, type Op, type Output } from '@/domain/api/index.ts';
 import { DomainError } from '@/domain/errors.ts';
 import type { Ctx } from '../db.ts';
+import { setBudget } from './budget.ts';
+import { archiveCategory, saveCategory } from './categories.ts';
 import { createHousehold, currentPeriod, setPeriodRule, updateHousehold } from './household.ts';
 import { acceptInvitation, createInvitation, invitations, revokeInvitation } from './invitations.ts';
 import { archiveCard, archivePaymentMethod, saveCard, savePaymentMethod } from './methods.ts';
 import { addUnconnectedMember, deactivateMember, enableFund, leaveHousehold, setHouseholdSplit, updateMember } from './members.ts';
 import { setMyProfile } from './profile.ts';
+import { savePushToken } from './push.ts';
 import { confirmStatement, prepareStatements, setStatementDates } from './statements.ts';
 
 type OpInput<O extends Op> = z.output<(typeof contract)[O]['input']>;
@@ -36,6 +39,10 @@ export const ops: { [O in Op]: (ctx: Ctx, input: OpInput<O>) => Promise<Output<O
   prepareStatements,
   confirmStatement,
   setStatementDates,
+  saveCategory,
+  archiveCategory,
+  setBudget,
+  savePushToken,
 };
 
 export type Call = { [O in Op]: { op: O; input: OpInput<O> } }[Op];
