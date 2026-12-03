@@ -78,3 +78,12 @@ Con la **misma cuenta** en los dos celulares (después de lo anterior):
 | 18 | B, en Medios de pago | Solo se abren los que paga B. Dice "Podés cambiar los que pagás vos." | Sí. Después se agregó que cada uno vea en la lista la tarjeta que usa; eso no se probó en el celular |
 | 19 | B: "Agregar medio" | No ofrece Efectivo y solo B puede pagar. Al guardar, abre el medio | Sí |
 | 20 | B edita ese medio y le agrega una adicional para A; A lo mira | A ve los cambios | Sí, después de corregir que las listas se releyeran al volver atrás |
+
+Arreglos de la revisión (PR 3), el 2026-12-03, en el celular de A salvo el 24:
+
+| # | Qué hacer | Qué tiene que pasar | Resultado |
+|---|---|---|---|
+| 21 | Mirar el inicio | Aparece el período en curso, con sus fechas | Sí |
+| 22 | En un resumen estimado, cambiar la fecha de cierre | Queda solo "Guardar fechas"; al guardar, "Confirmado" con la fecha escrita | Sí |
+| 23 | En otro, cambiar la fecha y volver a escribir la original | Vuelve "Las fechas están bien" | Sí |
+| 24 | B renombra Master Mica como "Visa Wallito" | No lo guarda: el nombre ya existe | Sí |
