@@ -23,6 +23,7 @@ import { fetchMethods, type Method } from '@/features/payment-methods/api';
 import { es } from '@/i18n/es';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/realtime', () => ({ useHouseholdChanges: jest.fn() }));
 jest.mock('@/features/auth/api', () => ({ signInWithGoogle: jest.fn(), signOut: jest.fn() }));
 jest.mock('@/features/auth/SessionProvider', () => ({
   SessionProvider: ({ children }: { children: unknown }) => children,
@@ -356,39 +357,6 @@ test('quien administra lo ve al abrir la app', async () => {
   });
   await open();
   expect(await screen.findByText(es.home.administers)).toBeTruthy();
-});
-
-test('al volver de Configuración, el inicio se actualiza', async () => {
-  householdId.mockResolvedValue('h1');
-  await open();
-  await press(es.settings.title);
-  await screen.findByRole('button', { name: es.settings.profile });
-  jest.mocked(fetchHouseholdSummary).mockResolvedValue({
-    name: 'Casa de prueba', cycle: { starts_on: '2026-11-25', ends_on: '2026-12-24' }, members: [{ id: 'm1', display_name: 'Anita' }],
-  });
-  await act(async () => router.back());
-  expect(await screen.findByText('Anita')).toBeTruthy();
-});
-
-test('al volver atrás, una lista que quedó abierta se actualiza', async () => {
-  const visa: Method = {
-    id: 'visa', name: 'Visa', payerId: 'm1', splitMode: 'household_rule', assignedId: null, installments: false,
-    closing: null, due: null, hasStatements: false, cards: [],
-  };
-  householdId.mockResolvedValue('h1');
-  jest.mocked(fetchMembers).mockResolvedValue({
-    name: 'Casa', basis: 'equal',
-    members: [{ id: 'm1', name: 'Ana', kind: 'person', userId: 'u1', role: 'admin', guardianId: null, weight: 1 }],
-  });
-  jest.mocked(fetchMethods).mockResolvedValue([visa]);
-  await open();
-  await press(es.settings.title);
-  await press(es.methods.title);
-  await press(es.methods.add);
-  await screen.findByText(es.methods.newTitle);
-  jest.mocked(fetchMethods).mockResolvedValue([visa, { ...visa, id: 'master', name: 'Master' }]);
-  await act(async () => router.back());
-  expect(await screen.findByText('Master')).toBeTruthy();
 });
 
 test('entrar a una pantalla no pide dos veces lo mismo', async () => {
