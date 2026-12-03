@@ -51,8 +51,21 @@ export function useHouseholdChanges(householdId: string | null) {
 
     // El canal es privado: necesita el token vigente antes de suscribirse y cada vez que se renueva.
     let active = true;
+    let subscribed = false;
     void supabase.realtime.setAuth().then(() => {
-      if (active) channel.subscribe();
+      if (!active) return;
+      channel.subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          // Tras una reconexión pudieron perderse avisos: se relee todo. La primera vez no hace falta.
+          if (subscribed) void queryClient.invalidateQueries();
+          subscribed = true;
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          // supabase-js reintenta solo; acá solo queda constancia.
+          console.warn(`Realtime: el canal del hogar falló (${status}), sin avisos hasta que se reconecte`);
+        }
+      });
+    }).catch((error: unknown) => {
+      console.warn('Realtime: no se pudo autorizar el canal del hogar, sin avisos en vivo', error);
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'TOKEN_REFRESHED') void supabase.realtime.setAuth();

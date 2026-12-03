@@ -116,3 +116,37 @@ test('al cambiar de hogar se va del canal anterior', async () => {
   expect(unsubscribe).toHaveBeenCalled();
   expect(mocked.channel).toHaveBeenLastCalledWith('hogar:h2', { config: { private: true } });
 });
+
+test('si setAuth falla no hay error sin atender ni suscripción', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  mocked.realtime.setAuth.mockRejectedValue(new Error('sin sesión'));
+  await open('h1');
+  expect(channel.subscribe).not.toHaveBeenCalled();
+  expect(warn).toHaveBeenCalled();
+  warn.mockRestore();
+});
+
+test('una segunda suscripción relee todo y la primera no', async () => {
+  await open('h1');
+  const methods = watch('payment-methods');
+  const categories = watch('categories');
+  await act(async () => {});
+  methods.mockClear();
+  categories.mockClear();
+  const status = channel.subscribe.mock.calls[0]?.[0] as (status: string) => void;
+  await act(async () => { status('SUBSCRIBED'); });
+  expect(methods).not.toHaveBeenCalled();
+  await act(async () => { status('SUBSCRIBED'); });
+  expect(methods).toHaveBeenCalledTimes(1);
+  expect(categories).toHaveBeenCalledTimes(1);
+});
+
+test('un error del canal deja constancia sin tirar', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  await open('h1');
+  const status = channel.subscribe.mock.calls[0]?.[0] as (status: string) => void;
+  status('CHANNEL_ERROR');
+  status('TIMED_OUT');
+  expect(warn).toHaveBeenCalledTimes(2);
+  warn.mockRestore();
+});
