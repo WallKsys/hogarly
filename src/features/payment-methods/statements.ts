@@ -1,27 +1,28 @@
+import type { Input, Output } from '@/domain/api';
 import type { LocalDate } from '@/domain/dateRule';
+import { callApi } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 
-export type Statement = { id: string; closesOn: LocalDate; dueOn: LocalDate; confirmed: boolean };
+/** `version`: para mandarla al confirmar o corregir (ediciones a la vez). */
+export type Statement = { id: string; closesOn: LocalDate; dueOn: LocalDate; confirmed: boolean; version: number };
 
 export const statementsKey = (methodId: string) => ['statements', methodId] as const;
 
 export async function fetchStatements(methodId: string): Promise<Statement[]> {
-  const prepared = await supabase.rpc('prepare_statements', { p_method: methodId });
-  if (prepared.error) throw prepared.error;
-  const { data, error } = await supabase.from('card_statements').select('id, closes_on, due_on, status')
+  await callApi('prepareStatements', { methodId });
+  const { data, error } = await supabase.from('card_statements').select('id, closes_on, due_on, status, version')
     .eq('payment_method_id', methodId).order('closes_on');
   if (error) throw error;
-  return data.map((s) => ({ id: s.id, closesOn: s.closes_on, dueOn: s.due_on, confirmed: s.status === 'confirmed' }));
+  return data.map((s) => ({ id: s.id, closesOn: s.closes_on, dueOn: s.due_on, confirmed: s.status === 'confirmed', version: s.version }));
 }
 
-export async function confirmStatement(id: string): Promise<void> {
-  const { error } = await supabase.rpc('confirm_statement', { p_statement: id });
-  if (error) throw error;
+/** Devuelven la versión que dejaron, para reconocer el cambio propio. */
+export async function confirmStatement(s: Input<'confirmStatement'>): Promise<Output<'confirmStatement'>> {
+  return callApi('confirmStatement', s);
 }
 
-export async function setStatementDates(s: { id: string; closesOn: LocalDate; dueOn: LocalDate }): Promise<void> {
-  const { error } = await supabase.rpc('set_statement_dates', { p_statement: s.id, p_closes_on: s.closesOn, p_due_on: s.dueOn });
-  if (error) throw error;
+export async function setStatementDates(s: Input<'setStatementDates'>): Promise<Output<'setStatementDates'>> {
+  return callApi('setStatementDates', s);
 }
 
 const COUNT = 3;

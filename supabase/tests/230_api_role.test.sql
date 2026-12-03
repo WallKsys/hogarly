@@ -1,6 +1,6 @@
 -- El rol de la función `api`: lee y escribe como quien llama, nunca saltea RLS.
 begin;
-select plan(28);
+select plan(29);
 select tests.seed_home();
 
 select ok((select not rolbypassrls and not rolsuper and rolcanlogin and rolinherit from pg_roles where rolname = 'hogarly_api'),
@@ -57,8 +57,11 @@ select throws_ok($$insert into public.household_members (household_id, guardian_
   values ('10000000-0000-0000-0000-000000000000', '1b000000-0000-0000-0000-000000000000', 'Nene')$$, '42501', null, 'ni sumar sin conexión');
 select throws_ok($$insert into public.categories (household_id, name) values ('10000000-0000-0000-0000-000000000000', 'Viajes')$$,
   '42501', null, 'ni categorías');
-select throws_ok($$insert into public.payment_methods (household_id, name) values ('10000000-0000-0000-0000-000000000000', 'Mía')$$,
-  '42501', null, 'ni medios');
+-- Medios: quién puede con cada uno lo decide la operación (canManage); la base cuida el hogar.
+select lives_ok($$insert into public.payment_methods (household_id, name) values ('10000000-0000-0000-0000-000000000000', 'Mía')$$,
+  'crea medios de su hogar');
+select throws_ok($$insert into public.payment_methods (household_id, name) values ('20000000-0000-0000-0000-000000000000', 'Ajena')$$,
+  '42501', null, 'no de otro hogar');
 select lives_ok($$insert into public.billing_cycles (household_id, seq, starts_on, ends_on)
   values ('10000000-0000-0000-0000-000000000000', 2, current_date + 41, current_date + 70)$$, 'crea períodos de su hogar');
 select throws_ok($$insert into public.billing_cycles (household_id, seq, starts_on, ends_on)

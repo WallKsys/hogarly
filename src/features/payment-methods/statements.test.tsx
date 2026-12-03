@@ -9,6 +9,7 @@ import { fetchMembers } from '@/features/members/api';
 import { fetchMethods, type Method } from '@/features/payment-methods/api';
 import { confirmStatement, fetchStatements, setStatementDates, upcoming } from '@/features/payment-methods/statements';
 import { es } from '@/i18n/es';
+import { ApiError } from '@/lib/api';
 import { renderScreen } from '@/test/renderScreen';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
@@ -25,9 +26,9 @@ const ana: Member = { id: 'ana', name: 'Ana', kind: 'person', userId: 'u1', role
 const beto: Member = { ...ana, id: 'beto', name: 'Beto', userId: 'u2', role: 'member' };
 const visa: Method = {
   id: 'visa', name: 'Visa', payerId: 'beto', splitMode: 'household_rule', assignedId: null, installments: true,
-  closing: { kind: 'day_of_month', day: 20 }, due: { kind: 'day_of_month', day: 5 }, hasStatements: true, cards: [],
+  closing: { kind: 'day_of_month', day: 20 }, due: { kind: 'day_of_month', day: 5 }, hasStatements: true, cards: [], version: 1,
 };
-const december = { id: 's1', closesOn: '2026-12-20', dueOn: '2027-01-05', confirmed: false };
+const december = { id: 's1', closesOn: '2026-12-20', dueOn: '2027-01-05', confirmed: false, version: 1 };
 const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
 const asUser = (userId: string) => jest.mocked(useSession).mockReturnValue({ status: 'signed-in', userId, retry: async () => {} });
 const open = () => renderScreen(Medios, {
@@ -43,13 +44,13 @@ beforeEach(() => {
   jest.mocked(fetchPeriodSettings).mockResolvedValue({ rule: { kind: 'day_of_month', day: 25 }, today: '2026-12-02', currentEndsOn: '2026-12-24' });
   jest.mocked(fetchMethods).mockResolvedValue([visa]);
   jest.mocked(fetchStatements).mockResolvedValue([december]);
-  jest.mocked(confirmStatement).mockResolvedValue();
-  jest.mocked(setStatementDates).mockResolvedValue();
+  jest.mocked(confirmStatement).mockResolvedValue({ version: 2 });
+  jest.mocked(setStatementDates).mockResolvedValue({ version: 2 });
 });
 
 test('muestra los próximos tres por vencer, y todos se abren', async () => {
-  const past = { id: 's0', closesOn: '2026-10-20', dueOn: '2026-11-05', confirmed: true };
-  const later = ['2027-01', '2027-02', '2027-03'].map((m, n) => ({ id: `l${n}`, closesOn: `${m}-20`, dueOn: `${m}-28`, confirmed: false }));
+  const past = { id: 's0', closesOn: '2026-10-20', dueOn: '2026-11-05', confirmed: true, version: 1 };
+  const later = ['2027-01', '2027-02', '2027-03'].map((m, n) => ({ id: `l${n}`, closesOn: `${m}-20`, dueOn: `${m}-28`, confirmed: false, version: 1 }));
   jest.mocked(fetchStatements).mockResolvedValue([past, december, ...later]);
   await open();
   await screen.findByRole('button', { name: closing });
@@ -62,7 +63,7 @@ test('se confirma uno estimado', async () => {
   await open();
   await press(closing);
   await press(es.statements.confirm);
-  expect(jest.mocked(confirmStatement).mock.calls[0]?.[0]).toBe('s1');
+  expect(jest.mocked(confirmStatement).mock.calls[0]?.[0]).toEqual({ id: 's1', version: 1 });
 });
 
 test('se corrigen las fechas', async () => {
@@ -71,7 +72,7 @@ test('se corrigen las fechas', async () => {
   await fireEvent.changeText(await screen.findByLabelText(es.statements.closesField), '17/12/2026');
   await fireEvent.changeText(screen.getByLabelText(es.statements.dueField), '4/1/2027');
   await press(es.statements.saveDates);
-  expect(jest.mocked(setStatementDates).mock.calls[0]?.[0]).toEqual({ id: 's1', closesOn: '2026-12-17', dueOn: '2027-01-04' });
+  expect(jest.mocked(setStatementDates).mock.calls[0]?.[0]).toEqual({ id: 's1', version: 1, closesOn: '2026-12-17', dueOn: '2027-01-04' });
 });
 
 test('una fecha imposible o un vencimiento anterior no se manda', async () => {
@@ -84,7 +85,7 @@ test('una fecha imposible o un vencimiento anterior no se manda', async () => {
 });
 
 test('un cruce con otro resumen se explica y deja lo escrito', async () => {
-  jest.mocked(setStatementDates).mockRejectedValue({ code: '23514' });
+  jest.mocked(setStatementDates).mockRejectedValue(new ApiError('rule', { reason: 'crossed_statement' }));
   await open();
   await press(closing);
   await fireEvent.changeText(await screen.findByLabelText(es.statements.closesField), '17/12/2026');
@@ -106,4 +107,19 @@ test('quien no es titular ni responsable no ve para corregir', async () => {
   jest.mocked(fetchMethods).mockResolvedValue([{ ...visa, payerId: 'ana' }]);
   await open();
   expect(await screen.findByText(es.members.unavailable)).toBeTruthy();
+});
+
+test('si alguien lo cambió, guardar avisa, muestra las fechas nuevas y la próxima vez manda la versión nueva', async () => {
+  jest.mocked(setStatementDates).mockImplementationOnce(async () => {
+    jest.mocked(fetchStatements).mockResolvedValue([{ ...december, closesOn: '2026-12-18', version: 2 }]);
+    throw new ApiError('stale');
+  });
+  await open();
+  await press(closing);
+  await fireEvent.changeText(await screen.findByLabelText(es.statements.closesField), '17/12/2026');
+  await press(es.statements.saveDates);
+  expect(await screen.findByText(es.errors.stale)).toBeTruthy();
+  expect(screen.getByLabelText(es.statements.closesField).props.value).toBe('18/12/2026');
+  await press(es.statements.saveDates);
+  expect(jest.mocked(setStatementDates).mock.calls[1]?.[0]).toEqual({ id: 's1', version: 2, closesOn: '2026-12-18', dueOn: '2027-01-05' });
 });

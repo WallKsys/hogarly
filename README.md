@@ -101,20 +101,20 @@ Los cambios de código llegan en segundos, sin recompilar.
 
 | Comando | Qué hace |
 |---|---|
-| `npm run check` | Tipos, pruebas de la app, casos compartidos y pruebas de base |
+| `npm run check` | Tipos, pruebas de la app y de `api`, y pruebas de base |
 | `npm run typecheck` | Solo tipos |
 | `npm test` | Solo pruebas de la app |
 | `npm run db:start` | Levanta la base local |
 | `npm run db:reset` | **Borra los datos locales**, aplica las migraciones y carga los cinco hogares de ejemplo |
 | `npm run db:test` | Pruebas de base (pgTAP) |
 | `npm run db:types` | Regenera `src/lib/database.types.ts` desde la base local |
-| `npm run cases:build` | Regenera la prueba SQL de los casos compartidos |
+| `npm run cases:build` | Comprueba que los casos compartidos estén bien formados |
 
 ## Pruebas
 
 `npm run check` necesita la base local levantada. Cubre, entre otras cosas, permisos, privacidad, integridad, períodos, reparto, saldos y el recorrido de ingreso y creación del hogar.
 
-`supabase/tests/15_shared_date_rules.test.sql` se genera: se cambian los casos en `shared-cases/` y se ejecuta `npm run cases:build`.
+Las reglas de fecha están solo en TypeScript: los casos de `shared-cases/` los prueba Jest (`src/domain/dateRule.test.ts` y `statement.test.ts`).
 
 Lo que solo se puede ver en un celular, con sus resultados, está en [entornos](docs/entornos.md#prueba-de-la-fase-1).
 

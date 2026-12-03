@@ -47,14 +47,14 @@ isOneToOne: true
                   ]
                 },"card_statements": {
                   Row: {
-                    "closes_on": string,"cycle_id": string,"due_on": string,"household_id": string,"id": string,"payment_method_id": string,"status": Database["public"]['Enums']["statement_status"]
+                    "closes_on": string,"cycle_id": string,"due_on": string,"household_id": string,"id": string,"payment_method_id": string,"status": Database["public"]['Enums']["statement_status"],"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "closes_on": string,"cycle_id": string,"due_on": string,"household_id": string,"id"?: string,"payment_method_id": string,"status"?: Database["public"]['Enums']["statement_status"]
+                    "closes_on": string,"cycle_id": string,"due_on": string,"household_id": string,"id"?: string,"payment_method_id": string,"status"?: Database["public"]['Enums']["statement_status"],"version"?: number
                   }
                   Update: {
-                    "closes_on"?: string,"cycle_id"?: string,"due_on"?: string,"household_id"?: string,"id"?: string,"payment_method_id"?: string,"status"?: Database["public"]['Enums']["statement_status"]
+                    "closes_on"?: string,"cycle_id"?: string,"due_on"?: string,"household_id"?: string,"id"?: string,"payment_method_id"?: string,"status"?: Database["public"]['Enums']["statement_status"],"version"?: number
                   }
                   Relationships: [
                     {
@@ -171,14 +171,14 @@ isOneToOne: false
                   ]
                 },"payment_cards": {
                   Row: {
-                    "archived_at": string | null,"assigned_member_id": string | null,"holder_member_id": string,"household_id": string,"id": string,"label": string | null,"payment_method_id": string,"split_mode": Database["public"]['Enums']["split_mode"] | null
+                    "archived_at": string | null,"assigned_member_id": string | null,"holder_member_id": string,"household_id": string,"id": string,"label": string | null,"payment_method_id": string,"split_mode": Database["public"]['Enums']["split_mode"] | null,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "archived_at"?: string | null,"assigned_member_id"?: string | null,"holder_member_id": string,"household_id": string,"id"?: string,"label"?: string | null,"payment_method_id": string,"split_mode"?: Database["public"]['Enums']["split_mode"] | null
+                    "archived_at"?: string | null,"assigned_member_id"?: string | null,"holder_member_id": string,"household_id": string,"id"?: string,"label"?: string | null,"payment_method_id": string,"split_mode"?: Database["public"]['Enums']["split_mode"] | null,"version"?: number
                   }
                   Update: {
-                    "archived_at"?: string | null,"assigned_member_id"?: string | null,"holder_member_id"?: string,"household_id"?: string,"id"?: string,"label"?: string | null,"payment_method_id"?: string,"split_mode"?: Database["public"]['Enums']["split_mode"] | null
+                    "archived_at"?: string | null,"assigned_member_id"?: string | null,"holder_member_id"?: string,"household_id"?: string,"id"?: string,"label"?: string | null,"payment_method_id"?: string,"split_mode"?: Database["public"]['Enums']["split_mode"] | null,"version"?: number
                   }
                   Relationships: [
                     {
@@ -209,14 +209,14 @@ isOneToOne: false
                   ]
                 },"payment_methods": {
                   Row: {
-                    "allows_installments": boolean,"archived_at": string | null,"assigned_member_id": string | null,"closing_rule": Json | null,"created_at": string,"default_split_mode": Database["public"]['Enums']["split_mode"],"due_rule": Json | null,"household_id": string,"id": string,"name": string,"payer_member_id": string | null
+                    "allows_installments": boolean,"archived_at": string | null,"assigned_member_id": string | null,"closing_rule": Json | null,"created_at": string,"default_split_mode": Database["public"]['Enums']["split_mode"],"due_rule": Json | null,"household_id": string,"id": string,"name": string,"payer_member_id": string | null,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "allows_installments"?: boolean,"archived_at"?: string | null,"assigned_member_id"?: string | null,"closing_rule"?: Json | null,"created_at"?: string,"default_split_mode"?: Database["public"]['Enums']["split_mode"],"due_rule"?: Json | null,"household_id": string,"id"?: string,"name": string,"payer_member_id"?: string | null
+                    "allows_installments"?: boolean,"archived_at"?: string | null,"assigned_member_id"?: string | null,"closing_rule"?: Json | null,"created_at"?: string,"default_split_mode"?: Database["public"]['Enums']["split_mode"],"due_rule"?: Json | null,"household_id": string,"id"?: string,"name": string,"payer_member_id"?: string | null,"version"?: number
                   }
                   Update: {
-                    "allows_installments"?: boolean,"archived_at"?: string | null,"assigned_member_id"?: string | null,"closing_rule"?: Json | null,"created_at"?: string,"default_split_mode"?: Database["public"]['Enums']["split_mode"],"due_rule"?: Json | null,"household_id"?: string,"id"?: string,"name"?: string,"payer_member_id"?: string | null
+                    "allows_installments"?: boolean,"archived_at"?: string | null,"assigned_member_id"?: string | null,"closing_rule"?: Json | null,"created_at"?: string,"default_split_mode"?: Database["public"]['Enums']["split_mode"],"due_rule"?: Json | null,"household_id"?: string,"id"?: string,"name"?: string,"payer_member_id"?: string | null,"version"?: number
                   }
                   Relationships: [
                     {
@@ -573,36 +573,15 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "archive_card":
-{ Args: { "p_id": string }; Returns: undefined
-                           },
-"archive_payment_method":
-{ Args: { "p_id": string }; Returns: undefined
-                           },
-"confirm_statement":
-{ Args: { "p_statement": string }; Returns: undefined
-                           },
-"my_balances":
+            "my_balances":
 { Args: { "p_member"?: string }; Returns: {
               "other_member_id": string,"owed_minor": number
             }[]
-                           },
-"prepare_statements":
-{ Args: { "p_method": string }; Returns: undefined
                            },
 "preview_invitation":
 { Args: Record<PropertyKey, never>; Returns: {
               "household_name": string,"id": string,"invited_by": string
             }[]
-                           },
-"save_card":
-{ Args: { "p_assigned": string,"p_holder": string,"p_id": string,"p_label": string,"p_method": string,"p_split_mode": Database["public"]['Enums']["split_mode"] }; Returns: string
-                           },
-"save_payment_method":
-{ Args: { "p_assigned": string,"p_closing_rule": Json,"p_due_rule": Json,"p_first_closes_on": string,"p_first_cycle_offset": number,"p_id": string,"p_installments": boolean,"p_name": string,"p_payer": string,"p_split_mode": Database["public"]['Enums']["split_mode"] }; Returns: string
-                           },
-"set_statement_dates":
-{ Args: { "p_closes_on": string,"p_due_on": string,"p_statement": string }; Returns: undefined
                            }
           }
           Enums: {

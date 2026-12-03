@@ -43,7 +43,7 @@
     "db:test": "supabase test db",
     "db:types": "supabase gen types typescript --local --schema public > src/lib/database.types.ts",
     "cases:build": "node scripts/build-shared-cases.mjs",
-    "check": "npm run typecheck && npm test && npm run test:api && node scripts/build-shared-cases.mjs --check && npm run db:test",
+    "check": "npm run typecheck && npm test && npm run test:api && npm run db:test",
     "test:api": "jest --selectProjects api",
     "api:serve": "supabase functions serve api --env-file supabase/functions/.env.local",
     "api:smoke": "node scripts/api-smoke.mjs"

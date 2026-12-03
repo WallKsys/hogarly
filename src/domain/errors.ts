@@ -9,7 +9,9 @@ export type RuleReason = 'integrity' | 'date_too_far'
   // Miembros y reparto
   | 'split_total' | 'members_mismatch' | 'last_admin' | 'has_wards' | 'has_share' | 'has_resources' | 'guardian_invalid'
   // Invitaciones y salida
-  | 'name_mismatch' | 'successor_invalid' | 'needs_admin' | 'not_claimable';
+  | 'name_mismatch' | 'successor_invalid' | 'needs_admin' | 'not_claimable'
+  // Medios y resúmenes
+  | 'archived' | 'crossed_statement' | 'needs_payer' | 'first_closing_missing';
 
 export class DomainError extends Error {
   constructor(readonly key: ErrorKey, readonly data?: { reason?: RuleReason } & Record<string, unknown>) {

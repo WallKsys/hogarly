@@ -1,5 +1,5 @@
-// Mismas reglas que private.resolve_date_rule y compañía. Los casos de shared-cases
-// prueban las dos versiones. Todo en UTC: una fecha local no tiene hora.
+// Reglas de fecha de períodos, cierres y vencimientos: la única versión (la base ya no las tiene).
+// Los casos de shared-cases las prueban. Todo en UTC: una fecha local no tiene hora.
 export type DateRule =
   | { kind: 'day_of_month'; day: number }
   | { kind: 'week_of_month'; week: '1' | '2' | '3' | '4' | 'last'; weekday: 1 | 2 | 3 | 4 | 5 | 6 | 7 };
@@ -53,7 +53,7 @@ export function addDays(date: LocalDate, days: number): LocalDate {
   return toLocalDate(toMs(date) + days * DAY_MS);
 }
 
-/** Como private.add_cycle: empieza donde termina el anterior y dura al menos 15 días. */
+/** El período siguiente: empieza donde termina el anterior y dura al menos 15 días. */
 export function nextPeriod(rule: DateRule, currentEndsOn: LocalDate): { startsOn: LocalDate; endsOn: LocalDate } {
   const startsOn = addDays(currentEndsOn, 1);
   return { startsOn, endsOn: addDays(nextOccurrence(rule, addDays(startsOn, 14)), -1) };
@@ -68,10 +68,16 @@ export function parseDate(text: string): LocalDate | null {
   return date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? toLocalDate(date.getTime()) : null;
 }
 
-/** Un mes después; si ese día no existe, el último del mes. Como `+ interval '1 month'`. */
-export function addMonth(date: LocalDate): LocalDate {
+/** `months` meses después (o antes, si es negativo); si ese día no existe, el último del mes. */
+export function addMonths(date: LocalDate, months: number): LocalDate {
   const day = Number(date.slice(8));
-  return toLocalDate(Math.min(monthStart(date, 1) + (day - 1) * DAY_MS, monthStart(date, 2) - DAY_MS));
+  return toLocalDate(Math.min(monthStart(date, months) + (day - 1) * DAY_MS, monthStart(date, months + 1) - DAY_MS));
+}
+
+/** Si dos reglas (o su falta) son la misma, sin importar el orden de sus campos. */
+export function sameRule(a: AnyDateRule | null, b: AnyDateRule | null): boolean {
+  const key = (rule: AnyDateRule | null) => JSON.stringify(rule && Object.entries(rule).sort(([x], [y]) => x.localeCompare(y)));
+  return key(a) === key(b);
 }
 
 export function daysBetween(from: LocalDate, to: LocalDate): number {

@@ -22,7 +22,7 @@ export function payersFor(me: Member, all: Member[]): Member[] {
   return all.filter((m) => m.id === me.id || (m.userId === null && m.guardianId === me.id));
 }
 
-/** Si puede crear, editar, fechar y archivar un medio que paga esa persona. Como private.check_can_date. */
+/** Si puede crear, editar, fechar y archivar un medio que paga esa persona (`null`: nadie, como el efectivo). */
 export function canManage(payerId: string | null, me: Member, all: Member[]): boolean {
   return me.role === 'admin' || payersFor(me, all).some((m) => m.id === payerId);
 }

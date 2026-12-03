@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { nextOccurrence, parseDate, type AnyDateRule, type LocalDate } from '@/domain/dateRule';
 import { methodKind, type MethodKind } from '@/domain/methodKind';
 import { payersFor, type Member } from '@/domain/permissions';
-import { saveMethod, type Method } from '@/features/payment-methods/api';
+import { saveMethod, type Method, type MethodDraft } from '@/features/payment-methods/api';
 import { es } from '@/i18n/es';
 import { errorText } from '@/lib/api';
 import { Button, Chips, ErrorText, Field, Help, YES_NO } from '@/ui/controls';
@@ -59,19 +59,25 @@ function toForm(method: Method | null, payers: Member[]): Form {
   };
 }
 
-export function MethodForm({ method, members, me, today, onSaved }: {
+/** `onVersion`: la versión que dejó guardar, antes de releer (ver useOpenedVersion). */
+export function MethodForm({ method, members, me, today, onSaved, onVersion = () => {} }: {
   method: Method | null;
   members: Member[];
   me: Member;
   today: LocalDate;
   onSaved: (id: string) => void;
+  onVersion?: (version: number) => void;
 }) {
   const payers = payersFor(me, members);
   // El efectivo no tiene pagador y lo usan todos: es de quien administra.
   const kinds = me.role === 'admin' ? KINDS : KINDS.filter((k) => k.value !== 'cash');
   const [form, setForm] = useState(() => toForm(method, payers));
   const update = (change: Partial<Form>) => setForm((current) => ({ ...current, ...change }));
-  const save = useSave(saveMethod, onSaved);
+  const save = useSave(async (draft: MethodDraft) => {
+    const { methodId, version } = await saveMethod(draft);
+    onVersion(version);
+    return methodId;
+  }, onSaved);
 
   const { kind } = form;
   const people = members.filter((m) => m.kind === 'person');
@@ -134,6 +140,7 @@ export function MethodForm({ method, members, me, today, onSaved }: {
             disabled={save.isPending || !ready}
             onPress={() => save.mutate({
               id: method?.id ?? null,
+              version: method?.version ?? null,
               name: form.name,
               payerId: payer?.id ?? null,
               splitMode: form.split === 'who_uses' || form.split === 'one_person' ? 'assigned_to_member' : form.split,

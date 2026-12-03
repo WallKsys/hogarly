@@ -85,7 +85,13 @@ returns uuid language plpgsql security definer set search_path = '' as $$
 declare
   v_household uuid := gen_random_uuid();
   v_me        uuid := gen_random_uuid();
+  v_day       int := (p_rule ->> 'day')::int;
+  v_start     date;
 begin
+  -- Las reglas de fecha están solo en TypeScript: estas pruebas usan el día del mes, hasta el 28.
+  if p_rule ->> 'kind' <> 'day_of_month' or v_day > 28 then
+    raise exception 'tests.create_household: solo reglas de día del mes, hasta el 28';
+  end if;
   insert into public.households (id, name, currency_code, currency_exponent, time_zone, period_rule, default_visibility, split_basis)
   values (v_household, p_name, 'ARS', 2, 'America/Argentina/Buenos_Aires', p_rule, p_vis, p_basis);
   insert into public.household_members (id, household_id, user_id, display_name, role, visibility, split_weight)
@@ -94,7 +100,10 @@ begin
   select v_household, v_me, m ->> 'display_name', (m ->> 'split_weight')::numeric from jsonb_array_elements(p_unconnected) m;
   insert into public.categories (household_id, name) select v_household, c from unnest(p_categories) c;
   insert into public.payment_methods (household_id, name, default_split_mode) values (v_household, 'Efectivo', 'ask_always');
-  perform private.ensure_cycle_for_date(v_household, private.household_today(v_household));
+  -- El período de hoy: desde el último día de la regla hasta la víspera del próximo.
+  v_start := date_trunc('month', private.household_today(v_household) - (v_day - 1))::date + (v_day - 1);
+  insert into public.billing_cycles (household_id, seq, starts_on, ends_on)
+  values (v_household, 0, v_start, (v_start + interval '1 month')::date - 1);
   return v_household;
 end $$;
 

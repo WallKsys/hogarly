@@ -14,12 +14,12 @@ type Tx = Ctx['tx'];
 type In<O extends keyof typeof contract> = z.output<(typeof contract)[O]['input']>;
 type Out<O extends keyof typeof contract> = z.output<(typeof contract)[O]['output']>;
 
-type Row = Member & { active: boolean };
+export type Row = Member & { active: boolean };
 
 const rule = (reason: RuleReason, data: Record<string, unknown> = {}) => new DomainError('rule', { reason, ...data });
 
 /** Los miembros del hogar, también los que salieron. */
-const householdMembers = (tx: Tx, householdId: string) => tx<Row[]>`
+export const householdMembers = (tx: Tx, householdId: string) => tx<Row[]>`
   select id, display_name as name, kind::text as kind, user_id as "userId", role::text as role,
          guardian_member_id as "guardianId", split_weight::float8 as weight, status = 'active' as active
     from public.household_members where household_id = ${householdId} order by created_at, id`;

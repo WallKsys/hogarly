@@ -1,8 +1,8 @@
 begin;
 select plan(26);
--- Los cinco hogares se arman con las funciones públicas que siguen en SQL; crear el hogar, cambiar
--- sus datos, el reparto, el fondo y las invitaciones ya son de `api` (tests.create_household deja lo
--- mismo que createHousehold; lo demás se escribe como hogarly_api, con sus políticas).
+-- Los cinco hogares, como los dejan las operaciones de `api` (la tarea 8 los arma con ellas):
+-- tests.create_household deja lo mismo que createHousehold; lo demás se escribe como hogarly_api,
+-- con sus políticas.
 create function pg_temp.u(n int) returns uuid language sql immutable as $$select ('f1e00000-0000-0000-0000-0000000000' || lpad(n::text, 2, '0'))::uuid$$;
 create function pg_temp.me() returns uuid language sql stable as $$select id from public.household_members where user_id = (select auth.uid()) and status = 'active'$$;
 create function pg_temp.member(n int) returns uuid language sql stable as $$select id from public.household_members where user_id = pg_temp.u(n) and status = 'active'$$;
@@ -10,10 +10,41 @@ create function pg_temp.crear(p_name text, basis public.split_basis default 'equ
   rule jsonb default '{"kind":"day_of_month","day":25}', vis public.visibility default 'open') returns uuid language sql as $$
   select tests.create_household(p_name, rule, vis, basis, p_name, mine, others, array['Comida', 'Otros'])
 $$;
-create function pg_temp.cuenta(p_name text, payer uuid, mode public.split_mode default 'household_rule', off smallint default 0) returns uuid language sql as $$
-  select public.save_payment_method(null, p_name, payer, mode, null, true, '{"kind":"week_of_month","week":"3","weekday":4}',
-    '{"kind":"week_of_month","week":"1","weekday":3}', current_date + 3, off)
-$$;
+-- El período de la fecha, corrido `off`, creando hacia adelante los que falten (regla: día 25).
+create function pg_temp.periodo(d date, off int) returns uuid language plpgsql as $$
+declare
+  hh     uuid := private.my_household_id();
+  target int;
+  prev   record;
+begin
+  loop
+    select seq into target from public.billing_cycles where household_id = hh and d between starts_on and ends_on;
+    if target is not null and exists (select 1 from public.billing_cycles where household_id = hh and seq = target + off) then
+      return (select id from public.billing_cycles where household_id = hh and seq = target + off);
+    end if;
+    select seq, ends_on into prev from public.billing_cycles where household_id = hh order by seq desc limit 1;
+    insert into public.billing_cycles (household_id, seq, starts_on, ends_on)
+    values (hh, prev.seq + 1, prev.ends_on + 1, (prev.ends_on + 1 + interval '1 month')::date - 1);
+  end loop;
+end $$;
+-- Como savePaymentMethod: una cuenta con cierre y su primer resumen en el período elegido (el
+-- vencimiento exacto no importa acá).
+create function pg_temp.cuenta(p_name text, payer uuid, mode public.split_mode default 'household_rule', off smallint default 0)
+returns uuid language plpgsql as $$
+declare
+  me   uuid := auth.uid();
+  v_id uuid;
+begin
+  perform tests.as_api(me);
+  insert into public.payment_methods (household_id, name, payer_member_id, default_split_mode, allows_installments, closing_rule, due_rule)
+  values (private.my_household_id(), p_name, payer, mode, true, '{"kind":"week_of_month","week":"3","weekday":4}',
+          '{"kind":"week_of_month","week":"1","weekday":3}')
+  returning id into v_id;
+  insert into public.card_statements (household_id, payment_method_id, cycle_id, closes_on, due_on)
+  values (private.my_household_id(), v_id, pg_temp.periodo(current_date + 3, off), current_date + 3, current_date + 13);
+  perform tests.as_user(me);
+  return v_id;
+end $$;
 -- Como createInvitation: quien administra invita; quién invitó lo pone la base.
 create function pg_temp.invitar(n int, p_role public.member_role) returns void language plpgsql as $$
 declare me uuid := auth.uid();
@@ -49,7 +80,12 @@ select lives_ok($$select pg_temp.invitar(2, 'member')$$, 'hogar 1: invita');
 select lives_ok($$select pg_temp.entrar(2)$$, 'hogar 1: entra la otra persona');
 select tests.as_user(pg_temp.u(1));
 select lives_ok($$insert into r select 'cuenta', pg_temp.cuenta('Cuenta', pg_temp.me()); insert into r select 'usa', pg_temp.cuenta('De quien la usa', pg_temp.me(), 'assigned_to_member', 1::smallint)$$, 'hogar 1: dos cuentas');
-select lives_ok($$select public.save_card(null, (select id from r where k = 'cuenta'), pg_temp.me(), 'Titular', null, null), public.save_card(null, (select id from r where k = 'cuenta'), pg_temp.member(2), 'Adicional', null, null)$$, 'hogar 1: titular y adicional');
+-- Como saveCard.
+select tests.as_api(pg_temp.u(1));
+select lives_ok($$insert into public.payment_cards (household_id, payment_method_id, holder_member_id, label)
+  values (private.my_household_id(), (select id from r where k = 'cuenta'), pg_temp.me(), 'Titular'),
+         (private.my_household_id(), (select id from r where k = 'cuenta'), pg_temp.member(2), 'Adicional')$$, 'hogar 1: titular y adicional');
+select tests.as_user(pg_temp.u(1));
 select is((select string_agg(split_weight::text, ',') from public.household_members), '1.00,1.00', 'hogar 1: partes iguales');
 select is((select count(*) || '/' || count(distinct holder_member_id) from public.payment_cards), '2/2', 'hogar 1: cada tarjeta es de alguien');
 select is((select string_agg((p.payer_member_id = pg_temp.me())::text || (c.seq), ',' order by c.seq) from public.payment_methods p
@@ -75,7 +111,10 @@ select lives_ok($$select tests.run($q$select pg_temp.crear('Tres'); select pg_te
 select lives_ok($$select tests.run($q$select pg_temp.entrar(6); select pg_temp.entrar(7); select tests.as_api(pg_temp.u(7));
   update public.household_members set display_name = 'Siete', visibility = 'private' where user_id = (select auth.uid())$q$)$$, 'hogar 3: entran y una es privada');
 select tests.as_user(pg_temp.u(5));
-select lives_ok($$select public.save_payment_method(null, 'Débito ' || n, pg_temp.member(n), 'household_rule', null, false, null, null, null, null) from generate_series(5, 7) n$$, 'hogar 3: cada una con su medio');
+select tests.as_api(pg_temp.u(5));
+select lives_ok($$insert into public.payment_methods (household_id, name, payer_member_id)
+  select private.my_household_id(), 'Débito ' || n, pg_temp.member(n) from generate_series(5, 7) n$$, 'hogar 3: cada una con su medio');
+select tests.as_user(pg_temp.u(5));
 select is((select count(distinct payer_member_id) || '/' || (select count(*) from public.household_members where visibility = 'private') from public.payment_methods), '3/1', 'hogar 3: tres pagadoras, una privada');
 
 -- 4. Familia con cuenta conjunta
