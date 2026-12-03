@@ -5,7 +5,7 @@ import type { Member } from '@/domain/permissions';
 import { formatPercent, fromWeight, type SplitBasis } from '@/domain/split';
 import { useSession } from '@/features/auth/SessionProvider';
 import { fetchSettlement, setSettlement, settlementKey } from '@/features/household/settlement';
-import { setHouseholdSplit } from '@/features/members/api';
+import { setHouseholdSplit, type Household } from '@/features/members/api';
 import { useMembers } from '@/features/members/useMembers';
 import { es } from '@/i18n/es';
 import { errorText } from '@/lib/api';
@@ -21,10 +21,9 @@ const toRow = (basis: SplitBasis, m: Member): SplitRow => ({
   percentText: basis === 'percentage' ? formatPercent(fromWeight(basis, m.weight)) : '0',
 });
 
-/** Guarda con la versión del reparto que se abrió: si alguien lo cambió antes, `stale`. */
-function SplitForm({ basis: initialBasis, people, version: openedVersion }: { basis: SplitBasis; people: Member[]; version: number }) {
+/** Guarda con la versión del reparto de sus valores: si alguien lo cambió antes, `stale`. */
+function SplitForm({ basis: initialBasis, people, version }: { basis: SplitBasis; people: Member[]; version: number }) {
   const router = useRouter();
-  const [version] = useState(openedVersion);
   const [basis, setBasis] = useState(initialBasis);
   const [rows, setRows] = useState(() => people.map((m) => toRow(initialBasis, m)));
   const save = useSave(setHouseholdSplit, () => router.back());
@@ -41,6 +40,22 @@ function SplitForm({ basis: initialBasis, people, version: openedVersion }: { ba
         onContinue={(values) => save.mutate({ basis, values: rows.map((r, i) => ({ memberId: r.id, value: values[i] ?? 0 })), version })}
       />
       <ErrorText>{errorText(save.error)}</ErrorText>
+    </>
+  );
+}
+
+/**
+ * Si alguien cambia el reparto mientras se edita (llega el aviso, o guardar dio `stale` y se
+ * releyó), el formulario vuelve a empezar con los valores nuevos y su versión, y lo dice.
+ */
+function Split({ household }: { household: Household }) {
+  const [openedVersion] = useState(household.splitVersion);
+  const people = household.members.filter((m) => m.kind === 'person');
+  if (people.length === 1) return <Help>{es.split.alone}</Help>;
+  return (
+    <>
+      {household.splitVersion !== openedVersion && <ErrorText>{es.errors.stale}</ErrorText>}
+      <SplitForm key={household.splitVersion} basis={household.basis} people={people} version={household.splitVersion} />
     </>
   );
 }
@@ -66,7 +81,6 @@ function Settlement() {
 
 export default function SplitScreen() {
   const { query, isAdmin } = useMembers();
-  const people = query.data?.members.filter((m) => m.kind === 'person') ?? [];
   return (
     <Screen title={es.split.title}>
       {!query.data ? <QueryStatus query={query} />
@@ -74,7 +88,7 @@ export default function SplitScreen() {
         : (
           <>
             <Settlement />
-            {people.length === 1 ? <Help>{es.split.alone}</Help> : <SplitForm basis={query.data.basis} people={people} version={query.data.splitVersion} />}
+            <Split household={query.data} />
           </>
         )}
     </Screen>

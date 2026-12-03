@@ -46,8 +46,9 @@ function guardian(all: Row[], id: string, need: { admin: boolean }): Row {
 }
 
 /**
- * Quien llama, con el hogar bloqueado: para roles y salidas. El rol se mira después del bloqueo,
- * así dos administradores que se quitan el rol a la vez se ordenan y el segundo ya no lo es.
+ * Quien llama, con el hogar bloqueado: para roles, responsables y salidas. El rol y los miembros
+ * se miran después del bloqueo, así dos administradores que se quitan el rol a la vez se ordenan
+ * y nadie queda a cargo de alguien que salió mientras tanto.
  */
 async function lockedCaller(tx: Tx): Promise<Me> {
   const { householdId } = await me(tx);
@@ -55,8 +56,14 @@ async function lockedCaller(tx: Tx): Promise<Me> {
   return me(tx);
 }
 
+async function lockedAdmin(tx: Tx): Promise<Me> {
+  const caller = await lockedCaller(tx);
+  if (caller.role !== 'admin') throw new DomainError('no_permission');
+  return caller;
+}
+
 export async function addUnconnectedMember({ tx }: Ctx, input: In<'addUnconnectedMember'>): Promise<Out<'addUnconnectedMember'>> {
-  const { householdId } = await admin(tx);
+  const { householdId } = await lockedAdmin(tx);
   const all = await householdMembers(tx, householdId);
   guardian(all, input.guardianId, { admin: false });
   // Un reintento después de una respuesta perdida no agrega a la misma persona dos veces.
@@ -69,10 +76,10 @@ export async function addUnconnectedMember({ tx }: Ctx, input: In<'addUnconnecte
   return { memberId: row!.id };
 }
 
-/** Cambia solo lo que llegó. Con un cambio de rol se bloquea el hogar. */
+/** Cambia solo lo que llegó. Con un cambio de rol o de responsable se bloquea el hogar. */
 export async function updateMember({ tx }: Ctx, input: In<'updateMember'>): Promise<null> {
-  const caller = input.role === undefined ? await admin(tx) : await lockedCaller(tx);
-  if (caller.role !== 'admin') throw new DomainError('no_permission');
+  const lock = input.role !== undefined || input.guardianId !== undefined;
+  const caller = lock ? await lockedAdmin(tx) : await admin(tx);
   const all = await householdMembers(tx, caller.householdId);
   const member = activeMember(all, input.id);
   if (input.guardianId !== undefined) {
@@ -158,7 +165,7 @@ async function leave({ tx, now }: Ctx, householdId: string, memberId: string, gu
 }
 
 export async function enableFund({ tx }: Ctx, input: In<'enableFund'>): Promise<Out<'enableFund'>> {
-  const { householdId } = await admin(tx);
+  const { householdId } = await lockedAdmin(tx);
   const all = await householdMembers(tx, householdId);
   guardian(all, input.guardianId, { admin: false });
   const fund = all.find((m) => m.kind === 'fund');

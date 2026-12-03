@@ -113,17 +113,24 @@ test('el reparto no se guarda con 60/30 y sí con 60/40', async () => {
   });
 });
 
-test('el reparto manda la versión que abrió, aunque la lista se relea; si alguien lo cambió, lo dice', async () => {
+test('si alguien cambió el reparto, lo dice, muestra los valores nuevos y guarda con su versión', async () => {
   jest.mocked(fetchMembers).mockResolvedValue({ name: 'Casa', basis: 'percentage', splitVersion: 7, members: [ana, beto] });
-  jest.mocked(setHouseholdSplit).mockRejectedValue(new ApiError('stale'));
+  jest.mocked(setHouseholdSplit).mockRejectedValueOnce(new ApiError('stale'));
   await renderScreen(Reparto);
   await screen.findByLabelText('Beto %');
-  jest.mocked(fetchMembers).mockResolvedValue({ name: 'Casa', basis: 'percentage', splitVersion: 8, members: [ana, beto] });
+  // Mientras tanto, otro celular lo pasó a 50/50.
+  jest.mocked(fetchMembers).mockResolvedValue({
+    name: 'Casa', basis: 'percentage', splitVersion: 8, members: [{ ...ana, weight: 50 }, { ...beto, weight: 50 }],
+  });
   await press(es.settings.save);
   expect(jest.mocked(setHouseholdSplit).mock.calls[0]?.[0]).toMatchObject({ version: 7 });
   expect(await screen.findByText(es.errors.stale)).toBeTruthy();
+  expect(await screen.findAllByDisplayValue('50')).toHaveLength(2);
+  expect(screen.getByLabelText('Beto %').props.value).toBe('50');
   await press(es.settings.save);
-  expect(jest.mocked(setHouseholdSplit).mock.calls[1]?.[0]).toMatchObject({ version: 7 });
+  expect(jest.mocked(setHouseholdSplit).mock.calls[1]?.[0]).toEqual({
+    basis: 'percentage', values: [{ memberId: 'ana', value: 5000 }, { memberId: 'beto', value: 5000 }], version: 8,
+  });
 });
 
 test('editar manda solo lo que corresponde: el responsable, solo de alguien sin la app', async () => {

@@ -6,6 +6,10 @@
 
 -- ---------------------------------------------------------------------------
 -- Al menos un administrador activo, al confirmar: vale aunque una operación no lo controle.
+-- Bloquea el hogar antes de mirar: dos transacciones que quitan cada una a un administrador
+-- distinto se ordenan, y la segunda (con una lectura nueva, en READ COMMITTED) ve lo que confirmó
+-- la primera. Quien cambie miembros tiene que bloquear el hogar antes, como las operaciones y las
+-- funciones SQL; si no, dos escrituras cruzadas pueden trabarse y la base aborta una.
 -- Un hogar que se borra entero no tiene a quién controlar.
 -- ---------------------------------------------------------------------------
 create function private.check_household_admin()
@@ -13,9 +17,12 @@ returns trigger language plpgsql security definer set search_path = '' as $$
 declare
   hh uuid := case when tg_op = 'DELETE' then old.household_id else new.household_id end;
 begin
-  if exists (select 1 from public.households h where h.id = hh)
-     and not exists (select 1 from public.household_members m
-                      where m.household_id = hh and m.status = 'active' and m.role = 'admin') then
+  perform 1 from public.households h where h.id = hh for update;
+  if not found then
+    return null;
+  end if;
+  if not exists (select 1 from public.household_members m
+                  where m.household_id = hh and m.status = 'active' and m.role = 'admin') then
     raise exception 'El hogar necesita al menos un administrador activo' using errcode = 'check_violation';
   end if;
   return null;
