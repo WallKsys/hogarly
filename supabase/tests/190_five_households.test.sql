@@ -51,7 +51,9 @@ select is((select split_weight from public.household_members where id = pg_temp.
 -- 3. Tres roommates
 select tests.as_user(pg_temp.u(5));
 select lives_ok($$select tests.run($q$select pg_temp.crear('Tres'); select public.create_invitation('cinco6@example.test', 'member', null); select public.create_invitation('cinco7@example.test', 'member', null)$q$)$$, 'hogar 3: lo crea e invita a dos');
-select lives_ok($$select tests.run($q$select pg_temp.entrar(6); select pg_temp.entrar(7); select public.set_my_profile('Siete', 'private', true)$q$)$$, 'hogar 3: entran y una es privada');
+-- El perfil ya no es una función SQL: lo cambia `api` como hogarly_api con la identidad de quien llama.
+select lives_ok($$select tests.run($q$select pg_temp.entrar(6); select pg_temp.entrar(7); select tests.as_api(pg_temp.u(7));
+  update public.household_members set display_name = 'Siete', visibility = 'private' where user_id = (select auth.uid())$q$)$$, 'hogar 3: entran y una es privada');
 select tests.as_user(pg_temp.u(5));
 select lives_ok($$select public.save_payment_method(null, 'Débito ' || n, pg_temp.member(n), 'household_rule', null, false, null, null, null, null) from generate_series(5, 7) n$$, 'hogar 3: cada una con su medio');
 select is((select count(distinct payer_member_id) || '/' || (select count(*) from public.household_members where visibility = 'private') from public.payment_methods), '3/1', 'hogar 3: tres pagadoras, una privada');

@@ -1,5 +1,21 @@
+const alias = { '^@/(.*)$': '<rootDir>/src/$1' };
+
 module.exports = {
-  preset: 'jest-expo',
-  moduleNameMapper: { '^@/(.*)$': '<rootDir>/src/$1' },
-  testPathIgnorePatterns: ['/node_modules/', '/android/', '/ios/'],
+  projects: [
+    // La app, con React Native simulado. `npm test`.
+    {
+      displayName: 'app',
+      preset: 'jest-expo',
+      moduleNameMapper: alias,
+      testPathIgnorePatterns: ['/node_modules/', '/android/', '/ios/', '<rootDir>/supabase/'],
+    },
+    // Las operaciones de la función `api`, en Node contra la base local. `npm run test:api`.
+    {
+      displayName: 'api',
+      testEnvironment: 'node',
+      testMatch: ['<rootDir>/supabase/functions/**/*.test.ts'],
+      moduleNameMapper: alias,
+      transform: { '\\.ts$': ['babel-jest', { presets: ['babel-preset-expo'] }] },
+    },
+  ],
 };

@@ -1,0 +1,48 @@
+import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js';
+import { ApiError, callApi, errorText } from '@/lib/api';
+import { es } from '@/i18n/es';
+import { supabase } from '@/lib/supabase';
+
+jest.mock('@/lib/supabase', () => ({ supabase: { functions: { invoke: jest.fn() } } }));
+
+const invoke = supabase.functions.invoke as unknown as jest.Mock;
+// Lo que devuelve `invoke` cuando la función responde con un código de error.
+const httpError = (body: unknown, status = 400) => ({ data: null, error: new FunctionsHttpError({ status, json: async () => body }) });
+
+beforeEach(() => jest.resetAllMocks());
+
+test('manda { op, input } a la función api y devuelve el resultado', async () => {
+  invoke.mockResolvedValue({ data: { ok: true, result: null }, error: null });
+  await expect(callApi('setMyProfile', { displayName: 'Anita' })).resolves.toBeNull();
+  expect(invoke).toHaveBeenCalledWith('api', { body: { op: 'setMyProfile', input: { displayName: 'Anita' } } });
+});
+
+test('una respuesta de error lanza ApiError con su clave y sus datos', async () => {
+  invoke.mockResolvedValue(httpError({ ok: false, error: { key: 'stale', version: 3 } }));
+  const error = await callApi('setMyProfile', {}).catch((e: unknown) => e);
+  expect(error).toBeInstanceOf(ApiError);
+  expect(error).toMatchObject({ key: 'stale', data: { version: 3 } });
+});
+
+test('sin red, o con una respuesta que no se entiende, es unexpected', async () => {
+  invoke.mockResolvedValue({ data: null, error: new FunctionsFetchError(new TypeError('Network request failed')) });
+  await expect(callApi('setMyProfile', {})).rejects.toMatchObject({ key: 'unexpected' });
+  invoke.mockRejectedValue(new TypeError('Network request failed'));
+  await expect(callApi('setMyProfile', {})).rejects.toMatchObject({ key: 'unexpected' });
+  invoke.mockResolvedValue(httpError('<html>Bad gateway</html>'));
+  await expect(callApi('setMyProfile', {})).rejects.toMatchObject({ key: 'unexpected' });
+  invoke.mockResolvedValue({ data: { ok: false, error: { key: 'otra-cosa' } }, error: null });
+  await expect(callApi('setMyProfile', {})).rejects.toMatchObject({ key: 'unexpected' });
+});
+
+test('un token rechazado antes de llegar a la función también es unauthenticated', async () => {
+  invoke.mockResolvedValue(httpError({ code: 'UNAUTHORIZED_JWT', message: 'Invalid JWT' }, 401));
+  await expect(callApi('setMyProfile', {})).rejects.toMatchObject({ key: 'unauthenticated' });
+});
+
+test('errorText da el texto de cada clave', () => {
+  expect(errorText(null)).toBeUndefined();
+  expect(errorText(new ApiError('stale'))).toBe('Alguien lo cambió mientras lo editabas');
+  expect(errorText(new ApiError('no_permission'))).toBe(es.errors.no_permission);
+  expect(errorText(new Error('Network request failed'))).toBe(es.errors.unexpected);
+});

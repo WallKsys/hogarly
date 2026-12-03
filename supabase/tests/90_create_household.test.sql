@@ -92,7 +92,7 @@ select set_eq($$
   select p.proname::text from pg_proc p
    where p.pronamespace = 'public'::regnamespace
      and has_function_privilege('authenticated', p.oid, 'execute')
-$$, array['my_balances', 'create_household', 'set_my_profile', 'add_unconnected_member', 'update_member',
+$$, array['my_balances', 'create_household', 'add_unconnected_member', 'update_member',
           'set_household_split', 'deactivate_member', 'enable_fund', 'create_invitation', 'revoke_invitation',
           'preview_invitation', 'accept_invitation', 'leave_household', 'set_period_rule',
           'save_payment_method', 'save_card', 'archive_payment_method',

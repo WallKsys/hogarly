@@ -4,8 +4,9 @@ import type { Member } from '@/features/members/members';
 import { archiveCard, saveCard, type Card } from '@/features/payment-methods/api';
 import { MethodPage } from '@/features/payment-methods/MethodPage';
 import { es } from '@/i18n/es';
+import { errorText } from '@/lib/api';
 import { Button, Chips, ErrorText, Field, Help, LinkButton } from '@/ui/controls';
-import { saveErrorText, useSave } from '@/ui/useSave';
+import { useSave } from '@/ui/useSave';
 
 const NEW = 'nueva';
 
@@ -16,7 +17,7 @@ function ArchiveCard({ card, onDone }: { card: Card; onDone: () => void }) {
   return (
     <>
       <Help>{es.methods.archiveCardHelp}</Help>
-      <ErrorText>{saveErrorText(archive.error)}</ErrorText>
+      <ErrorText>{errorText(archive.error)}</ErrorText>
       <Button label={es.methods.confirmArchive} disabled={archive.isPending} onPress={() => archive.mutate(card.id)} />
       <LinkButton label={es.settings.cancel} onPress={() => setAsking(false)} />
     </>
@@ -33,7 +34,7 @@ function CardForm({ card, methodId, people, onDone }: { card: Card | null; metho
       <Chips label={es.methods.cardHolder} options={people.map((m) => ({ value: m.id, label: m.name }))} value={holder?.id ?? null} onChange={setHolderId} />
       <Field label={es.methods.cardLabel} value={label} onChangeText={setLabel} maxLength={40} />
       <Help>{es.methods.cardLabelHelp}</Help>
-      <ErrorText>{saveErrorText(save.error)}</ErrorText>
+      <ErrorText>{errorText(save.error)}</ErrorText>
       <Button
         label={es.methods.saveCard}
         disabled={save.isPending || !holder || label.trim() === ''}

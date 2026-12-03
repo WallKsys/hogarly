@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
+import type { Input } from '@/domain/api';
 import { useSession } from '@/features/auth/SessionProvider';
-import { fetchMyProfile, myProfileKey, setMyProfile, type Profile } from '@/features/members/api';
+import { fetchMyProfile, myProfileKey, type Profile } from '@/features/members/api';
 import { es } from '@/i18n/es';
+import { callApi, errorText } from '@/lib/api';
 import { Button, Chips, ErrorText, Field, Help, Screen } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
@@ -17,11 +19,22 @@ const NOTIFICATIONS = [
   { value: 'off', label: es.settings.off },
 ] as const;
 
+/** Solo lo que cambió: lo demás puede haberlo cambiado otro celular mientras tanto. */
+function changes(initial: Profile, profile: Profile): Input<'setMyProfile'> {
+  const displayName = profile.displayName.trim();
+  return {
+    ...(displayName !== initial.displayName && { displayName }),
+    ...(profile.visibility !== initial.visibility && { visibility: profile.visibility }),
+    ...(profile.notifications !== initial.notifications && { notifications: profile.notifications }),
+  };
+}
+
 function ProfileForm({ initial }: { initial: Profile }) {
   const router = useRouter();
   const [profile, setProfile] = useState(initial);
   const update = (change: Partial<Profile>) => setProfile((current) => ({ ...current, ...change }));
-  const save = useSave(setMyProfile, () => router.back());
+  const save = useSave((input: Input<'setMyProfile'>) => callApi('setMyProfile', input), () => router.back());
+  const changed = changes(initial, profile);
   return (
     <>
       <Field label={es.onboarding.displayName} value={profile.displayName} maxLength={40} onChangeText={(displayName) => update({ displayName })} />
@@ -33,8 +46,12 @@ function ProfileForm({ initial }: { initial: Profile }) {
         value={profile.notifications ? 'on' : 'off'}
         onChange={(value) => update({ notifications: value === 'on' })}
       />
-      <ErrorText>{save.isError ? es.settings.failed : undefined}</ErrorText>
-      <Button label={es.settings.save} disabled={save.isPending || !profile.displayName.trim()} onPress={() => save.mutate(profile)} />
+      <ErrorText>{errorText(save.error)}</ErrorText>
+      <Button
+        label={es.settings.save}
+        disabled={save.isPending || !profile.displayName.trim() || Object.keys(changed).length === 0}
+        onPress={() => save.mutate(changed)}
+      />
     </>
   );
 }

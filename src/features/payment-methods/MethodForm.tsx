@@ -4,9 +4,10 @@ import { methodKind, type MethodKind } from '@/domain/methodKind';
 import { payersFor, type Member } from '@/features/members/members';
 import { saveMethod, type Method } from '@/features/payment-methods/api';
 import { es } from '@/i18n/es';
+import { errorText } from '@/lib/api';
 import { Button, Chips, ErrorText, Field, Help, YES_NO } from '@/ui/controls';
 import { StatementRulePicker } from '@/ui/DateRulePicker';
-import { saveErrorText, useSave } from '@/ui/useSave';
+import { useSave } from '@/ui/useSave';
 
 const KINDS = (['cash', 'debit', 'credit'] as const).map((value) => ({ value, label: es.methods.kinds[value] }));
 type Split = 'household_rule' | 'who_uses' | 'one_person' | 'ask_always';
@@ -127,7 +128,7 @@ export function MethodForm({ method, members, me, today, onSaved }: {
               {asksFirst && <Chips label={es.methods.firstPeriod} options={OFFSETS} value={form.offset} onChange={(offset) => update({ offset })} />}
             </>
           )}
-          <ErrorText>{saveErrorText(save.error)}</ErrorText>
+          <ErrorText>{errorText(save.error)}</ErrorText>
           <Button
             label={es.settings.save}
             disabled={save.isPending || !ready}

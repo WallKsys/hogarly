@@ -13,15 +13,6 @@ export async function fetchMyProfile(userId: string): Promise<Profile> {
   return { displayName: data.display_name, visibility: data.visibility, notifications: data.notifications_enabled };
 }
 
-export async function setMyProfile(profile: Profile): Promise<void> {
-  const { error } = await supabase.rpc('set_my_profile', {
-    p_display_name: profile.displayName,
-    p_visibility: profile.visibility,
-    p_notifications: profile.notifications,
-  });
-  if (error) throw error;
-}
-
 export type Household = { name: string; basis: SplitBasis; members: Member[] };
 /** Un medio o tarjeta que se archiva si alguien sale, y quién más lo usa. */
 export type Resource = { id: string; name: string; usedBy: string[] };

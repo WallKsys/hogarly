@@ -633,9 +633,6 @@ isOneToOne: false
 "set_household_split":
 { Args: { "p_basis": Database["public"]['Enums']["split_basis"],"p_weights": Json }; Returns: undefined
                            },
-"set_my_profile":
-{ Args: { "p_display_name": string,"p_notifications": boolean,"p_visibility": Database["public"]['Enums']["visibility"] }; Returns: undefined
-                           },
 "set_period_rule":
 { Args: { "p_rule": Json }; Returns: undefined
                            },

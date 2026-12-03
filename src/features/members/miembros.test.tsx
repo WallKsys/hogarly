@@ -133,7 +133,7 @@ test('un miembro repetido se explica, y si falla se relee la lista', async () =>
   await fireEvent.changeText(await screen.findByLabelText(es.members.newName), 'Abuela');
   const before = jest.mocked(fetchMembers).mock.calls.length;
   await press(es.onboarding.addMember);
-  expect(await screen.findByText(es.settings.repeated)).toBeTruthy();
+  expect(await screen.findByText(es.errors.already_exists)).toBeTruthy();
   expect(screen.getByLabelText(es.members.newName).props.value).toBe('Abuela');
   expect(jest.mocked(fetchMembers).mock.calls.length).toBeGreaterThan(before);
 });

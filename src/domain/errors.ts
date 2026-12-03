@@ -1,0 +1,15 @@
+// Claves de error de la función `api`. La app muestra el texto de cada una (es.errors) y nunca
+// mira un código de PostgreSQL.
+export const ERROR_KEYS = ['unauthenticated', 'no_household', 'no_permission', 'not_found', 'bad_input',
+  'already_exists', 'stale', 'rule', 'unexpected'] as const;
+export type ErrorKey = (typeof ERROR_KEYS)[number];
+
+/** Por qué se rompe una regla (`rule`). Lista cerrada: cada área suma las suyas. */
+export type RuleReason = 'integrity';
+
+export class DomainError extends Error {
+  constructor(readonly key: ErrorKey, readonly data?: { reason?: RuleReason } & Record<string, unknown>) {
+    super(key);
+    this.name = 'DomainError';
+  }
+}

@@ -53,7 +53,8 @@ begin
     perform set_config('request.jwt.claims', json_build_object('sub', u[i])::text, true);
     perform public.accept_invitation((select id from public.preview_invitation()));
   end loop;
-  perform public.set_my_profile('Persona 7', 'private', true);
+  update public.household_members set display_name = 'Persona 7', visibility = 'private', notifications_enabled = true
+   where user_id = u[7] and status = 'active';
   perform set_config('request.jwt.claims', json_build_object('sub', u[5])::text, true);
   for i in 5 .. 7 loop
     acting := (select id from public.household_members where user_id = u[i]);
@@ -76,3 +77,6 @@ begin
     'private', 'equal', 'Persona 10', 1, '[]', array['Comida', 'Otros'], 'Efectivo');
   update public.households set settlement_enabled = false where id = private.my_household_id();
 end $$;
+
+-- Contraseña local del rol de la función `api` (Decisión 5). Solo local: el remoto tiene la suya.
+alter role hogarly_api password 'solo-local';

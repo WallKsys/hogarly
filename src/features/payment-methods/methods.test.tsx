@@ -270,7 +270,7 @@ test('un medio repetido se explica y no se pierde lo escrito', async () => {
   await choose(es.methods.kinds.cash);
   await typeName('Visa');
   await press(es.settings.save);
-  expect(await screen.findByText(es.settings.repeated)).toBeTruthy();
+  expect(await screen.findByText(es.errors.already_exists)).toBeTruthy();
   expect(screen.getByLabelText(es.methods.name).props.value).toBe('Visa');
 });
 
