@@ -361,3 +361,9 @@ test('si usa varias, se ven todas', async () => {
   await renderScreen(Medios);
   expect(await screen.findByText(`${es.methods.paidBy('Ana')} · Tus tarjetas: Extra, ${es.methods.unnamedCard}`)).toBeTruthy();
 });
+
+test('un medio nuevo se abre aunque falle la lista de medios', async () => {
+  jest.mocked(fetchMethods).mockRejectedValue(new Error('Network request failed'));
+  await renderScreen(Nuevo);
+  expect(await screen.findByRole('radio', { name: es.methods.kinds.credit })).toBeTruthy();
+});

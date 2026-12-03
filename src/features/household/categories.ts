@@ -18,11 +18,16 @@ async function add(name: string) {
   return supabase.from('categories').insert({ household_id: householdId, name });
 }
 
+/** Una edición tiene que cambiar su fila: si no, ya no existe o ya no se puede tocar. */
+async function update(id: string, values: { name: string } | { archived_at: string }) {
+  const { data, error } = await supabase.from('categories').update(values).eq('id', id).select('id');
+  if (error) throw error;
+  if (data.length !== 1) throw { code: 'P0002', message: 'La categoría no existe' };
+}
+
 export async function saveCategory(change: CategoryChange): Promise<void> {
-  const { error } = 'archive' in change
-    ? await supabase.from('categories').update({ archived_at: new Date().toISOString() }).eq('id', change.id)
-    : change.id === null
-      ? await add(change.name.trim())
-      : await supabase.from('categories').update({ name: change.name.trim() }).eq('id', change.id);
+  if ('archive' in change) return update(change.id, { archived_at: new Date().toISOString() });
+  if (change.id !== null) return update(change.id, { name: change.name.trim() });
+  const { error } = await add(change.name.trim());
   if (error) throw error;
 }
