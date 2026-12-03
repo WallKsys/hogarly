@@ -69,7 +69,6 @@ export const es = {
     administers: 'Administrás este hogar.',
     tab: 'Inicio',
     period: 'Período en curso',
-    noPeriod: 'Todavía no hay movimientos en este período.',
     members: 'Miembros',
     signOut: 'Cerrar sesión',
     signOutFailed: 'No pudimos cerrar la sesión. Probá de nuevo.',

@@ -66,7 +66,10 @@ Celular (Expo)                         Supabase
 
 - **Lectura:** directa, filtrada por RLS.
 - **Escritura de dinero:** solo por funciones. Nadie puede insertar una fila a mano ni decir que la cargó otro. Categorías, tope y datos simples del hogar sí se escriben directo, con RLS de administrador.
-- **Realtime:** solo señal para volver a consultar.
+- **Realtime:** solo señal para volver a consultar. Es la primera tarea de la fase 3: con él se relee solo lo que cambió, y deja de releerse todo lo abierto al cambiar de pantalla [D].
+- **Ediciones a la vez** [D]: los campos sueltos (como el perfil) mandan solo lo que cambió. Lo que se guarda junto (reparto, un medio, un gasto) manda también la versión que se abrió; si otro guardó en el medio, la base lo rechaza y la app avisa "Alguien lo cambió mientras lo editabas" y muestra lo nuevo. Se aplica a todas las pantallas en la fase 3.
+- **Lecturas que crean filas** (el período de hoy, los próximos resúmenes) bloquean el hogar solo si falta algo; lo que ya existe se lee sin esperar [N].
+- **Una edición cambia exactamente su fila:** si no cambió ninguna, ya no existe o ya no se puede tocar, y no se da por guardada [N].
 - **Cálculo duplicado:** reparto, cuotas y fechas existen en SQL (la verdad) y en TypeScript (la previa sin señal). Ambos se prueban con **los mismos casos**, en un archivo JSON compartido.
 
 ### 4.1 Migraciones y entornos [N]

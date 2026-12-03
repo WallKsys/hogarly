@@ -364,7 +364,7 @@ test('al volver de Configuración, el inicio se actualiza', async () => {
   await press(es.settings.title);
   await screen.findByRole('button', { name: es.settings.profile });
   jest.mocked(fetchHouseholdSummary).mockResolvedValue({
-    name: 'Casa de prueba', cycle: null, members: [{ id: 'm1', display_name: 'Anita' }],
+    name: 'Casa de prueba', cycle: { starts_on: '2026-11-25', ends_on: '2026-12-24' }, members: [{ id: 'm1', display_name: 'Anita' }],
   });
   await act(async () => router.back());
   expect(await screen.findByText('Anita')).toBeTruthy();

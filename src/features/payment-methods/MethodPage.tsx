@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import type { ReactNode } from 'react';
 import type { LocalDate } from '@/domain/dateRule';
@@ -11,37 +11,46 @@ import { es } from '@/i18n/es';
 import { Help, Screen } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 
-type Page = { method: Method; members: Member[]; me: Member; today: LocalDate };
-type Loaded = Omit<Page, 'method'> & { methods: Method[] };
+type Base = { members: Member[]; me: Member; today: LocalDate };
+type Page = Base & { method: Method };
 
-function Loader({ children }: { children: (loaded: Loaded) => ReactNode }) {
+const pending = (query: UseQueryResult) => <Screen title={es.methods.title}><QueryStatus query={query} /></Screen>;
+const unavailable = <Screen title={es.methods.title}><Help>{es.members.unavailable}</Help></Screen>;
+
+/** Lo que necesita cualquier pantalla de medios: quién es quién y la fecha de hoy. */
+function BaseLoader({ children }: { children: (base: Base) => ReactNode }) {
   const { userId } = useSession();
   const { query, me } = useMembers();
-  const methods = useQuery({ queryKey: methodsKey(userId), queryFn: fetchMethods });
   const period = useQuery({ queryKey: periodKey(userId), queryFn: fetchPeriodSettings });
-  if (!query.data || !me || !methods.data || !period.data) {
-    const pending = [query, methods, period].find((q) => !q.data) ?? query;
-    return <Screen title={es.methods.title}><QueryStatus query={pending} /></Screen>;
-  }
-  return children({ methods: methods.data, me, members: query.data.members, today: period.data.today });
+  if (!query.data || !me) return pending(query);
+  if (!period.data) return pending(period);
+  return children({ members: query.data.members, me, today: period.data.today });
 }
 
-const unavailable = <Screen title={es.methods.title}><Help>{es.members.unavailable}</Help></Screen>;
+function MethodLoader({ base, children }: { base: Base; children: (page: Page) => ReactNode }) {
+  const { userId } = useSession();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const methods = useQuery({ queryKey: methodsKey(userId), queryFn: fetchMethods });
+  if (!methods.data) return pending(methods);
+  const method = methods.data.find((m) => m.id === id);
+  if (!method || !canManage(method.payerId, base.me, base.members)) return unavailable;
+  return children({ ...base, method });
+}
 
 /** El medio de la ruta, para quien puede administrarlo. */
 export function MethodPage({ title, children }: { title?: string; children: (page: Page) => ReactNode }) {
-  const { id } = useLocalSearchParams<{ id: string }>();
   return (
-    <Loader>
-      {({ methods, ...rest }) => {
-        const method = methods.find((m) => m.id === id);
-        if (!method || !canManage(method.payerId, rest.me, rest.members)) return unavailable;
-        return <Screen title={title ?? method.name}>{children({ method, ...rest })}</Screen>;
-      }}
-    </Loader>
+    <BaseLoader>
+      {(base) => (
+        <MethodLoader base={base}>
+          {(page) => <Screen title={title ?? page.method.name}>{children(page)}</Screen>}
+        </MethodLoader>
+      )}
+    </BaseLoader>
   );
 }
 
-export function NewMethodPage({ children }: { children: (page: Omit<Page, 'method'>) => ReactNode }) {
-  return <Loader>{({ methods: _, ...rest }) => <Screen title={es.methods.newTitle}>{children(rest)}</Screen>}</Loader>;
+/** Crear un medio no depende de la lista de medios. */
+export function NewMethodPage({ children }: { children: (base: Base) => ReactNode }) {
+  return <BaseLoader>{(base) => <Screen title={es.methods.newTitle}>{children(base)}</Screen>}</BaseLoader>;
 }

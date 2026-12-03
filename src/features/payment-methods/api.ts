@@ -28,14 +28,13 @@ export type MethodDraft = Omit<Method, 'id' | 'hasStatements' | 'cards'> & {
 export const methodsKey = (userId: string | null) => ['payment-methods', userId] as const;
 
 export async function fetchMethods(): Promise<Method[]> {
-  const [methods, cards, statements] = await Promise.all([
-    supabase.from('payment_methods').select('*').is('archived_at', null).order('created_at').order('name'),
+  const [methods, cards] = await Promise.all([
+    // Si tiene resúmenes lo cuenta la base, sin traerlos.
+    supabase.from('payment_methods').select('*, card_statements(count)').is('archived_at', null).order('created_at').order('name'),
     supabase.from('payment_cards').select('id, payment_method_id, holder_member_id, label, split_mode, assigned_member_id').is('archived_at', null).order('id'),
-    supabase.from('card_statements').select('payment_method_id'),
   ]);
   if (methods.error) throw methods.error;
   if (cards.error) throw cards.error;
-  if (statements.error) throw statements.error;
   return methods.data.map((m) => ({
     id: m.id,
     name: m.name,
@@ -45,7 +44,7 @@ export async function fetchMethods(): Promise<Method[]> {
     installments: m.allows_installments,
     closing: m.closing_rule as AnyDateRule | null,
     due: m.due_rule as AnyDateRule | null,
-    hasStatements: statements.data.some((s) => s.payment_method_id === m.id),
+    hasStatements: (m.card_statements[0]?.count ?? 0) > 0,
     cards: cards.data.filter((c) => c.payment_method_id === m.id).map((c) => ({ id: c.id, holderId: c.holder_member_id, label: c.label, splitMode: c.split_mode, assignedId: c.assigned_member_id })),
   }));
 }

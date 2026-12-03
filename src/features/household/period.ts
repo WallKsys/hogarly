@@ -9,7 +9,7 @@ export async function fetchPeriodSettings(): Promise<PeriodSettings> {
   const household = await supabase.from('households').select('period_rule, time_zone').single();
   if (household.error) throw household.error;
   const today = todayIn(household.data.time_zone);
-  const cycle = await supabase.from('billing_cycles').select('ends_on').lte('starts_on', today).gte('ends_on', today).maybeSingle();
+  const cycle = await supabase.rpc('current_period').single();
   if (cycle.error) throw cycle.error;
   return { rule: household.data.period_rule as DateRule, today, currentEndsOn: cycle.data?.ends_on ?? null };
 }
