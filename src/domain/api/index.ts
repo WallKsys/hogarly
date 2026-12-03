@@ -1,10 +1,12 @@
 // Contrato de la función `api`: la entrada y la salida de cada operación. Lo usan la app y la
 // función (Deno), por eso los imports llevan la extensión.
 import type { z } from 'zod';
+import { household } from './household.ts';
 import { profile } from './profile.ts';
 
 export const contract = {
   ...profile,
+  ...household,
 } satisfies { [op: string]: { input: z.ZodType; output: z.ZodType } };
 
 export type Op = keyof typeof contract;

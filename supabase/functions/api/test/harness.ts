@@ -57,6 +57,11 @@ export async function asMember<T>(userId: string, work: (ctx: Ctx) => Promise<T>
   return result!;
 }
 
+/** Prepara datos como `postgres` (sin RLS). Queda hasta el final de la prueba, que lo deshace. */
+export function asOwner<T>(work: (tx: postgres.TransactionSql) => Promise<T>): Promise<T> {
+  return work(testTx());
+}
+
 // Los mismos datos que tests.seed_home de pgTAP. Hogar 1: Ana (admin, abierta), Beto (privado),
 // Caro, Abuela sin conexión y fondo, ambos a cargo de Ana. Hogar 2: Zoe.
 export const ANA = '00000000-0000-0000-0000-0000000000a1';

@@ -4,12 +4,17 @@ import { z } from 'zod';
 import { contract, type Op, type Output } from '@/domain/api/index.ts';
 import { DomainError } from '@/domain/errors.ts';
 import type { Ctx } from '../db.ts';
+import { createHousehold, currentPeriod, setPeriodRule, updateHousehold } from './household.ts';
 import { setMyProfile } from './profile.ts';
 
 type OpInput<O extends Op> = z.output<(typeof contract)[O]['input']>;
 
 export const ops: { [O in Op]: (ctx: Ctx, input: OpInput<O>) => Promise<Output<O>> } = {
   setMyProfile,
+  createHousehold,
+  updateHousehold,
+  setPeriodRule,
+  currentPeriod,
 };
 
 export type Call = { [O in Op]: { op: O; input: OpInput<O> } }[Op];

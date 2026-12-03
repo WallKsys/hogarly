@@ -33,7 +33,7 @@ jest.mock('@/features/members/api', () => ({ ...jest.requireActual('@/features/m
 jest.mock('@/features/invitations/api', () => ({ ...jest.requireActual('@/features/invitations/api'), fetchMyInvitations: jest.fn(), acceptInvitation: jest.fn() }));
 jest.mock('@/features/household/period', () => ({
   ...jest.requireActual('@/features/household/period'),
-  fetchPeriodSettings: jest.fn(async () => ({ rule: { kind: 'day_of_month', day: 25 }, today: '2026-12-02', currentEndsOn: null })),
+  fetchPeriodSettings: jest.fn(async () => ({ rule: { kind: 'day_of_month', day: 25 }, today: '2026-12-02', currentEndsOn: '2026-12-24' })),
 }));
 jest.mock('@/features/payment-methods/api', () => ({ ...jest.requireActual('@/features/payment-methods/api'), fetchMethods: jest.fn() }));
 jest.mock('@/features/household/api', () => ({ fetchMyHouseholdId: jest.fn(), fetchHouseholdSummary: jest.fn(), createHousehold: jest.fn() }));
@@ -69,7 +69,7 @@ beforeEach(() => {
   invitations.mockResolvedValue([]);
   jest.mocked(fetchMembers).mockResolvedValue({ name: 'Casa', basis: 'equal', members: [] });
   jest.mocked(fetchHouseholdSummary).mockResolvedValue({
-    name: 'Casa de prueba', cycle: { starts_on: '2026-11-25', ends_on: '2026-12-24' }, members: [{ id: 'm1', display_name: 'Ana' }],
+    name: 'Casa de prueba', cycle: { startsOn: '2026-11-25', endsOn: '2026-12-24' }, members: [{ id: 'm1', display_name: 'Ana' }],
   });
 });
 
@@ -199,6 +199,12 @@ test('si falla la creación, se avisa y se puede reintentar', async () => {
   await press(es.onboarding.create);
   expect(await screen.findByText(es.onboarding.failed)).toBeTruthy();
   expect(screen.getByRole('button', { name: es.onboarding.create })).toBeEnabled();
+  // Pudo haberse creado y perderse la respuesta: el reintento manda el mismo id.
+  await press(es.onboarding.create);
+  await screen.findByText(es.onboarding.failed);
+  const [first, second] = jest.mocked(createHousehold).mock.calls.map(([draft]) => draft.id);
+  expect(first).toMatch(/^[0-9a-f-]{36}$/);
+  expect(second).toBe(first);
 });
 
 test('al volver a la app, el inicio se actualiza', async () => {

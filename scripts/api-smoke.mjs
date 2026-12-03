@@ -59,6 +59,9 @@ try {
   const saved = row?.display_name === 'Humo nuevo';
   if (!saved) failures++;
   console.log(`${saved ? 'ok  ' : 'FALLA'} quedó guardado: ${row?.display_name}`);
+  // Carga src/domain/cycles.ts y crea el período de hoy, que el hogar de prueba no tiene.
+  expectReply('currentPeriod', await call(`Bearer ${token(user)}`, { op: 'currentPeriod', input: {} }), 200,
+    (json) => json?.ok === true && json.result.startsOn <= json.result.today && json.result.today <= json.result.endsOn);
 } finally {
   await sql`delete from public.households where id = ${household}`;
   await fetch(`${env.API_URL}/auth/v1/admin/users/${user}`, { method: 'DELETE', headers: admin });

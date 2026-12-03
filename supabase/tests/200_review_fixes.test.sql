@@ -1,6 +1,6 @@
--- Lo que encontró la revisión de la fase 2: el período de hoy sin guardar nada, y nombres repetidos al editar.
+-- Lo que encontró la revisión de la fase 2: nombres repetidos al editar.
 begin;
-select plan(13);
+select plan(7);
 select tests.seed_home();
 create function pg_temp.m(k text) returns uuid language sql immutable as $$select (k || '000000-0000-0000-0000-000000000000')::uuid$$;
 create function pg_temp.u(k text) returns uuid language sql immutable as $$select ('00000000-0000-0000-0000-0000000000' || k)::uuid$$;
@@ -10,24 +10,8 @@ grant execute on all functions in schema pg_temp to authenticated, anon;
 create function pg_temp.r(k text) returns uuid language sql as $$select id from r where r.k = $1$$;
 grant execute on function pg_temp.r(text) to authenticated, anon;
 
--- El período de hoy
-insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000009e', 'nueva@example.test');
-select tests.as_user(pg_temp.u('9e'));
-select public.create_household('Nueva', 'ARS', 2::smallint, 'America/Argentina/Buenos_Aires', '{"kind":"day_of_month","day":1}',
-                               'private', 'equal', 'Caro', 1, '[]', array['Comida'], 'Efectivo');
--- Pasan 40 días sin que nadie guarde nada: el único período ya terminó.
-select tests.as_owner();
-update public.billing_cycles set starts_on = starts_on - 40, ends_on = ends_on - 40
- where household_id = (select household_id from public.household_members where user_id = pg_temp.u('9e'));
-select tests.as_user(pg_temp.u('9e'));
-select is((select count(*) from public.billing_cycles where current_date between starts_on and ends_on), 0::bigint, 'hoy no hay período guardado');
-select ok((select starts_on <= current_date and ends_on >= current_date from public.current_period()), 'el período de hoy aparece al pedirlo');
-select is((select count(*) from public.billing_cycles where current_date between starts_on and ends_on), 1::bigint, 'y queda guardado, uno solo');
-select is((select count(*) from public.current_period()), 1::bigint, 'pedirlo de nuevo no crea otro');
-select tests.as_user(null);
-select throws_ok($$select * from public.current_period()$$, '28000', null, 'sin sesión no');
-select tests.as_anon();
-select throws_ok($$select * from public.current_period()$$, '42501', null, 'ni anónimo');
+-- El período de hoy sin guardar nada pasó a `api` (currentPeriod): sus casos están en
+-- supabase/functions/api/ops/household.test.ts.
 
 -- Nombres repetidos al editar
 select tests.as_user(pg_temp.u('a1'));

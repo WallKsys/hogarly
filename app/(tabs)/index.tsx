@@ -34,7 +34,7 @@ export default function Home() {
       {summary.data && (
         <>
           <Label>{es.home.period}</Label>
-          <Help>{`${formatDate(summary.data.cycle.starts_on)} – ${formatDate(summary.data.cycle.ends_on)}`}</Help>
+          <Help>{`${formatDate(summary.data.cycle.startsOn)} – ${formatDate(summary.data.cycle.endsOn)}`}</Help>
           <Label>{es.home.members}</Label>
           {summary.data.members.map((member) => <Text key={member.id}>{member.display_name}</Text>)}
         </>

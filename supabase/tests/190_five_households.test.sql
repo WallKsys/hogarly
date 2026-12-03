@@ -1,12 +1,13 @@
 begin;
 select plan(25);
--- Los cinco hogares se arman solo con funciones públicas, como la app.
+-- Los cinco hogares se arman con las funciones públicas que siguen en SQL; crear el hogar y
+-- cambiar sus datos ya son de `api` (tests.create_household deja lo mismo que createHousehold).
 create function pg_temp.u(n int) returns uuid language sql immutable as $$select ('f1e00000-0000-0000-0000-0000000000' || lpad(n::text, 2, '0'))::uuid$$;
 create function pg_temp.me() returns uuid language sql stable as $$select id from public.household_members where user_id = (select auth.uid()) and status = 'active'$$;
 create function pg_temp.member(n int) returns uuid language sql stable as $$select id from public.household_members where user_id = pg_temp.u(n) and status = 'active'$$;
 create function pg_temp.crear(p_name text, basis public.split_basis default 'equal', mine numeric default 1, others jsonb default '[]',
   rule jsonb default '{"kind":"day_of_month","day":25}', vis public.visibility default 'open') returns uuid language sql as $$
-  select public.create_household(p_name, 'ARS', 2::smallint, 'America/Argentina/Buenos_Aires', rule, vis, basis, p_name, mine, others, array['Comida', 'Otros'], 'Efectivo')
+  select tests.create_household(p_name, rule, vis, basis, p_name, mine, others, array['Comida', 'Otros'])
 $$;
 create function pg_temp.cuenta(p_name text, payer uuid, mode public.split_mode default 'household_rule', off smallint default 0) returns uuid language sql as $$
   select public.save_payment_method(null, p_name, payer, mode, null, true, '{"kind":"week_of_month","week":"3","weekday":4}',
@@ -70,6 +71,7 @@ select is((select payer_member_id || '/' || (select count(*) from public.card_st
 -- 5. Una persona
 select tests.as_user(pg_temp.u(10));
 select lives_ok($$select tests.run($q$select pg_temp.crear('Cinco', vis => 'private')$q$)$$, 'hogar 5: se arma sin dividir nada');
+select tests.as_api(pg_temp.u(10));
 select lives_ok($$update public.households set settlement_enabled = false$$, 'hogar 5: apaga los saldos');
 select is((select count(*) || '/' || (select settlement_enabled from public.households) from public.household_members), '1/false', 'hogar 5: un solo miembro, sin saldos');
 

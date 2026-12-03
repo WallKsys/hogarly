@@ -1,8 +1,8 @@
-import { draftErrors, toRpcParams, type Draft } from '@/features/household/onboarding';
+import { draftErrors, toInput, type Draft } from '@/features/household/onboarding';
 import { es } from '@/i18n/es';
 
 const draft: Draft = {
-  name: 'Casa', currencyCode: 'ARS', timeZone: 'America/Argentina/Buenos_Aires',
+  id: '6f1c2e0a-8a9b-4c3d-9e8f-0a1b2c3d4e5f', name: 'Casa', currencyCode: 'ARS', timeZone: 'America/Argentina/Buenos_Aires',
   periodRule: { kind: 'day_of_month', day: 25 }, visibility: 'open', displayName: 'Ana',
   basis: 'equal', myValue: 1, unconnected: [],
 };
@@ -34,26 +34,26 @@ test('70 + 30 es válido', () =>
   expect(draftErrors({ ...draft, basis: 'percentage', myValue: 7000, unconnected: [abuela(3000)] })).toEqual({}));
 
 test('los porcentajes salen con dos decimales', () => {
-  const params = toRpcParams({ ...draft, basis: 'percentage', myValue: 6667, unconnected: [abuela(3333)] });
-  expect(params.p_my_weight).toBe(66.67);
-  expect(params.p_unconnected).toEqual([{ display_name: 'Abuela', split_weight: 33.33 }]);
+  const input = toInput({ ...draft, basis: 'percentage', myValue: 6667, unconnected: [abuela(3333)] });
+  expect(input.myWeight).toBe(66.67);
+  expect(input.unconnected).toEqual([{ displayName: 'Abuela', splitWeight: 33.33 }]);
 });
 
-test('en partes iguales van 1 o 0, y los nombres sin espacios de más', () => {
-  const params = toRpcParams({ ...draft, name: ' Casa ', unconnected: [{ displayName: ' Abuela ', value: 0 }] });
-  expect(params).toMatchObject({
-    p_name: 'Casa', p_my_weight: 1, p_split_basis: 'equal', p_default_visibility: 'open', p_display_name: 'Ana',
-    p_time_zone: 'America/Argentina/Buenos_Aires', p_period_rule: { kind: 'day_of_month', day: 25 },
-    p_unconnected: [{ display_name: 'Abuela', split_weight: 0 }],
-    p_categories: [...es.defaults.categories], p_cash_name: es.defaults.cashMethodName,
+test('va el id del borrador, en partes iguales 1 o 0, y los nombres sin espacios de más', () => {
+  const input = toInput({ ...draft, name: ' Casa ', unconnected: [{ displayName: ' Abuela ', value: 0 }] });
+  expect(input).toEqual({
+    id: draft.id, name: 'Casa', currencyCode: 'ARS', currencyExponent: 2, myWeight: 1, splitBasis: 'equal',
+    defaultVisibility: 'open', displayName: 'Ana', timeZone: 'America/Argentina/Buenos_Aires',
+    periodRule: { kind: 'day_of_month', day: 25 }, unconnected: [{ displayName: 'Abuela', splitWeight: 0 }],
+    categories: [...es.defaults.categories], cashName: es.defaults.cashMethodName,
   });
 });
 
 test.each([['ARS', 2], ['CLP', 0], ['KWD', 3]])('%s tiene %d decimales', (currencyCode, exponent) =>
-  expect(toRpcParams({ ...draft, currencyCode }).p_currency_exponent).toBe(exponent));
+  expect(toInput({ ...draft, currencyCode }).currencyExponent).toBe(exponent));
 
 test('los decimales no dependen del Intl del celular', () => {
   const intl = jest.spyOn(Intl, 'NumberFormat').mockImplementation(() => ({ resolvedOptions: () => ({}) }) as never);
-  expect(toRpcParams({ ...draft, currencyCode: 'CLP' }).p_currency_exponent).toBe(0);
+  expect(toInput({ ...draft, currencyCode: 'CLP' }).currencyExponent).toBe(0);
   intl.mockRestore();
 });
