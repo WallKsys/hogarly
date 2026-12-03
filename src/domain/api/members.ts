@@ -39,6 +39,19 @@ export const members = {
     input: z.strictObject({ id: z.guid(), guardianId: z.guid(), archive: z.boolean() }),
     output: z.null(),
   },
+  /**
+   * Salir del propio hogar. El único registrado lo borra entero y confirma escribiendo su nombre
+   * (`confirmName`). Un único administrador nombra antes a otros registrados (`successors`);
+   * responde por sus pagos el primer administrador que queda. `archive`: como en deactivateMember.
+   */
+  leaveHousehold: {
+    input: z.strictObject({
+      confirmName: z.string().trim().max(60).optional(),
+      successors: z.array(z.guid()).max(50),
+      archive: z.boolean(),
+    }),
+    output: z.null(),
+  },
   /** El fondo común. Si estuvo y se apagó, vuelve el mismo. */
   enableFund: {
     input: z.strictObject({ name, guardianId: z.guid() }),

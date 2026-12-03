@@ -4,6 +4,7 @@ import type { Member } from '@/domain/permissions';
 import { useSession } from '@/features/auth/SessionProvider';
 import { createInvitation, fetchInvitations, invitationsKey, revokeInvitation, type Invitation } from '@/features/invitations/api';
 import { useMembers } from '@/features/members/useMembers';
+import { ApiError } from '@/lib/api';
 import { es } from '@/i18n/es';
 import { formatDate } from '@/i18n/format';
 import { Button, Chips, ErrorText, Field, Help, InfoRow, Label, LinkButton, Screen } from '@/ui/controls';
@@ -24,7 +25,7 @@ function InviteForm({ claimable }: { claimable: Member[] }) {
     setEmail('');
     setMemberId(NOBODY);
   });
-  const repeated = (send.error as { code?: string } | null)?.code === '23505';
+  const repeated = send.error instanceof ApiError && send.error.key === 'already_exists';
   return (
     <>
       <Field label={es.invitations.email} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />

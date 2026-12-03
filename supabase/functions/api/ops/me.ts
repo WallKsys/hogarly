@@ -16,3 +16,20 @@ export async function admin(tx: Ctx['tx']): Promise<Me> {
   if (caller.role !== 'admin') throw new DomainError('no_permission');
   return caller;
 }
+
+/**
+ * Quien llama, con el hogar bloqueado: para roles, responsables, salidas y reclamos de perfiles.
+ * El rol y los miembros se miran después del bloqueo, así dos administradores que se quitan el rol
+ * a la vez se ordenan y nadie queda a cargo de alguien que salió mientras tanto.
+ */
+export async function lockedCaller(tx: Ctx['tx']): Promise<Me> {
+  const { householdId } = await me(tx);
+  await tx`select 1 from public.households where id = ${householdId} for update`;
+  return me(tx);
+}
+
+export async function lockedAdmin(tx: Ctx['tx']): Promise<Me> {
+  const caller = await lockedCaller(tx);
+  if (caller.role !== 'admin') throw new DomainError('no_permission');
+  return caller;
+}

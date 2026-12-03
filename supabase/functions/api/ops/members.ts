@@ -8,7 +8,7 @@ import { canBeGuardian, canDropRole, exitBlockers, type Member } from '@/domain/
 import type { SplitBasis } from '@/domain/split.ts';
 import { initialWeight, planSplitChange } from '@/domain/splitChange.ts';
 import type { Ctx } from '../db.ts';
-import { admin, me, type Me } from './me.ts';
+import { admin, lockedAdmin, lockedCaller } from './me.ts';
 
 type Tx = Ctx['tx'];
 type In<O extends keyof typeof contract> = z.output<(typeof contract)[O]['input']>;
@@ -43,23 +43,6 @@ function guardian(all: Row[], id: string, need: { admin: boolean }): Row {
   if (!found) throw new DomainError('not_found');
   if (!found.active || !canBeGuardian(found, need)) throw rule('guardian_invalid');
   return found;
-}
-
-/**
- * Quien llama, con el hogar bloqueado: para roles, responsables y salidas. El rol y los miembros
- * se miran después del bloqueo, así dos administradores que se quitan el rol a la vez se ordenan
- * y nadie queda a cargo de alguien que salió mientras tanto.
- */
-async function lockedCaller(tx: Tx): Promise<Me> {
-  const { householdId } = await me(tx);
-  await tx`select 1 from public.households where id = ${householdId} for update`;
-  return me(tx);
-}
-
-async function lockedAdmin(tx: Tx): Promise<Me> {
-  const caller = await lockedCaller(tx);
-  if (caller.role !== 'admin') throw new DomainError('no_permission');
-  return caller;
 }
 
 export async function addUnconnectedMember({ tx }: Ctx, input: In<'addUnconnectedMember'>): Promise<Out<'addUnconnectedMember'>> {
@@ -119,18 +102,54 @@ export async function setHouseholdSplit({ tx }: Ctx, input: In<'setHouseholdSpli
 
 /** Uno mismo puede salir; un administrador puede sacar a otro. Pierde el acceso en el momento. */
 export async function deactivateMember(ctx: Ctx, input: In<'deactivateMember'>): Promise<null> {
+  const caller = await lockedCaller(ctx.tx);
+  if (input.id !== caller.memberId && caller.role !== 'admin') throw new DomainError('no_permission');
+  const all = await householdMembers(ctx.tx, caller.householdId);
+  await exit(ctx, caller.householdId, all, activeMember(all, input.id), input.guardianId, input.archive);
+  return null;
+}
+
+/**
+ * Salir del propio hogar. El único registrado lo borra entero (con todo lo que tiene) si escribe
+ * bien su nombre. Si no, los sucesores pasan a administrar y el primer administrador que queda
+ * responde por sus pagos; después, lo mismo que deactivateMember.
+ */
+export async function leaveHousehold(ctx: Ctx, input: In<'leaveHousehold'>): Promise<null> {
   const { tx } = ctx;
   const caller = await lockedCaller(tx);
-  if (input.id !== caller.memberId && caller.role !== 'admin') throw new DomainError('no_permission');
-  const all = await householdMembers(tx, caller.householdId);
-  const member = activeMember(all, input.id);
-  const [blocker] = exitBlockers(member, all.filter((m) => m.active), await splitBasis(tx, caller.householdId));
+  let all = await householdMembers(tx, caller.householdId);
+  if (!all.some((m) => m.active && m.userId !== null && m.id !== caller.memberId)) {
+    const [home] = await tx<{ name: string }[]>`select name from public.households where id = ${caller.householdId}`;
+    if (input.confirmName !== home!.name.trim()) throw rule('name_mismatch');
+    // La base lo vuelve a exigir (households_api_delete): si no borró nada, no se dice que salió.
+    const deleted = await tx`delete from public.households where id = ${caller.householdId}`;
+    if (deleted.count !== 1) throw new DomainError('unexpected');
+    return null;
+  }
+  if (input.successors.length > 0) {
+    if (caller.role !== 'admin') throw new DomainError('no_permission');
+    for (const id of input.successors) {
+      const successor = all.find((m) => m.id === id);
+      if (!successor) throw new DomainError('not_found');
+      if (!successor.active || successor.userId === null || successor.id === caller.memberId) throw rule('successor_invalid');
+    }
+    await tx`update public.household_members set role = 'admin' where id = any(${input.successors}::uuid[])`;
+    all = await householdMembers(tx, caller.householdId);
+  }
+  const heir = all.find((m) => m.active && m.role === 'admin' && m.id !== caller.memberId);
+  if (!heir) throw rule('needs_admin');
+  await exit(ctx, caller.householdId, all, activeMember(all, caller.memberId), heir.id, input.archive);
+  return null;
+}
+
+/** Lo que frena una salida, y la salida. `guardianId` (un administrador) responde por sus pagos. */
+async function exit(ctx: Ctx, householdId: string, all: Row[], member: Row, guardianId: string, archive: boolean): Promise<void> {
+  const [blocker] = exitBlockers(member, all.filter((m) => m.active), await splitBasis(ctx.tx, householdId));
   if (blocker) throw rule(blocker);
   // Nadie responde por sus propios pagos al salir.
-  if (guardian(all, input.guardianId, { admin: true }).id === member.id) throw rule('guardian_invalid');
-  if (!input.archive && await hasResources(tx, member.id)) throw rule('has_resources');
-  await leave(ctx, caller.householdId, member.id, input.guardianId);
-  return null;
+  if (guardian(all, guardianId, { admin: true }).id === member.id) throw rule('guardian_invalid');
+  if (!archive && await hasResources(ctx.tx, member.id)) throw rule('has_resources');
+  await leave(ctx, householdId, member.id, guardianId);
 }
 
 async function hasResources(tx: Tx, memberId: string): Promise<boolean> {

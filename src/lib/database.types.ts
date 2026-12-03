@@ -103,7 +103,7 @@ isOneToOne: false
                   }
                   ComputedFields: never
                   Insert: {
-                    "accepted_at"?: string | null,"created_at"?: string,"created_by_member_id": string,"email": string,"expires_at"?: string,"household_id": string,"id"?: string,"member_id"?: string | null,"revoked_at"?: string | null,"role"?: Database["public"]['Enums']["member_role"]
+                    "accepted_at"?: string | null,"created_at"?: string,"created_by_member_id"?: string,"email": string,"expires_at"?: string,"household_id": string,"id"?: string,"member_id"?: string | null,"revoked_at"?: string | null,"role"?: Database["public"]['Enums']["member_role"]
                   }
                   Update: {
                     "accepted_at"?: string | null,"created_at"?: string,"created_by_member_id"?: string,"email"?: string,"expires_at"?: string,"household_id"?: string,"id"?: string,"member_id"?: string | null,"revoked_at"?: string | null,"role"?: Database["public"]['Enums']["member_role"]
@@ -573,10 +573,7 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "accept_invitation":
-{ Args: { "p_invitation": string }; Returns: string
-                           },
-"archive_card":
+            "archive_card":
 { Args: { "p_id": string }; Returns: undefined
                            },
 "archive_payment_method":
@@ -584,12 +581,6 @@ isOneToOne: false
                            },
 "confirm_statement":
 { Args: { "p_statement": string }; Returns: undefined
-                           },
-"create_invitation":
-{ Args: { "p_email": string,"p_member": string,"p_role": Database["public"]['Enums']["member_role"] }; Returns: string
-                           },
-"leave_household":
-{ Args: { "p_archive": boolean,"p_confirm_name": string,"p_successors": (string)[] }; Returns: undefined
                            },
 "my_balances":
 { Args: { "p_member"?: string }; Returns: {
@@ -603,9 +594,6 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "household_name": string,"id": string,"invited_by": string
             }[]
-                           },
-"revoke_invitation":
-{ Args: { "p_invitation": string }; Returns: undefined
                            },
 "save_card":
 { Args: { "p_assigned": string,"p_holder": string,"p_id": string,"p_label": string,"p_method": string,"p_split_mode": Database["public"]['Enums']["split_mode"] }; Returns: string

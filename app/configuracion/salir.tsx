@@ -78,7 +78,7 @@ function Leave({ household, me }: { household: Household; me: Member }) {
       <Button
         label={es.leave.leave}
         disabled={leave.isPending || (needsSuccessor && chosen.length === 0)}
-        onPress={() => leave.mutate({ confirmName: null, successors: needsSuccessor ? chosen : [], archive: true })}
+        onPress={() => leave.mutate({ successors: needsSuccessor ? chosen : [], archive: true })}
       />
     </>
   );

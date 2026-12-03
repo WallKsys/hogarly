@@ -309,3 +309,69 @@ describe('enableFund', () => {
     expect(await failure(call(ANA, 'enableFund', { name: 'Pozo', guardianId: abuela }))).toEqual({ key: 'rule', reason: 'guardian_invalid' });
   });
 });
+
+describe('leaveHousehold', () => {
+  const leave = (input: { confirmName?: string; successors?: string[]; archive?: boolean }) =>
+    ({ successors: [], archive: false, ...input });
+  const OURS = [CASA, m('20')];
+  const homes = () => asOwner((tx) => tx`select name from public.households where id = any(${OURS}::uuid[]) order by name`);
+
+  test('el único registrado borra el hogar solo si escribe su nombre', async () => {
+    await asOwner((tx) => tx`insert into public.household_invitations (household_id, email, created_by_member_id)
+                             values (${m('20')}, 'alguien@example.test', ${zoe})`);
+    await asMember(ZOE, async (ctx) => {
+      expect(await fails(ctx, 'leaveHousehold', leave({ confirmName: 'otra cosa' }))).toEqual({ key: 'rule', reason: 'name_mismatch' });
+      expect(await fails(ctx, 'leaveHousehold', leave({}))).toEqual({ key: 'rule', reason: 'name_mismatch' });
+      expect(await run(ctx, 'leaveHousehold', leave({ confirmName: ' Otra ' }))).toBeNull();
+      expect(await fails(ctx, 'currentPeriod', {})).toEqual({ key: 'no_household' });
+      await ctx.tx`set local role postgres`;
+      expect(await ctx.tx`select name from public.households where id = any(${OURS}::uuid[])`).toEqual([{ name: 'Casa' }]);
+      expect(await ctx.tx`select 1 from public.household_invitations where household_id = ${m('20')}`).toEqual([]);
+    });
+    expect(await homes()).toEqual([{ name: 'Casa' }, { name: 'Otra' }]);
+  });
+
+  test('un miembro común sale sin nombrar a nadie; responde por sus pagos la administradora', async () => {
+    expect(await failure(call(BETO, 'leaveHousehold', leave({ successors: [caro] })))).toEqual({ key: 'no_permission' });
+    const gone = await asMember(BETO, async (ctx) => {
+      expect(await run(ctx, 'leaveHousehold', leave({ archive: true }))).toBeNull();
+      await ctx.tx`set local role postgres`;
+      return byName(ctx, 'Beto');
+    });
+    expect(gone).toMatchObject({ status: 'inactive', guardian: ana, role: 'member', weight: 0, left: true });
+  });
+
+  describe('la única administradora', () => {
+    // Antes, Ana deja de tener a alguien a cargo: Abuela y el fondo pasan a Beto.
+    beforeEach(() => asOwner((tx) => tx`update public.household_members set guardian_member_id = ${beto} where id in (${abuela}, ${fondo})`));
+
+    test('tiene que nombrar a otro registrado activo de su hogar', async () => {
+      await asMember(ANA, async (ctx) => {
+        expect(await fails(ctx, 'leaveHousehold', leave({ archive: true }))).toEqual({ key: 'rule', reason: 'needs_admin' });
+        for (const successor of [fondo, abuela, ana]) {
+          expect(await fails(ctx, 'leaveHousehold', leave({ successors: [successor], archive: true })))
+            .toEqual({ key: 'rule', reason: 'successor_invalid' });
+        }
+        expect(await fails(ctx, 'leaveHousehold', leave({ successors: [zoe], archive: true }))).toEqual({ key: 'not_found' });
+      });
+    });
+
+    test('con recursos y sin confirmar no sale, y nadie cambia de rol', async () => {
+      await asOwner((tx) => tx`insert into public.payment_methods (household_id, name, payer_member_id) values (${CASA}, 'De Ana', ${ana})`);
+      expect(await failure(call(ANA, 'leaveHousehold', leave({ successors: [beto] })))).toEqual({ key: 'rule', reason: 'has_resources' });
+      const admins = await asOwner((tx) => tx`select display_name from public.household_members where role = 'admin' and household_id = ${CASA}`);
+      expect(admins).toEqual([{ display_name: 'Ana' }]);
+    });
+
+    test('con dos sucesores y confirmado, sale: quedan los dos y el primero responde por sus pagos', async () => {
+      const all = await asMember(ANA, async (ctx) => {
+        expect(await run(ctx, 'leaveHousehold', leave({ successors: [caro, beto], archive: true }))).toBeNull();
+        expect(await ctx.tx`select id from public.households`).toEqual([]);
+        await ctx.tx`set local role postgres`;
+        return members(ctx);
+      });
+      expect(all.filter((row) => row.role === 'admin').map((row) => row.name).sort()).toEqual(['Beto', 'Caro']);
+      expect(all.find((row) => row.name === 'Ana')).toMatchObject({ status: 'inactive', guardian: beto, role: 'member' });
+    });
+  });
+});

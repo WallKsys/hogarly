@@ -1,8 +1,8 @@
 begin;
 select plan(26);
 -- Los cinco hogares se arman con las funciones públicas que siguen en SQL; crear el hogar, cambiar
--- sus datos, el reparto y el fondo ya son de `api` (tests.create_household deja lo mismo que
--- createHousehold; lo demás se escribe como hogarly_api).
+-- sus datos, el reparto, el fondo y las invitaciones ya son de `api` (tests.create_household deja lo
+-- mismo que createHousehold; lo demás se escribe como hogarly_api, con sus políticas).
 create function pg_temp.u(n int) returns uuid language sql immutable as $$select ('f1e00000-0000-0000-0000-0000000000' || lpad(n::text, 2, '0'))::uuid$$;
 create function pg_temp.me() returns uuid language sql stable as $$select id from public.household_members where user_id = (select auth.uid()) and status = 'active'$$;
 create function pg_temp.member(n int) returns uuid language sql stable as $$select id from public.household_members where user_id = pg_temp.u(n) and status = 'active'$$;
@@ -14,12 +14,28 @@ create function pg_temp.cuenta(p_name text, payer uuid, mode public.split_mode d
   select public.save_payment_method(null, p_name, payer, mode, null, true, '{"kind":"week_of_month","week":"3","weekday":4}',
     '{"kind":"week_of_month","week":"1","weekday":3}', current_date + 3, off)
 $$;
-create function pg_temp.entrar(n int) returns void language plpgsql as $$
+-- Como createInvitation: quien administra invita; quién invitó lo pone la base.
+create function pg_temp.invitar(n int, p_role public.member_role) returns void language plpgsql as $$
+declare me uuid := auth.uid();
 begin
-  perform tests.as_user(pg_temp.u(n));
-  perform public.accept_invitation((select id from public.preview_invitation()));
+  perform tests.as_api(me);
+  insert into public.household_invitations (household_id, email, role) values (private.my_household_id(), 'cinco' || n || '@example.test', p_role);
+  perform tests.as_user(me);
 end $$;
-grant execute on all functions in schema pg_temp to authenticated, anon;
+-- Como acceptInvitation: sin hogar, bloquea el de su invitación, entra con su rol y la marca usada.
+create function pg_temp.entrar(n int) returns void language plpgsql as $$
+declare inv public.household_invitations;
+begin
+  perform tests.as_api(pg_temp.u(n));
+  select * into inv from public.household_invitations;
+  perform 1 from public.households where id = inv.household_id for update;
+  insert into public.household_members (household_id, user_id, display_name, role, visibility, split_weight)
+  select inv.household_id, auth.uid(), 'cinco' || n, inv.role, h.default_visibility, case h.split_basis when 'percentage' then 0 else 1 end
+    from public.households h where h.id = inv.household_id;
+  update public.household_invitations set accepted_at = now() where id = inv.id;
+  perform tests.as_user(pg_temp.u(n));
+end $$;
+grant execute on all functions in schema pg_temp to authenticated, anon, hogarly_api;
 create temp table r (k text, id uuid);
 grant all on r to authenticated;
 insert into auth.users (id, email, email_confirmed_at)
@@ -29,7 +45,7 @@ do $$ begin perform tests.google(pg_temp.u(n)) from generate_series(1, 10) n; en
 -- 1. Pareja con tarjetas y adicionales
 select tests.as_user(pg_temp.u(1));
 select lives_ok($$select pg_temp.crear('Uno')$$, 'hogar 1: lo crea');
-select lives_ok($$select public.create_invitation('cinco2@example.test', 'member', null)$$, 'hogar 1: invita');
+select lives_ok($$select pg_temp.invitar(2, 'member')$$, 'hogar 1: invita');
 select lives_ok($$select pg_temp.entrar(2)$$, 'hogar 1: entra la otra persona');
 select tests.as_user(pg_temp.u(1));
 select lives_ok($$insert into r select 'cuenta', pg_temp.cuenta('Cuenta', pg_temp.me()); insert into r select 'usa', pg_temp.cuenta('De quien la usa', pg_temp.me(), 'assigned_to_member', 1::smallint)$$, 'hogar 1: dos cuentas');
@@ -44,7 +60,7 @@ select is((select max(c.seq) - min(c.seq) from public.billing_cycles c join publ
 -- 2. Pareja según ingresos
 select tests.as_user(pg_temp.u(3));
 select lives_ok($$select tests.run($q$select pg_temp.crear('Dos', 'percentage', 100)$q$)$$, 'hogar 2: lo crea con porcentajes, sola');
-select lives_ok($$select tests.run($q$select public.create_invitation('cinco4@example.test', 'admin', null); select pg_temp.entrar(4)$q$)$$, 'hogar 2: entra la otra persona');
+select lives_ok($$select tests.run($q$select pg_temp.invitar(4, 'admin'); select pg_temp.entrar(4)$q$)$$, 'hogar 2: entra la otra persona');
 select tests.as_user(pg_temp.u(4));
 -- El reparto ya no es una función SQL: lo cambia `api` (setHouseholdSplit) como hogarly_api.
 select tests.as_api(pg_temp.u(4));
@@ -54,7 +70,7 @@ select is((select split_weight from public.household_members where id = pg_temp.
 
 -- 3. Tres roommates
 select tests.as_user(pg_temp.u(5));
-select lives_ok($$select tests.run($q$select pg_temp.crear('Tres'); select public.create_invitation('cinco6@example.test', 'member', null); select public.create_invitation('cinco7@example.test', 'member', null)$q$)$$, 'hogar 3: lo crea e invita a dos');
+select lives_ok($$select tests.run($q$select pg_temp.crear('Tres'); select pg_temp.invitar(6, 'member'); select pg_temp.invitar(7, 'member')$q$)$$, 'hogar 3: lo crea e invita a dos');
 -- El perfil ya no es una función SQL: lo cambia `api` como hogarly_api con la identidad de quien llama.
 select lives_ok($$select tests.run($q$select pg_temp.entrar(6); select pg_temp.entrar(7); select tests.as_api(pg_temp.u(7));
   update public.household_members set display_name = 'Siete', visibility = 'private' where user_id = (select auth.uid())$q$)$$, 'hogar 3: entran y una es privada');
@@ -64,7 +80,7 @@ select is((select count(distinct payer_member_id) || '/' || (select count(*) fro
 
 -- 4. Familia con cuenta conjunta
 select tests.as_user(pg_temp.u(8));
-select lives_ok($$select tests.run($q$select pg_temp.crear('Cuatro', others => '[{"display_name":"Hijo","split_weight":0}]'); select public.create_invitation('cinco9@example.test', 'admin', null); select pg_temp.entrar(9)$q$)$$, 'hogar 4: con un hijo sin conexión');
+select lives_ok($$select tests.run($q$select pg_temp.crear('Cuatro', others => '[{"display_name":"Hijo","split_weight":0}]'); select pg_temp.invitar(9, 'admin'); select pg_temp.entrar(9)$q$)$$, 'hogar 4: con un hijo sin conexión');
 select tests.as_user(pg_temp.u(9));
 -- El fondo, como lo crea enableFund de `api`.
 select tests.as_api(pg_temp.u(9));

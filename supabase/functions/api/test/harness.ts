@@ -69,6 +69,16 @@ export const BETO = '00000000-0000-0000-0000-0000000000b1';
 export const ZOE = '00000000-0000-0000-0000-0000000000f1';
 export const NOBODY = '00000000-0000-0000-0000-0000000000ff';
 
+/** Un usuario con su cuenta de Google (como tests.google de pgTAP): el email que vale para invitar. */
+export async function googleUser(id: string, email: string, { verified = true } = {}): Promise<void> {
+  const tx = testTx();
+  await tx`insert into auth.users (id, email) values (${id}, ${email}) on conflict (id) do nothing`;
+  await tx`
+    insert into auth.identities (provider_id, user_id, provider, identity_data)
+    values (${`google-${id}`}, ${id}, 'google', ${tx.json({ sub: `google-${id}`, email, email_verified: verified })})
+    on conflict (provider_id, provider) do update set identity_data = excluded.identity_data`;
+}
+
 export async function seedHome(): Promise<void> {
   const tx = testTx();
   await tx`

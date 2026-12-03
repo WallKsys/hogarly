@@ -6,6 +6,7 @@ import { useSession } from '@/features/auth/SessionProvider';
 import { createInvitation, fetchInvitations, leaveHousehold, revokeInvitation } from '@/features/invitations/api';
 import { fetchMemberResources, fetchMembers } from '@/features/members/api';
 import { es } from '@/i18n/es';
+import { ApiError } from '@/lib/api';
 import { renderScreen } from '@/test/renderScreen';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
@@ -43,7 +44,7 @@ test('invita con rol y perfil a reclamar', async () => {
 });
 
 test('un email repetido se explica y no se pierde lo escrito', async () => {
-  jest.mocked(createInvitation).mockRejectedValue({ code: '23505' });
+  jest.mocked(createInvitation).mockRejectedValue(new ApiError('already_exists'));
   await renderScreen(Invitaciones);
   await fireEvent.changeText(await screen.findByLabelText(es.invitations.email), 'dani@example.test');
   await press(es.invitations.send);
@@ -95,7 +96,7 @@ test('con un solo registrado más, ya viene elegido como administrador', async (
   await renderScreen(Salir);
   expect(await screen.findByText(es.leave.willAdminister('Beto'))).toBeTruthy();
   await press(es.leave.leave);
-  expect(jest.mocked(leaveHousehold).mock.calls[0]?.[0]).toEqual({ confirmName: null, successors: ['beto'], archive: true });
+  expect(jest.mocked(leaveHousehold).mock.calls[0]?.[0]).toEqual({ successors: ['beto'], archive: true });
 });
 
 test('con varios, hay que elegir al menos uno', async () => {
@@ -104,14 +105,14 @@ test('con varios, hay que elegir al menos uno', async () => {
   expect(await screen.findByRole('button', { name: es.leave.leave })).toBeDisabled();
   await fireEvent.press(screen.getByRole('checkbox', { name: 'Caro' }));
   await press(es.leave.leave);
-  expect(jest.mocked(leaveHousehold).mock.calls[0]?.[0]).toEqual({ confirmName: null, successors: ['caro'], archive: true });
+  expect(jest.mocked(leaveHousehold).mock.calls[0]?.[0]).toEqual({ successors: ['caro'], archive: true });
 });
 
 test('si ya hay otro administrador, no pide sucesor', async () => {
   household([ana, { ...beto, role: 'admin' }]);
   await renderScreen(Salir);
   await press(es.leave.leave);
-  expect(jest.mocked(leaveHousehold).mock.calls[0]?.[0]).toEqual({ confirmName: null, successors: [], archive: true });
+  expect(jest.mocked(leaveHousehold).mock.calls[0]?.[0]).toEqual({ successors: [], archive: true });
 });
 
 test('con alguien a cargo, explica qué falta', async () => {
