@@ -28,6 +28,8 @@ Leído el 2026-12-02.
 - El identificador web va en Supabase y en `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`.
 - En el proyecto remoto hay que **apagar el registro por email** desde el panel: `config.jsonc` solo vale para el entorno local y `db push` no lo aplica.
 - "Skip nonce check" queda apagado. Se prende solo si el ingreso falla por eso en el celular.
+- **Sin nonce:** la versión gratuita de `@react-native-google-signin/google-signin` no deja mandar uno (es de la versión paga). Sin él, quien robara un token de Google de esta app podría reusarlo para entrar hasta que vence (una hora como máximo). Para robarlo tendría que leerlo del celular o de la conexión, que va cifrada.
+- Los respaldos de Android están apagados (`allowBackup: false`): la sesión no viaja a la nube ni se restaura en otro celular.
 
 ## Prueba de la fase 1
 
