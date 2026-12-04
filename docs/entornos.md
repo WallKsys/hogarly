@@ -92,10 +92,15 @@ Arreglos de la revisión (PR 3), el 2026-12-03, en el celular de A salvo el 24:
 
 ## Fase 3a: cómo poner la API en el remoto
 
-En orden. Los scripts que piden algo lo piden sin mostrarlo: correrlos en una terminal (si se corren con `!` desde Claude Code y no pueden leer, lo avisan y no hacen nada).
+En orden, en una terminal (con `!` desde Claude Code los scripts no pueden esperar ni pedir nada: lo avisan y no hacen nada).
 
 1. Migraciones: `npx supabase db push --dry-run`, y con el visto bueno, `npx supabase db push`.
-2. Contraseña de la API: `scripts/api-password.sh --dry-run` (muestra los pasos, no se conecta) y después `scripts/api-password.sh`. Pide la conexión de `postgres` (la URL entera o solo su contraseña, del gestor de contraseñas). Genera una contraseña nueva para `hogarly_api`, la asigna, prueba entrar con ella por el pooler de transacciones y la guarda en el secreto `API_DB_URL`. No la muestra ni la guarda en ningún archivo: si hace falta otra, se vuelve a correr.
+2. Contraseña de la API: `scripts/api-password.sh --dry-run` (muestra los pasos, no genera nada) y después `scripts/api-password.sh`. No usa la contraseña de `postgres` ni se conecta a la base:
+   1. Genera una contraseña nueva para `hogarly_api` y copia al portapapeles un SQL con su verificador (un hash, no la contraseña).
+   2. Pegarlo en el panel → SQL Editor y correrlo. Si el rol no existe o tiene más permisos de los que debe, el SQL da error y no cambia nada (cortar el script con Ctrl+C).
+   3. Con "Success. No rows returned", volver a la terminal y apretar Enter: guarda el secreto `API_DB_URL` (pooler de transacciones, con `sslmode=require`).
+
+   La contraseña no se muestra ni queda en ningún archivo: si hace falta otra, se vuelve a correr.
 3. Función: `npx supabase functions deploy api`.
-4. Prueba: `npm run api:smoke:remote`. Pide la clave anon (o publishable) y la service_role (o secret) del panel (Settings → API Keys); también las toma de `SMOKE_ANON_KEY` y `SMOKE_SERVICE_KEY`. Crea una cuenta `smoke-…@example.test`, prueba la función con una sesión ES256 de verdad y al final borra la cuenta y su hogar.
+4. Prueba: `npm run api:smoke:remote`. Es la que comprueba que la función entra a la base con la contraseña nueva. Pide la clave anon (o publishable) y la service_role (o secret) del panel (Settings → API Keys) sin mostrarlas: pegarlas ahí y no como `SMOKE_SERVICE_KEY=… npm run …`, que queda en el historial de la terminal. Crea una cuenta `smoke-…@example.test`, prueba la función con una sesión ES256 de verdad y al final borra la cuenta y su hogar.
 5. Panel: Realtime → apagar el acceso a canales públicos. Security Advisor: anotar acá lo que marque.

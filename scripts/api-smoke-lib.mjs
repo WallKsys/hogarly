@@ -27,15 +27,23 @@ async function json(response) {
 export async function runSmoke({ url, anonKey, serviceKey, expectAlg, label }) {
   const admin = adminHeaders(serviceKey);
   let failures = 0;
+  let aborted = false;
   const report = (ok, name, detail) => {
     if (!ok) failures++;
     console.log(`${ok ? 'ok  ' : 'FALLA'} ${name}${detail ? `: ${detail}` : ''}`);
   };
 
+  // La llamada en curso: la limpieza la espera, para no borrar antes de que un createHousehold termine.
+  let inflight = Promise.resolve();
+  const track = (promise) => { inflight = promise.catch(() => {}); return promise; };
+
   async function call(authorization, body) {
+    if (aborted) throw new Error('prueba cortada');
     const headers = { apikey: anonKey, 'Content-Type': 'application/json', ...(authorization ? { Authorization: authorization } : {}) };
-    const response = await fetch(`${url}/functions/v1/api`, { method: 'POST', headers, body: JSON.stringify(body) });
-    return { status: response.status, json: await json(response) };
+    return track((async () => {
+      const response = await fetch(`${url}/functions/v1/api`, { method: 'POST', headers, body: JSON.stringify(body) });
+      return { status: response.status, json: await json(response) };
+    })());
   }
   const show = (reply) => `${reply.status} ${JSON.stringify(reply.json).slice(0, 160)}`;
   const expectReply = (name, reply, status, check) => report(reply.status === status && check(reply.json), name, show(reply));
@@ -57,29 +65,50 @@ export async function runSmoke({ url, anonKey, serviceKey, expectAlg, label }) {
   const household = randomUUID();
   console.log(`Creada la cuenta de prueba ${email} (${user})`);
 
-  let cleaned = false;
-  async function cleanup() {
-    if (cleaned) return;
-    cleaned = true;
-    // service_role saltea RLS y conserva sus permisos: borra el hogar y, en cascada, todo lo suyo.
-    const gone = await fetch(`${url}/rest/v1/households?id=eq.${household}`, {
-      method: 'DELETE', headers: { ...admin, Prefer: 'return=representation' },
-    });
-    const rows = await json(gone);
-    console.log(gone.ok
-      ? `Borrado el hogar ${household} (${Array.isArray(rows) && rows.length ? 'con todo lo suyo, en cascada' : 'no llegó a crearse'})`
-      : `NO se pudo borrar el hogar ${household}: ${gone.status} ${JSON.stringify(rows).slice(0, 160)}`);
-    const deleted = await fetch(`${url}/auth/v1/admin/users/${user}`, { method: 'DELETE', headers: admin });
-    console.log(deleted.ok ? `Borrada la cuenta ${user}` : `NO se pudo borrar la cuenta ${user}: ${deleted.status}`);
-    if (!gone.ok || !deleted.ok) failures++;
-    // Control: ya no queda nada.
-    const left = await json(await fetch(`${url}/rest/v1/households?id=eq.${household}&select=id`, { headers: admin }));
-    const lookup = await fetch(`${url}/auth/v1/admin/users/${user}`, { headers: admin });
-    report(Array.isArray(left) && left.length === 0 && lookup.status === 404, 'no quedó nada de la prueba',
-      `hogares ${Array.isArray(left) ? left.length : '?'}, cuenta ${lookup.status}`);
-  }
-  const onSignal = () => { cleanup().finally(() => process.exit(130)); };
-  process.once('SIGINT', onSignal);
+  // Una sola limpieza, aunque la pidan el final normal y una señal a la vez. Cada paso en su
+  // propio try: si uno falla, los demás igual se intentan.
+  let cleaning = null;
+  const cleanup = () => (cleaning ??= (async () => {
+    await Promise.race([inflight, new Promise((resolve) => setTimeout(resolve, 15000).unref())]);
+    try {
+      // service_role saltea RLS y conserva sus permisos: borra el hogar y, en cascada, todo lo suyo.
+      const gone = await fetch(`${url}/rest/v1/households?id=eq.${household}`, {
+        method: 'DELETE', headers: { ...admin, Prefer: 'return=representation' },
+      });
+      const rows = await json(gone);
+      if (!gone.ok) failures++;
+      console.log(gone.ok
+        ? `Borrado el hogar ${household} (${Array.isArray(rows) && rows.length ? 'con todo lo suyo, en cascada' : 'no llegó a crearse'})`
+        : `NO se pudo borrar el hogar ${household}: ${gone.status} ${JSON.stringify(rows).slice(0, 160)}`);
+    } catch (e) {
+      failures++;
+      console.log(`NO se pudo borrar el hogar ${household}: ${e.message}`);
+    }
+    try {
+      const deleted = await fetch(`${url}/auth/v1/admin/users/${user}`, { method: 'DELETE', headers: admin });
+      if (!deleted.ok) failures++;
+      console.log(deleted.ok ? `Borrada la cuenta ${user}` : `NO se pudo borrar la cuenta ${user}: ${deleted.status}`);
+    } catch (e) {
+      failures++;
+      console.log(`NO se pudo borrar la cuenta ${user}: ${e.message}`);
+    }
+    try {
+      const left = await json(await fetch(`${url}/rest/v1/households?id=eq.${household}&select=id`, { headers: admin }));
+      const lookup = await fetch(`${url}/auth/v1/admin/users/${user}`, { headers: admin });
+      report(Array.isArray(left) && left.length === 0 && lookup.status === 404, 'no quedó nada de la prueba',
+        `hogares ${Array.isArray(left) ? left.length : '?'}, cuenta ${lookup.status}`);
+    } catch (e) {
+      report(false, 'no quedó nada de la prueba', `no se pudo controlar: ${e.message}`);
+    }
+  })());
+  // Con una señal: la prueba deja de llamar (aborted) y se limpia antes de salir.
+  const codes = { SIGINT: 130, SIGTERM: 143, SIGHUP: 129 };
+  const onSignal = (signal) => {
+    aborted = true;
+    console.log(`Cortada (${signal}): limpio y salgo.`);
+    cleanup().finally(() => process.exit(codes[signal]));
+  };
+  for (const signal of Object.keys(codes)) process.once(signal, onSignal);
 
   try {
     // Una sesión de verdad, emitida por Auth: con la firma que use el proyecto (ES256 en el remoto).
@@ -119,9 +148,10 @@ export async function runSmoke({ url, anonKey, serviceKey, expectAlg, label }) {
     } }), 200, (body) => body?.ok === true && body.result?.householdId === household);
     expectReply('setMyProfile', await call(bearer, profile), 200, (body) => body?.ok === true && body.result === null);
     // Releído como lo hace la app: con la sesión, por la API de datos y con RLS.
-    const read = await fetch(`${url}/rest/v1/household_members?select=display_name&user_id=eq.${user}`, {
+    if (aborted) throw new Error('prueba cortada');
+    const read = await track(fetch(`${url}/rest/v1/household_members?select=display_name&user_id=eq.${user}`, {
       headers: { apikey: anonKey, Authorization: bearer },
-    });
+    }));
     const rows = await json(read);
     report(read.ok && rows?.[0]?.display_name === 'Humo nuevo', 'quedó guardado', `${read.status} ${JSON.stringify(rows).slice(0, 120)}`);
     expectReply('currentPeriod', await call(bearer, { op: 'currentPeriod', input: {} }), 200,
@@ -130,7 +160,7 @@ export async function runSmoke({ url, anonKey, serviceKey, expectAlg, label }) {
     report(false, 'la prueba se cortó', e.message);
   } finally {
     await cleanup();
-    process.off('SIGINT', onSignal);
+    for (const signal of Object.keys(codes)) process.off(signal, onSignal);
   }
   return failures;
 }

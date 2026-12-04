@@ -9,8 +9,20 @@ export type Ctx = { tx: postgres.TransactionSql; now: Date };
 
 let sql: postgres.Sql | null = null;
 
+/**
+ * Cifrado hacia la base: lo que diga la URL (`sslmode`); si no dice nada, obligatorio salvo en la
+ * máquina o en la red de Docker local (localhost, 127.0.0.1, o un nombre sin puntos como `db`).
+ */
+export function sslFor(url: string): { ssl?: 'require' } {
+  const parsed = new URL(url);
+  if (parsed.searchParams.has('sslmode') || parsed.searchParams.has('ssl')) return {};
+  const host = parsed.hostname.replace(/^\[|\]$/g, '');
+  const local = ['localhost', '127.0.0.1', '::1', 'host.docker.internal'].includes(host) || !host.includes('.');
+  return local ? {} : { ssl: 'require' };
+}
+
 export function openDatabase(url: string): void {
-  sql ??= postgres(url, { max: 3, prepare: false, onnotice: () => {} });
+  sql ??= postgres(url, { max: 3, prepare: false, onnotice: () => {}, ...sslFor(url) });
 }
 
 export async function closeDatabase(): Promise<void> {
