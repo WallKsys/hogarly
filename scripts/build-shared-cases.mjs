@@ -1,45 +1,27 @@
-// Genera la prueba SQL a partir de los mismos casos que usa TypeScript.
-// Con --check no escribe: falla si el archivo generado quedó desactualizado.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+// Las reglas de fecha están solo en TypeScript: los casos de shared-cases los prueban
+// src/domain/dateRule.test.ts y statement.test.ts. Este script ya no genera nada; comprueba que
+// los casos estén bien formados (con o sin --check, que se acepta por compatibilidad).
+import { readFileSync } from 'node:fs';
 
-const source = new URL('../shared-cases/date-rules.json', import.meta.url);
-const statementSource = new URL('../shared-cases/statements.json', import.meta.url);
-const target = new URL('../supabase/tests/15_shared_date_rules.test.sql', import.meta.url);
-const sqlNames = {
-  resolveDateRule: 'private.resolve_date_rule',
-  nextOccurrence: 'private.next_occurrence',
-  lastOccurrence: 'private.last_occurrence',
-};
+const read = (name) => JSON.parse(readFileSync(new URL(`../shared-cases/${name}`, import.meta.url), 'utf8'));
+const isDate = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+const isRule = (rule, manual) =>
+  (rule?.kind === 'day_of_month' && Number.isInteger(rule.day) && rule.day >= 1 && rule.day <= 31)
+  || (rule?.kind === 'week_of_month' && ['1', '2', '3', '4', 'last'].includes(rule.week) && [1, 2, 3, 4, 5, 6, 7].includes(rule.weekday))
+  || (manual && rule?.kind === 'manual');
 
-const cases = JSON.parse(readFileSync(source, 'utf8'));
-const text = (value) => `'${String(value).replaceAll("'", "''")}'`;
-const lines = cases.map(({ fn, rule, date, expected }) => {
-  if (!sqlNames[fn]) throw new Error(`Función desconocida: ${fn}`);
-  return `select is(${sqlNames[fn]}(${text(JSON.stringify(rule))}, ${text(date)}), ${text(expected)}::date, ${text(`${fn} ${date}`)});`;
-});
-const statements = JSON.parse(readFileSync(statementSource, 'utf8'));
-for (const s of statements) {
-  lines.push(`select is((select closes_on || '/' || due_on from private.next_statement(${[
-    text(JSON.stringify(s.closing)), text(JSON.stringify(s.due)), text(s.lastClosesOn), text(s.lastDueOn),
-  ].join(', ')})), ${text(`${s.closesOn}/${s.dueOn}`)}, ${text(s.name)});`);
+const problems = [];
+const check = (ok, what) => ok || problems.push(what);
+for (const [i, c] of read('date-rules.json').entries()) {
+  check(['resolveDateRule', 'nextOccurrence', 'lastOccurrence'].includes(c.fn), `date-rules ${i}: función desconocida ${c.fn}`);
+  check(isRule(c.rule, false) && isDate(c.date) && isDate(c.expected), `date-rules ${i}: regla o fechas inválidas`);
 }
-const sql = [
-  '-- Generado por scripts/build-shared-cases.mjs. No editar a mano.',
-  'begin;',
-  `select plan(${lines.length});`,
-  '',
-  ...lines,
-  '',
-  'select * from finish();',
-  'rollback;',
-  '',
-].join('\n');
-
-if (process.argv.includes('--check')) {
-  if (!existsSync(target) || readFileSync(target, 'utf8') !== sql) {
-    console.error('La prueba SQL no coincide con shared-cases. Correr: npm run cases:build');
-    process.exit(1);
-  }
-} else {
-  writeFileSync(target, sql);
+for (const [i, c] of read('statements.json').entries()) {
+  check(typeof c.name === 'string' && c.name !== '', `statements ${i}: sin nombre`);
+  check(isRule(c.closing, true) && isRule(c.due, true), `statements ${i}: reglas inválidas`);
+  check([c.lastClosesOn, c.lastDueOn, c.closesOn, c.dueOn].every(isDate), `statements ${i}: fechas inválidas`);
+}
+if (problems.length > 0) {
+  console.error(problems.join('\n'));
+  process.exit(1);
 }

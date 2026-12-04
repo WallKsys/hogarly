@@ -7,7 +7,7 @@ import { es } from '@/i18n/es';
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/features/payment-methods/statements', () => ({ confirmStatement: jest.fn(), setStatementDates: jest.fn() }));
 
-const december: Statement = { id: 's1', closesOn: '2026-12-20', dueOn: '2027-01-05', confirmed: false };
+const december: Statement = { id: 's1', closesOn: '2026-12-20', dueOn: '2027-01-05', confirmed: false, version: 1 };
 const client = new QueryClient();
 const editor = (statement: Statement) => (
   <QueryClientProvider client={client}><EditStatement statement={statement} onClose={() => {}} /></QueryClientProvider>
@@ -15,8 +15,8 @@ const editor = (statement: Statement) => (
 
 beforeEach(() => {
   jest.clearAllMocks();
-  jest.mocked(confirmStatement).mockResolvedValue();
-  jest.mocked(setStatementDates).mockResolvedValue();
+  jest.mocked(confirmStatement).mockResolvedValue({ version: 2 });
+  jest.mocked(setStatementDates).mockResolvedValue({ version: 2 });
 });
 
 test('con las fechas cambiadas no se confirma lo guardado: se guarda lo escrito', async () => {
@@ -25,7 +25,7 @@ test('con las fechas cambiadas no se confirma lo guardado: se guarda lo escrito'
   expect(screen.queryByRole('button', { name: es.statements.confirm })).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: es.statements.saveDates }));
   expect(confirmStatement).not.toHaveBeenCalled();
-  expect(jest.mocked(setStatementDates).mock.calls[0]?.[0]).toEqual({ id: 's1', closesOn: '2026-12-17', dueOn: '2027-01-05' });
+  expect(jest.mocked(setStatementDates).mock.calls[0]?.[0]).toEqual({ id: 's1', version: 1, closesOn: '2026-12-17', dueOn: '2027-01-05' });
 });
 
 test('al volver a las fechas guardadas, se puede confirmar de nuevo', async () => {

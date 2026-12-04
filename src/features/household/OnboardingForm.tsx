@@ -3,6 +3,7 @@ import { createContext, use, useState, type ReactNode } from 'react';
 import type { DateRule } from '@/domain/dateRule';
 import type { SplitBasis } from '@/domain/split';
 import type { Draft } from '@/features/household/onboarding';
+import { newId } from '@/lib/newId';
 import { defaultRule } from '@/ui/DateRulePicker';
 import { rowValue, type SplitRow } from '@/ui/SplitEditor';
 
@@ -10,6 +11,8 @@ type Share = Pick<SplitRow, 'participates' | 'percentText'>;
 
 /** Lo que se va escribiendo en los tres pasos. Los porcentajes quedan como texto hasta confirmar. */
 export type OnboardingForm = {
+  /** El id del hogar: el mismo en cada intento de crearlo. */
+  id: string;
   name: string;
   displayName: string;
   currencyCode: string;
@@ -24,6 +27,7 @@ export const deviceTimeZone = () =>
   getCalendars()[0]?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 const initialForm = (): OnboardingForm => ({
+  id: newId(),
   name: '',
   displayName: '',
   currencyCode: getLocales()[0]?.currencyCode ?? '',

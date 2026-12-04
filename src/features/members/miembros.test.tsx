@@ -2,13 +2,14 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import Miembro from '../../../app/configuracion/miembro/[id]';
 import Miembros from '../../../app/configuracion/miembros';
 import Reparto from '../../../app/configuracion/reparto';
+import type { Member } from '@/domain/permissions';
 import { useSession } from '@/features/auth/SessionProvider';
 import {
   addUnconnectedMember, deactivateMember, enableFund, fetchMemberResources, fetchMembers, setHouseholdSplit, updateMember,
 } from '@/features/members/api';
 import { fetchSettlement, setSettlement } from '@/features/household/settlement';
-import type { Member } from '@/features/members/members';
 import { es } from '@/i18n/es';
+import { ApiError } from '@/lib/api';
 import { renderScreen } from '@/test/renderScreen';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
@@ -27,7 +28,7 @@ const ana: Member = { id: 'ana', name: 'Ana', kind: 'person', userId: 'u1', role
 const beto: Member = { id: 'beto', name: 'Beto', kind: 'person', userId: 'u2', role: 'member', guardianId: null, weight: 40 };
 const abuela: Member = { id: 'abuela', name: 'Abuela', kind: 'person', userId: null, role: 'member', guardianId: 'ana', weight: 0 };
 const household = (members: Member[], basis: 'equal' | 'percentage' = 'percentage') =>
-  jest.mocked(fetchMembers).mockResolvedValue({ name: 'Casa', basis, members });
+  jest.mocked(fetchMembers).mockResolvedValue({ name: 'Casa', basis, splitVersion: 1, members });
 const asUser = (userId: string) => jest.mocked(useSession).mockReturnValue({ status: 'signed-in', userId, retry: async () => {} });
 const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
 const openMember = (id: string) => renderScreen(Miembros, { 'miembro/[id]': Miembro }, `/miembro/${id}`);
@@ -70,12 +71,12 @@ test('con dos administradores sí, y lo manda', async () => {
   household([ana, { ...beto, role: 'admin' }]);
   await openMember('beto');
   await press(es.members.dropAdmin);
-  expect(jest.mocked(updateMember).mock.calls[0]?.[0]).toEqual({ id: 'beto', name: 'Beto', role: 'member', guardianId: null });
+  expect(jest.mocked(updateMember).mock.calls[0]?.[0]).toEqual({ id: 'beto', role: 'member' });
 });
 
 test('con parte en el reparto, explica por qué no puede salir', async () => {
   await openMember('beto');
-  expect(await screen.findByText(es.members.blockers.share)).toBeTruthy();
+  expect(await screen.findByText(es.members.blockers.has_share)).toBeTruthy();
   expect(screen.queryByRole('button', { name: es.members.remove })).toBeNull();
 });
 
@@ -108,8 +109,41 @@ test('el reparto no se guarda con 60/30 y sí con 60/40', async () => {
   await fireEvent.changeText(screen.getByLabelText('Beto %'), '40');
   await press(es.settings.save);
   expect(jest.mocked(setHouseholdSplit).mock.calls[0]?.[0]).toEqual({
-    basis: 'percentage', values: [{ memberId: 'ana', value: 6000 }, { memberId: 'beto', value: 4000 }],
+    basis: 'percentage', values: [{ memberId: 'ana', value: 6000 }, { memberId: 'beto', value: 4000 }], version: 1,
   });
+});
+
+test('si alguien cambió el reparto, lo dice, muestra los valores nuevos y guarda con su versión', async () => {
+  jest.mocked(fetchMembers).mockResolvedValue({ name: 'Casa', basis: 'percentage', splitVersion: 7, members: [ana, beto] });
+  jest.mocked(setHouseholdSplit).mockRejectedValueOnce(new ApiError('stale'));
+  await renderScreen(Reparto);
+  await screen.findByLabelText('Beto %');
+  // Mientras tanto, otro celular lo pasó a 50/50.
+  jest.mocked(fetchMembers).mockResolvedValue({
+    name: 'Casa', basis: 'percentage', splitVersion: 8, members: [{ ...ana, weight: 50 }, { ...beto, weight: 50 }],
+  });
+  await press(es.settings.save);
+  expect(jest.mocked(setHouseholdSplit).mock.calls[0]?.[0]).toMatchObject({ version: 7 });
+  expect(await screen.findByText(es.errors.stale)).toBeTruthy();
+  expect(await screen.findAllByDisplayValue('50')).toHaveLength(2);
+  expect(screen.getByLabelText('Beto %').props.value).toBe('50');
+  await press(es.settings.save);
+  expect(jest.mocked(setHouseholdSplit).mock.calls[1]?.[0]).toEqual({
+    basis: 'percentage', values: [{ memberId: 'ana', value: 5000 }, { memberId: 'beto', value: 5000 }], version: 8,
+  });
+});
+
+test('editar manda solo lo que corresponde: el responsable, solo de alguien sin la app', async () => {
+  await openMember('abuela');
+  await fireEvent.changeText(await screen.findByLabelText(es.onboarding.memberName), 'Abu');
+  await press(es.settings.save);
+  expect(jest.mocked(updateMember).mock.calls[0]?.[0]).toEqual({ id: 'abuela', name: 'Abu', guardianId: 'ana' });
+});
+
+test('un registrado se guarda sin responsable', async () => {
+  await openMember('beto');
+  await press(es.settings.save);
+  expect(jest.mocked(updateMember).mock.calls[0]?.[0]).toEqual({ id: 'beto', name: 'Beto' });
 });
 
 test('una persona sola no elige reparto, pero puede apagar los saldos', async () => {
@@ -128,12 +162,12 @@ test('si falla apagar los saldos, se avisa', async () => {
 });
 
 test('un miembro repetido se explica, y si falla se relee la lista', async () => {
-  jest.mocked(addUnconnectedMember).mockRejectedValue({ code: '23505' });
+  jest.mocked(addUnconnectedMember).mockRejectedValue(new ApiError('already_exists'));
   await renderScreen(Miembros);
   await fireEvent.changeText(await screen.findByLabelText(es.members.newName), 'Abuela');
   const before = jest.mocked(fetchMembers).mock.calls.length;
   await press(es.onboarding.addMember);
-  expect(await screen.findByText(es.settings.repeated)).toBeTruthy();
+  expect(await screen.findByText(es.errors.already_exists)).toBeTruthy();
   expect(screen.getByLabelText(es.members.newName).props.value).toBe('Abuela');
   expect(jest.mocked(fetchMembers).mock.calls.length).toBeGreaterThan(before);
 });

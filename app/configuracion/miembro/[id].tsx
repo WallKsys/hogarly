@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
+import { canDropRole, exitBlockers, type Member } from '@/domain/permissions';
+import type { SplitBasis } from '@/domain/split';
 import { deactivateMember, fetchMemberResources, updateMember } from '@/features/members/api';
 import { ResourceList } from '@/features/members/ResourceList';
-import { canDropRole, exitBlockers, type Member } from '@/features/members/members';
 import { useMembers } from '@/features/members/useMembers';
-import type { SplitBasis } from '@/domain/split';
 import { es } from '@/i18n/es';
+import { errorText } from '@/lib/api';
 import { Button, Chips, ErrorText, Field, Help, LinkButton, Screen } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
@@ -37,7 +38,7 @@ function Exit({ member, all, basis, me }: { member: Member; all: Member[]; basis
       <Help>{es.members.removeHelp}</Help>
       <ResourceList resources={resources.data} />
       {admins.length > 1 && <Chips label={es.members.paymentsGuardian} options={asOptions(admins)} value={guardianId} onChange={setGuardianId} />}
-      <ErrorText>{remove.isError ? es.settings.failed : undefined}</ErrorText>
+      <ErrorText>{errorText(remove.error)}</ErrorText>
       <Button label={es.members.confirmRemove} disabled={remove.isPending} onPress={() => remove.mutate({ id: member.id, guardianId, archive: true })} />
       <LinkButton label={es.settings.cancel} onPress={() => setAsking(false)} />
     </>
@@ -51,7 +52,7 @@ function MemberForm({ member, all, basis, me }: { member: Member; all: Member[];
   const registered = all.filter((m) => m.userId !== null);
   const save = useSave(updateMember, () => router.back());
   const role = useSave(updateMember);
-  const changeRole = (next: Member['role']) => role.mutate({ id: member.id, name: member.name, role: next, guardianId: null });
+  const changeRole = (next: Member['role']) => role.mutate({ id: member.id, role: next });
 
   return (
     <>
@@ -62,13 +63,13 @@ function MemberForm({ member, all, basis, me }: { member: Member; all: Member[];
       <Button
         label={es.settings.save}
         disabled={save.isPending || !name.trim()}
-        onPress={() => save.mutate({ id: member.id, name, role: member.role, guardianId: member.userId === null ? guardianId : null })}
+        onPress={() => save.mutate({ id: member.id, name, ...(member.userId === null && { guardianId }) })}
       />
       {canDropRole(member, all) && <LinkButton label={es.members.dropAdmin} disabled={role.isPending} onPress={() => changeRole('member')} />}
       {member.userId !== null && member.role === 'member' && (
         <LinkButton label={es.members.makeAdmin} disabled={role.isPending} onPress={() => changeRole('admin')} />
       )}
-      <ErrorText>{save.isError || role.isError ? es.settings.failed : undefined}</ErrorText>
+      <ErrorText>{errorText(save.error ?? role.error)}</ErrorText>
       {member.id !== me.id && <Exit member={member} all={all} basis={basis} me={me} />}
     </>
   );

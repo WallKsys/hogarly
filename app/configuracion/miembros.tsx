@@ -1,12 +1,13 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
+import type { Member } from '@/domain/permissions';
 import { addUnconnectedMember, enableFund } from '@/features/members/api';
-import type { Member } from '@/features/members/members';
 import { useMembers } from '@/features/members/useMembers';
 import { es } from '@/i18n/es';
+import { errorText } from '@/lib/api';
 import { Button, ErrorText, Field, InfoRow, LinkButton, Row, Screen } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
-import { saveErrorText, useSave } from '@/ui/useSave';
+import { useSave } from '@/ui/useSave';
 
 function detail(member: Member, all: Member[]): string {
   if (member.userId) return member.role === 'admin' ? es.members.admin : es.members.member;
@@ -39,7 +40,7 @@ export default function MembersScreen() {
           {!members.some((m) => m.kind === 'fund') && (
             <LinkButton label={es.members.enableFund} disabled={fund.isPending} onPress={() => fund.mutate({ name: es.members.fund, guardianId: me.id })} />
           )}
-          <ErrorText>{saveErrorText(add.error ?? fund.error)}</ErrorText>
+          <ErrorText>{errorText(add.error ?? fund.error)}</ErrorText>
         </>
       )}
     </Screen>

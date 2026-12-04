@@ -1,41 +1,39 @@
-import { supabase } from '@/lib/supabase';
-import { acceptInvitation, invitationStatus, leaveHousehold } from '@/features/invitations/api';
-import { fetchMyHouseholdId } from '@/features/household/api';
+import { acceptInvitation, createInvitation, fetchInvitations, leaveHousehold, revokeInvitation } from '@/features/invitations/api';
+import { ApiError, callApi } from '@/lib/api';
 
-jest.mock('@/lib/supabase', () => ({ supabase: { rpc: jest.fn() } }));
-jest.mock('@/features/household/api', () => ({ fetchMyHouseholdId: jest.fn() }));
+jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/api', () => ({ ...jest.requireActual('@/lib/api'), callApi: jest.fn() }));
 
-const rpc = supabase.rpc as unknown as jest.Mock;
 beforeEach(() => jest.resetAllMocks());
 
-test('si ya había entrado y se perdió la respuesta, entra a su hogar', async () => {
-  rpc.mockResolvedValue({ data: null, error: { code: '23505' } });
-  jest.mocked(fetchMyHouseholdId).mockResolvedValue('h1');
+test('entrar devuelve el hogar que responde api', async () => {
+  jest.mocked(callApi).mockResolvedValue({ householdId: 'h1' });
   await expect(acceptInvitation('i1')).resolves.toBe('h1');
+  expect(callApi).toHaveBeenCalledWith('acceptInvitation', { invitationId: 'i1' });
 });
 
-test('otro error se lanza', async () => {
-  rpc.mockResolvedValue({ data: null, error: { code: 'P0002' } });
-  await expect(acceptInvitation('i1')).rejects.toMatchObject({ code: 'P0002' });
+test('un error de api se lanza tal cual, sin mirar códigos de la base', async () => {
+  const error = new ApiError('not_found');
+  jest.mocked(callApi).mockRejectedValue(error);
+  await expect(acceptInvitation('i1')).rejects.toBe(error);
+  await expect(leaveHousehold({ successors: [], archive: true })).rejects.toBe(error);
 });
 
-const leave = () => leaveHousehold({ confirmName: 'Casa', successors: [], archive: false });
-
-test('si ya había salido y se perdió la respuesta, salió', async () => {
-  rpc.mockResolvedValue({ error: { code: '28000' } });
-  jest.mocked(fetchMyHouseholdId).mockResolvedValue(null);
-  await expect(leave()).resolves.toBeUndefined();
+test('la lista viene con el estado que calculó api: la app no mira el reloj', async () => {
+  const list = [{ id: 'i1', email: 'dani@example.test', status: 'expired' as const, date: '2026-12-01' }];
+  jest.mocked(callApi).mockResolvedValue(list);
+  await expect(fetchInvitations()).resolves.toBe(list);
+  expect(callApi).toHaveBeenCalledWith('invitations', {});
 });
 
-test('si sigue en el hogar, el error se lanza', async () => {
-  rpc.mockResolvedValue({ error: { code: '28000' } });
-  jest.mocked(fetchMyHouseholdId).mockResolvedValue('h1');
-  await expect(leave()).rejects.toMatchObject({ code: '28000' });
+test('invitar, anular y salir pasan por api', async () => {
+  jest.mocked(callApi).mockResolvedValue(null);
+  await createInvitation({ email: 'dani@example.test', role: 'member', memberId: null });
+  await revokeInvitation('i1');
+  await leaveHousehold({ confirmName: 'Casa', successors: [], archive: false });
+  expect(jest.mocked(callApi).mock.calls).toEqual([
+    ['createInvitation', { email: 'dani@example.test', role: 'member', memberId: null }],
+    ['revokeInvitation', { id: 'i1' }],
+    ['leaveHousehold', { confirmName: 'Casa', successors: [], archive: false }],
+  ]);
 });
-
-test.each([
-  ['aceptada', { accepted_at: '2026-12-02T10:00:00Z', revoked_at: null, expires_at: '2026-12-01T00:00:00Z' }, 'accepted'],
-  ['anulada', { accepted_at: null, revoked_at: '2026-12-02T10:00:00Z', expires_at: '2026-12-01T00:00:00Z' }, 'revoked'],
-  ['vencida', { accepted_at: null, revoked_at: null, expires_at: '2026-12-02T11:00:00Z' }, 'expired'],
-  ['pendiente', { accepted_at: null, revoked_at: null, expires_at: '2026-12-02T13:00:00Z' }, 'pending'],
-])('%s', (_name, row, status) => expect(invitationStatus(row, new Date('2026-12-02T12:00:00Z'))).toBe(status));

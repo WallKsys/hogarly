@@ -1,33 +1,32 @@
-import { fetchHouseholdSummary } from '@/features/household/api';
-import { fetchPeriodSettings } from '@/features/household/period';
+import { fetchPeriodSettings, setPeriodRule } from '@/features/household/period';
+import { setSettlement } from '@/features/household/settlement';
+import { callApi } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 
-jest.mock('@/lib/supabase', () => ({ supabase: { rpc: jest.fn(), from: jest.fn() } }));
-
-/** Una consulta encadenada que termina en `result`. */
-function chain(result: unknown): unknown {
-  const query: Record<string, unknown> = {};
-  for (const name of ['select', 'eq', 'is', 'lte', 'gte', 'order']) query[name] = () => query;
-  query.single = query.maybeSingle = async () => result;
-  query.then = (resolve: (value: unknown) => void) => resolve(result);
-  return query;
-}
-
-const household = { data: { name: 'Casa', time_zone: 'America/Argentina/Buenos_Aires', period_rule: { kind: 'day_of_month', day: 1 } }, error: null };
-const today = { data: { starts_on: '2026-12-01', ends_on: '2026-12-31' }, error: null };
+jest.mock('@/lib/supabase', () => ({ supabase: { from: jest.fn() } }));
+jest.mock('@/lib/api', () => ({ ...jest.requireActual('@/lib/api'), callApi: jest.fn() }));
 
 beforeEach(() => {
   jest.resetAllMocks();
-  jest.mocked(supabase.from).mockImplementation(((table: string) =>
-    chain(table === 'households' ? household : table === 'billing_cycles' ? { data: null, error: null } : { data: [], error: null })) as never);
-  jest.mocked(supabase.rpc).mockImplementation(((name: string) =>
-    chain(name === 'current_period' ? today : { data: null, error: { code: '42883' } })) as never);
+  jest.mocked(supabase.from).mockReturnValue({
+    select: () => ({ single: async () => ({ data: { period_rule: { kind: 'day_of_month', day: 1 } }, error: null }) }),
+  } as never);
 });
 
-test('el inicio muestra el período de hoy aunque no estuviera guardado', async () => {
-  await expect(fetchHouseholdSummary('h1')).resolves.toMatchObject({ cycle: { starts_on: '2026-12-01', ends_on: '2026-12-31' } });
+test('la configuración del período usa el período y el "hoy" que da api, no el reloj del celular', async () => {
+  jest.mocked(callApi).mockResolvedValue({ startsOn: '2026-12-01', endsOn: '2026-12-31', today: '2026-12-24' });
+  await expect(fetchPeriodSettings()).resolves.toEqual({ rule: { kind: 'day_of_month', day: 1 }, today: '2026-12-24', currentEndsOn: '2026-12-31' });
+  expect(callApi).toHaveBeenCalledWith('currentPeriod', {});
 });
 
-test('la configuración del período también', async () => {
-  await expect(fetchPeriodSettings()).resolves.toMatchObject({ currentEndsOn: '2026-12-31' });
+test('cambiar la regla va por api', async () => {
+  jest.mocked(callApi).mockResolvedValue(null);
+  await setPeriodRule({ kind: 'day_of_month', day: 10 });
+  expect(callApi).toHaveBeenCalledWith('setPeriodRule', { rule: { kind: 'day_of_month', day: 10 } });
+});
+
+test('prender o apagar los saldos va por api, solo con ese dato', async () => {
+  jest.mocked(callApi).mockResolvedValue(null);
+  await setSettlement(false);
+  expect(callApi).toHaveBeenCalledWith('updateHousehold', { settlementEnabled: false });
 });

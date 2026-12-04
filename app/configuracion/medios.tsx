@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
+import { canManage } from '@/domain/permissions';
 import { useSession } from '@/features/auth/SessionProvider';
-import { canManage } from '@/features/members/members';
 import { useMembers } from '@/features/members/useMembers';
 import { fetchMethods, methodsKey, type Method } from '@/features/payment-methods/api';
 import { es } from '@/i18n/es';

@@ -17,7 +17,7 @@ function PeriodForm({ settings }: { settings: PeriodSettings }) {
   const [rule, setRule] = useState(settings.rule);
   const save = useSave(setPeriodRule, () => router.back());
   const changed = JSON.stringify(rule) !== JSON.stringify(settings.rule);
-  const next = changed && settings.currentEndsOn ? nextPeriod(rule, settings.currentEndsOn) : null;
+  const next = changed ? nextPeriod(rule, settings.currentEndsOn) : null;
   return (
     <>
       <Help>{es.settings.periodHelp}</Help>

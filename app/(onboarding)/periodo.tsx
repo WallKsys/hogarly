@@ -11,7 +11,7 @@ export default function PeriodStep() {
   return (
     <Screen title={es.onboarding.periodTitle}>
       <Help>{es.onboarding.periodHelp}</Help>
-      <DateRulePicker value={form.periodRule} today={todayIn(deviceTimeZone())} onChange={(periodRule) => update({ periodRule })} />
+      <DateRulePicker value={form.periodRule} today={todayIn(deviceTimeZone(), new Date())} onChange={(periodRule) => update({ periodRule })} />
       <Button label={es.onboarding.next} onPress={() => router.push('/miembros')} />
     </Screen>
   );

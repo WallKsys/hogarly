@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import type { Member } from '@/features/members/members';
+import type { Member } from '@/domain/permissions';
 import { archiveMethod, type Method } from '@/features/payment-methods/api';
 import { MethodPage } from '@/features/payment-methods/MethodPage';
 import { StatementList } from '@/features/payment-methods/StatementList';

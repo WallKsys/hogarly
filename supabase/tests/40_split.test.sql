@@ -8,10 +8,10 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000d3', 'd3@example.test');
 insert into public.households (id, name, currency_code, currency_exponent, time_zone, period_rule)
 values ('30000000-0000-0000-0000-000000000000', 'Tres', 'ARS', 2, 'UTC', '{"kind":"day_of_month","day":1}');
-select lives_ok($$select tests.run($q$insert into public.household_members (household_id, user_id, display_name) values
-  ('30000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000d1', 'D1'),
-  ('30000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000d2', 'D2'),
-  ('30000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000d3', 'D3')$q$)$$, 'tres en partes iguales');
+select lives_ok($$select tests.run($q$insert into public.household_members (household_id, user_id, display_name, role) values
+  ('30000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000d1', 'D1', 'admin'),
+  ('30000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000d2', 'D2', 'member'),
+  ('30000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000d3', 'D3', 'member')$q$)$$, 'tres en partes iguales');
 
 create function pg_temp.pct(a numeric, b numeric, c numeric) returns void language plpgsql as $$
 begin

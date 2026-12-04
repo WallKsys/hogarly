@@ -21,18 +21,20 @@ import { acceptInvitation, fetchMyInvitations } from '@/features/invitations/api
 import { fetchMembers } from '@/features/members/api';
 import { fetchMethods, type Method } from '@/features/payment-methods/api';
 import { es } from '@/i18n/es';
+import { ApiError } from '@/lib/api';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/lib/realtime', () => ({ useHouseholdChanges: jest.fn() }));
 jest.mock('@/features/auth/api', () => ({ signInWithGoogle: jest.fn(), signOut: jest.fn() }));
 jest.mock('@/features/auth/SessionProvider', () => ({
   SessionProvider: ({ children }: { children: unknown }) => children,
   useSession: jest.fn(),
 }));
-jest.mock('@/features/members/api', () => ({ ...jest.requireActual('@/features/members/api'), fetchMembers: jest.fn(async () => ({ name: 'Casa', basis: 'equal', members: [] })) }));
+jest.mock('@/features/members/api', () => ({ ...jest.requireActual('@/features/members/api'), fetchMembers: jest.fn(async () => ({ name: 'Casa', basis: 'equal', splitVersion: 1, members: [] })) }));
 jest.mock('@/features/invitations/api', () => ({ ...jest.requireActual('@/features/invitations/api'), fetchMyInvitations: jest.fn(), acceptInvitation: jest.fn() }));
 jest.mock('@/features/household/period', () => ({
   ...jest.requireActual('@/features/household/period'),
-  fetchPeriodSettings: jest.fn(async () => ({ rule: { kind: 'day_of_month', day: 25 }, today: '2026-12-02', currentEndsOn: null })),
+  fetchPeriodSettings: jest.fn(async () => ({ rule: { kind: 'day_of_month', day: 25 }, today: '2026-12-02', currentEndsOn: '2026-12-24' })),
 }));
 jest.mock('@/features/payment-methods/api', () => ({ ...jest.requireActual('@/features/payment-methods/api'), fetchMethods: jest.fn() }));
 jest.mock('@/features/household/api', () => ({ fetchMyHouseholdId: jest.fn(), fetchHouseholdSummary: jest.fn(), createHousehold: jest.fn() }));
@@ -66,9 +68,9 @@ beforeEach(() => {
   jest.clearAllMocks();
   session.mockReturnValue({ status: 'signed-in', userId: 'u1', retry: async () => {} });
   invitations.mockResolvedValue([]);
-  jest.mocked(fetchMembers).mockResolvedValue({ name: 'Casa', basis: 'equal', members: [] });
+  jest.mocked(fetchMembers).mockResolvedValue({ name: 'Casa', basis: 'equal', splitVersion: 1, members: [] });
   jest.mocked(fetchHouseholdSummary).mockResolvedValue({
-    name: 'Casa de prueba', cycle: { starts_on: '2026-11-25', ends_on: '2026-12-24' }, members: [{ id: 'm1', display_name: 'Ana' }],
+    name: 'Casa de prueba', cycle: { startsOn: '2026-11-25', endsOn: '2026-12-24' }, members: [{ id: 'm1', display_name: 'Ana' }],
   });
 });
 
@@ -88,6 +90,17 @@ test('con hogar se ve el inicio', async () => {
   householdId.mockResolvedValue('h1');
   await open();
   expect(await screen.findByText('Casa de prueba')).toBeTruthy();
+});
+
+test('si api responde que ya no hay hogar (lo sacaron), relee el hogar y lleva a la pantalla sin hogar', async () => {
+  let removed = false;
+  householdId.mockImplementation(async () => (removed ? null : 'h1'));
+  jest.mocked(fetchHouseholdSummary).mockImplementation(async () => {
+    removed = true;
+    throw new ApiError('no_household');
+  });
+  await open();
+  expect(await screen.findByText(es.onboarding.householdTitle)).toBeTruthy();
 });
 
 test('sin red se ve el reintento, nunca la creación', async () => {
@@ -198,6 +211,12 @@ test('si falla la creación, se avisa y se puede reintentar', async () => {
   await press(es.onboarding.create);
   expect(await screen.findByText(es.onboarding.failed)).toBeTruthy();
   expect(screen.getByRole('button', { name: es.onboarding.create })).toBeEnabled();
+  // Pudo haberse creado y perderse la respuesta: el reintento manda el mismo id.
+  await press(es.onboarding.create);
+  await screen.findByText(es.onboarding.failed);
+  const [first, second] = jest.mocked(createHousehold).mock.calls.map(([draft]) => draft.id);
+  expect(first).toMatch(/^[0-9a-f-]{36}$/);
+  expect(second).toBe(first);
 });
 
 test('al volver a la app, el inicio se actualiza', async () => {
@@ -275,7 +294,7 @@ test('con invitación también puede crear el suyo', async () => {
 test('una invitación que ya no sirve se avisa y no rompe', async () => {
   householdId.mockResolvedValue(null);
   invitations.mockResolvedValue([fromAna]);
-  jest.mocked(acceptInvitation).mockRejectedValue({ code: 'P0002' });
+  jest.mocked(acceptInvitation).mockRejectedValue(new ApiError('not_found'));
   await open();
   await press(es.invitations.accept);
   expect(await screen.findByText(es.invitations.acceptFailed)).toBeTruthy();
@@ -322,7 +341,7 @@ test('al volver a la app, "Te invitaron" muestra la invitación vigente', async 
 test('si falla entrar, se vuelven a leer las invitaciones', async () => {
   householdId.mockResolvedValue(null);
   invitations.mockResolvedValue([fromAna]);
-  jest.mocked(acceptInvitation).mockRejectedValueOnce({ code: 'P0002' });
+  jest.mocked(acceptInvitation).mockRejectedValueOnce(new ApiError('not_found'));
   await open();
   await screen.findByText(es.invitations.from('Ana', 'Casa de Ana'));
   invitations.mockResolvedValue([{ ...fromAna, id: 'i2' }]);
@@ -352,49 +371,16 @@ test('a quien sacan del hogar le aparece la invitación nueva, no la que ya usó
 test('quien administra lo ve al abrir la app', async () => {
   householdId.mockResolvedValue('h1');
   jest.mocked(fetchMembers).mockResolvedValue({
-    name: 'Casa', basis: 'equal', members: [{ id: 'm1', name: 'Ana', kind: 'person', userId: 'u1', role: 'admin', guardianId: null, weight: 1 }],
+    name: 'Casa', basis: 'equal', splitVersion: 1, members: [{ id: 'm1', name: 'Ana', kind: 'person', userId: 'u1', role: 'admin', guardianId: null, weight: 1 }],
   });
   await open();
   expect(await screen.findByText(es.home.administers)).toBeTruthy();
 });
 
-test('al volver de Configuración, el inicio se actualiza', async () => {
-  householdId.mockResolvedValue('h1');
-  await open();
-  await press(es.settings.title);
-  await screen.findByRole('button', { name: es.settings.profile });
-  jest.mocked(fetchHouseholdSummary).mockResolvedValue({
-    name: 'Casa de prueba', cycle: { starts_on: '2026-11-25', ends_on: '2026-12-24' }, members: [{ id: 'm1', display_name: 'Anita' }],
-  });
-  await act(async () => router.back());
-  expect(await screen.findByText('Anita')).toBeTruthy();
-});
-
-test('al volver atrás, una lista que quedó abierta se actualiza', async () => {
-  const visa: Method = {
-    id: 'visa', name: 'Visa', payerId: 'm1', splitMode: 'household_rule', assignedId: null, installments: false,
-    closing: null, due: null, hasStatements: false, cards: [],
-  };
-  householdId.mockResolvedValue('h1');
-  jest.mocked(fetchMembers).mockResolvedValue({
-    name: 'Casa', basis: 'equal',
-    members: [{ id: 'm1', name: 'Ana', kind: 'person', userId: 'u1', role: 'admin', guardianId: null, weight: 1 }],
-  });
-  jest.mocked(fetchMethods).mockResolvedValue([visa]);
-  await open();
-  await press(es.settings.title);
-  await press(es.methods.title);
-  await press(es.methods.add);
-  await screen.findByText(es.methods.newTitle);
-  jest.mocked(fetchMethods).mockResolvedValue([visa, { ...visa, id: 'master', name: 'Master' }]);
-  await act(async () => router.back());
-  expect(await screen.findByText('Master')).toBeTruthy();
-});
-
 test('entrar a una pantalla no pide dos veces lo mismo', async () => {
   householdId.mockResolvedValue('h1');
   jest.mocked(fetchMembers).mockResolvedValue({
-    name: 'Casa', basis: 'equal',
+    name: 'Casa', basis: 'equal', splitVersion: 1,
     members: [{ id: 'm1', name: 'Ana', kind: 'person', userId: 'u1', role: 'admin', guardianId: null, weight: 1 }],
   });
   jest.mocked(fetchMethods).mockResolvedValue([]);

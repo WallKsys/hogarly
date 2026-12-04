@@ -1,5 +1,7 @@
-import { toWeight, type SplitBasis } from '@/domain/split';
-import type { Member } from '@/features/members/members';
+import type { Input } from '@/domain/api';
+import type { Member } from '@/domain/permissions';
+import type { SplitBasis } from '@/domain/split';
+import { callApi } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 
 export type Profile = { displayName: string; visibility: 'open' | 'private'; notifications: boolean };
@@ -13,16 +15,8 @@ export async function fetchMyProfile(userId: string): Promise<Profile> {
   return { displayName: data.display_name, visibility: data.visibility, notifications: data.notifications_enabled };
 }
 
-export async function setMyProfile(profile: Profile): Promise<void> {
-  const { error } = await supabase.rpc('set_my_profile', {
-    p_display_name: profile.displayName,
-    p_visibility: profile.visibility,
-    p_notifications: profile.notifications,
-  });
-  if (error) throw error;
-}
-
-export type Household = { name: string; basis: SplitBasis; members: Member[] };
+/** `splitVersion`: la del reparto, para mandarla al cambiarlo (ediciones a la vez). */
+export type Household = { name: string; basis: SplitBasis; splitVersion: number; members: Member[] };
 /** Un medio o tarjeta que se archiva si alguien sale, y quién más lo usa. */
 export type Resource = { id: string; name: string; usedBy: string[] };
 
@@ -30,7 +24,7 @@ export const membersKey = (userId: string | null) => ['members', userId] as cons
 
 export async function fetchMembers(): Promise<Household> {
   const [household, members] = await Promise.all([
-    supabase.from('households').select('name, split_basis').single(),
+    supabase.from('households').select('name, split_basis, split_version').single(),
     supabase.from('household_members').select('id, display_name, kind, user_id, role, guardian_member_id, split_weight')
       .eq('status', 'active').order('created_at').order('display_name'),
   ]);
@@ -39,6 +33,7 @@ export async function fetchMembers(): Promise<Household> {
   return {
     name: household.data.name,
     basis: household.data.split_basis,
+    splitVersion: household.data.split_version,
     members: members.data.map((m) => ({
       id: m.id, name: m.display_name, kind: m.kind, userId: m.user_id, role: m.role,
       guardianId: m.guardian_member_id, weight: m.split_weight,
@@ -67,36 +62,24 @@ export async function fetchMemberResources(memberId: string): Promise<Resource[]
   return [...owned, ...ownCards];
 }
 
-export async function addUnconnectedMember(m: { name: string; guardianId: string }): Promise<void> {
-  const { error } = await supabase.rpc('add_unconnected_member', { p_display_name: m.name, p_guardian: m.guardianId });
-  if (error) throw error;
+export async function addUnconnectedMember(m: Input<'addUnconnectedMember'>): Promise<void> {
+  await callApi('addUnconnectedMember', m);
 }
 
-export async function updateMember(m: Pick<Member, 'id' | 'name' | 'role' | 'guardianId'>): Promise<void> {
-  const { error } = await supabase.rpc('update_member', {
-    p_member: m.id,
-    p_display_name: m.name,
-    p_role: m.role,
-    p_guardian: m.guardianId as string, // la función admite null; el tipo generado, no
-  });
-  if (error) throw error;
+/** Solo lo que cambió: nombre y responsable, o el rol. */
+export async function updateMember(m: Input<'updateMember'>): Promise<void> {
+  await callApi('updateMember', m);
 }
 
-/** `value`: 1 o 0 en partes iguales; centésimas en porcentajes. */
-export async function setHouseholdSplit(s: { basis: SplitBasis; values: { memberId: string; value: number }[] }): Promise<void> {
-  const { error } = await supabase.rpc('set_household_split', {
-    p_basis: s.basis,
-    p_weights: s.values.map(({ memberId, value }) => ({ member_id: memberId, weight: toWeight(s.basis, value) })),
-  });
-  if (error) throw error;
+/** `value`: 1 o 0 en partes iguales; centésimas en porcentajes. `version`: la que se abrió. */
+export async function setHouseholdSplit(s: Input<'setHouseholdSplit'>): Promise<void> {
+  await callApi('setHouseholdSplit', s);
 }
 
-export async function deactivateMember(m: { id: string; guardianId: string; archive: boolean }): Promise<void> {
-  const { error } = await supabase.rpc('deactivate_member', { p_member: m.id, p_guardian: m.guardianId, p_archive: m.archive });
-  if (error) throw error;
+export async function deactivateMember(m: Input<'deactivateMember'>): Promise<void> {
+  await callApi('deactivateMember', m);
 }
 
-export async function enableFund(f: { name: string; guardianId: string }): Promise<void> {
-  const { error } = await supabase.rpc('enable_fund', { p_display_name: f.name, p_guardian: f.guardianId });
-  if (error) throw error;
+export async function enableFund(f: Input<'enableFund'>): Promise<void> {
+  await callApi('enableFund', f);
 }

@@ -1,20 +1,21 @@
-import { todayIn, type DateRule, type LocalDate } from '@/domain/dateRule';
+import type { DateRule, LocalDate } from '@/domain/dateRule';
+import { callApi } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 
-export type PeriodSettings = { rule: DateRule; today: LocalDate; currentEndsOn: LocalDate | null };
+/** "Hoy" y el período en curso los da el servidor, con la zona del hogar. */
+export type PeriodSettings = { rule: DateRule; today: LocalDate; currentEndsOn: LocalDate };
 
 export const periodKey = (userId: string | null) => ['period-settings', userId] as const;
 
 export async function fetchPeriodSettings(): Promise<PeriodSettings> {
-  const household = await supabase.from('households').select('period_rule, time_zone').single();
+  const [household, period] = await Promise.all([
+    supabase.from('households').select('period_rule').single(),
+    callApi('currentPeriod', {}),
+  ]);
   if (household.error) throw household.error;
-  const today = todayIn(household.data.time_zone);
-  const cycle = await supabase.rpc('current_period').single();
-  if (cycle.error) throw cycle.error;
-  return { rule: household.data.period_rule as DateRule, today, currentEndsOn: cycle.data?.ends_on ?? null };
+  return { rule: household.data.period_rule as DateRule, today: period.today, currentEndsOn: period.endsOn };
 }
 
 export async function setPeriodRule(rule: DateRule): Promise<void> {
-  const { error } = await supabase.rpc('set_period_rule', { p_rule: rule });
-  if (error) throw error;
+  await callApi('setPeriodRule', { rule });
 }

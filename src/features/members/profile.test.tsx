@@ -1,8 +1,9 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 import Perfil from '../../../app/configuracion/perfil';
 import { useSession } from '@/features/auth/SessionProvider';
-import { fetchMyProfile, setMyProfile } from '@/features/members/api';
+import { fetchMyProfile } from '@/features/members/api';
 import { es } from '@/i18n/es';
+import { ApiError, callApi } from '@/lib/api';
 import { renderScreen } from '@/test/renderScreen';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
@@ -10,8 +11,8 @@ jest.mock('@/features/auth/SessionProvider', () => ({ useSession: jest.fn() }));
 jest.mock('@/features/members/api', () => ({
   ...jest.requireActual('@/features/members/api'),
   fetchMyProfile: jest.fn(),
-  setMyProfile: jest.fn(),
 }));
+jest.mock('@/lib/api', () => ({ ...jest.requireActual('@/lib/api'), callApi: jest.fn() }));
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -22,21 +23,35 @@ beforeEach(() => {
 
 const save = async () => fireEvent.press(await screen.findByRole('button', { name: es.settings.save }));
 
-test('guardar llama a set_my_profile con lo escrito', async () => {
-  jest.mocked(setMyProfile).mockResolvedValue();
+test('guardar manda solo lo que cambió, sin espacios de más', async () => {
+  jest.mocked(callApi).mockResolvedValue(null);
   await renderScreen(Perfil);
   await fireEvent.changeText(await screen.findByLabelText(es.onboarding.displayName), ' Anita ');
   await fireEvent.press(screen.getByRole('radio', { name: es.onboarding.visibilityPrivate }));
   await save();
-  expect(jest.mocked(setMyProfile).mock.calls[0]?.[0]).toEqual({ displayName: ' Anita ', visibility: 'private', notifications: true });
+  expect(callApi).toHaveBeenCalledWith('setMyProfile', { displayName: 'Anita', visibility: 'private' });
 });
 
-test('un error deja lo escrito y avisa', async () => {
-  jest.mocked(setMyProfile).mockRejectedValue(new Error('Network request failed'));
+test('solo los avisos', async () => {
+  jest.mocked(callApi).mockResolvedValue(null);
+  await renderScreen(Perfil);
+  await fireEvent.press(await screen.findByRole('radio', { name: es.settings.off }));
+  await save();
+  expect(callApi).toHaveBeenCalledWith('setMyProfile', { notifications: false });
+});
+
+test('sin cambios no hay nada que guardar', async () => {
+  await renderScreen(Perfil);
+  await fireEvent.changeText(await screen.findByLabelText(es.onboarding.displayName), 'Ana ');
+  expect(screen.getByRole('button', { name: es.settings.save })).toBeDisabled();
+});
+
+test('un error deja lo escrito y muestra el texto de su clave', async () => {
+  jest.mocked(callApi).mockRejectedValue(new ApiError('no_household'));
   await renderScreen(Perfil);
   await fireEvent.changeText(await screen.findByLabelText(es.onboarding.displayName), 'Anita');
   await save();
-  expect(await screen.findByText(es.settings.failed)).toBeTruthy();
+  expect(await screen.findByText(es.errors.no_household)).toBeTruthy();
   expect(screen.getByLabelText(es.onboarding.displayName).props.value).toBe('Anita');
 });
 

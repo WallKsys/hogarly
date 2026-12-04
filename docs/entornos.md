@@ -3,7 +3,7 @@
 | Entorno | Para qué | Datos |
 |---|---|---|
 | Local (`npm run db:start`) | Desarrollo y pruebas | Se borran con `npm run db:reset` |
-| Remoto de prueba (Supabase, `hogarly`, São Paulo) | Celulares reales | Migraciones de las fases 1 y 2 aplicadas el 2026-12-02; hogares de prueba |
+| Remoto de prueba (Supabase, `hogarly`, São Paulo) | Celulares reales | Migraciones de las fases 1 y 2 aplicadas el 2026-12-02 y las de la fase 3a el 2026-12-04, con la función `api`; hogares de prueba |
 
 ## Qué ofrece el plan gratuito
 
@@ -89,3 +89,45 @@ Arreglos de la revisión (PR 3), el 2026-12-03, en el celular de A salvo el 24:
 | 22 | En un resumen estimado, cambiar la fecha de cierre | Queda solo "Guardar fechas"; al guardar, "Confirmado" con la fecha escrita | Sí |
 | 23 | En otro, cambiar la fecha y volver a escribir la original | Vuelve "Las fechas están bien" | Sí |
 | 24 | B renombra Master Mica como "Visa Wallito" | No lo guarda: el nombre ya existe | Sí |
+
+## Fase 3a: cómo poner la API en el remoto
+
+En orden, en una terminal (con `!` desde Claude Code los scripts no pueden esperar ni pedir nada: lo avisan y no hacen nada).
+
+La CLI apunta al entorno local salvo que se le diga `--remote`, y para cambiar el remoto pide además `--yes`.
+
+1. Migraciones: `npx supabase db push --remote --dry-run`, y con el visto bueno, `npx supabase db push --remote --yes`.
+2. Contraseña de la API: `scripts/api-password.sh --dry-run` (muestra los pasos, no genera nada) y después `scripts/api-password.sh`. No usa la contraseña de `postgres` ni se conecta a la base:
+   1. Genera una contraseña nueva para `hogarly_api` y copia al portapapeles un SQL con su verificador (un hash, no la contraseña).
+   2. Pegarlo en el panel → SQL Editor y correrlo. Si el rol no existe o tiene más permisos de los que debe, el SQL da error y no cambia nada (cortar el script con Ctrl+C).
+   3. Con "Success. No rows returned", volver a la terminal y apretar Enter: guarda el secreto `API_DB_URL` (pooler de transacciones, con `sslmode=require`). La función no se queda en eso: verifica el certificado del pooler (y su nombre) contra la raíz de Supabase, que lleva adentro (`supabase/functions/api/supabaseCa.ts`, la `prod-ca-2021.crt` del panel → Database → SSL; vence en 2031). Si el certificado no es de Supabase, no se conecta.
+
+   La contraseña no se muestra ni queda en ningún archivo: si hace falta otra, se vuelve a correr.
+3. Función: `npx supabase functions deploy api --remote --yes`. Su registro: `npx supabase logs --remote --service functions`.
+4. Prueba: `npm run api:smoke:remote`. Es la que comprueba que la función entra a la base con la contraseña nueva. Pide la clave anon (o publishable) y la service_role (o secret) del panel (Settings → API Keys) sin mostrarlas: pegarlas ahí y no como `SMOKE_SERVICE_KEY=… npm run …`, que queda en el historial de la terminal. Crea una cuenta `smoke-…@example.test`, prueba la función con una sesión ES256 de verdad y al final sale del hogar por la función (`leaveHousehold`, que lo borra) y borra la cuenta. Si no puede, dice qué borrar a mano. La primera llamada después de cambiar la contraseña puede fallar una vez (500, `password authentication failed for user "hogarly_api"` en el log de la función): el pooler todavía tiene la anterior y la renueva solo. Si la única falla es esa, se vuelve a correr.
+5. Panel: Realtime → apagar el acceso a canales públicos. Security Advisor: anotar acá lo que marque.
+
+Hecho el 2026-12-04: la prueba remota pasó entera, con una sesión ES256 de verdad y sin dejar nada.
+
+Security Advisor, el 2026-12-04:
+
+| Aviso | Qué es |
+|---|---|
+| `my_balances` es SECURITY DEFINER y la puede llamar `authenticated` | A propósito: es una de las dos lecturas que usa la app. Solo responde por los medios que paga quien llama, y el hogar sale de su sesión |
+| `preview_invitation`, lo mismo | A propósito: la otra lectura. Solo muestra invitaciones al email de quien llama |
+| Protección de contraseñas filtradas apagada | No aplica: se entra solo con Google |
+
+El acceso público a Realtime quedó apagado; el servicio sigue prendido.
+
+## Prueba de la fase 3a
+
+Hecha el 2026-12-04 con el APK autónomo de la rama `fase-3` en los dos celulares (A administra, B se suma), contra el remoto. Toda escritura pasa por la función `api`.
+
+| # | Qué hacer | Qué tiene que pasar | Resultado |
+|---|---|---|---|
+| 2–24 | Las de la fase 2 | Lo mismo que entonces | Sí. En la 4, B no tuvo que tocar "Buscar una invitación": al abrir la app sin hogar ya ve "Te invitaron" con "Entrar". Es lo esperado: la app busca al abrirse, y el botón sirve para una invitación que llega con la app abierta |
+| 25 | A y B en Miembros. Uno cambia su nombre en Mi perfil | El otro lo ve sin salir de la pantalla | Sí |
+| 26 | Reparto abierto a la vez en los dos celulares con la cuenta de A (B no ve Reparto, prueba 8). Guarda uno y después el otro | El segundo no guarda y muestra "Alguien lo cambió mientras lo editabas", con los valores nuevos | Sí (la primera versión de la lista pedía hacerla con B, que no ve Reparto) |
+| 27 | Guardar cualquier cosa | Tarda poco | Sí |
+
+Para volver a invitar a B, A tuvo que poner a B en 0 en Reparto antes de sacarlo de Miembros: hoy son dos pasos.

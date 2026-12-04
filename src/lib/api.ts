@@ -1,0 +1,53 @@
+// Cliente de la función `api`: toda escritura de la app pasa por acá.
+import { FunctionsHttpError } from '@supabase/supabase-js';
+import { contract, type Input, type Op, type Output } from '@/domain/api';
+import { ERROR_KEYS, type ErrorKey } from '@/domain/errors';
+import { es } from '@/i18n/es';
+import { supabase } from '@/lib/supabase';
+
+export class ApiError extends Error {
+  constructor(readonly key: ErrorKey, readonly data: Record<string, unknown> = {}) {
+    super(key);
+    this.name = 'ApiError';
+  }
+}
+
+type Reply = { ok: true; result: unknown } | { ok: false; error: { key: ErrorKey } & Record<string, unknown> };
+
+const isReply = (body: unknown): body is Reply => {
+  const reply = body as Partial<Reply> | null;
+  if (typeof reply !== 'object' || reply === null) return false;
+  if (reply.ok === true) return 'result' in reply;
+  return reply.ok === false && (ERROR_KEYS as readonly unknown[]).includes((reply.error as { key?: unknown } | undefined)?.key);
+};
+
+export async function callApi<O extends Op>(op: O, input: Input<O>): Promise<Output<O>> {
+  let body: unknown = null;
+  let status = 0;
+  try {
+    const { data, error } = await supabase.functions.invoke('api', { body: { op, input } });
+    if (error instanceof FunctionsHttpError) {
+      // Con un código de error, el cuerpo con la clave viene en la respuesta.
+      status = error.context.status;
+      body = await error.context.json();
+    } else if (!error) {
+      body = data;
+    }
+  } catch {
+    // Sin red o una respuesta que no es JSON: queda como inesperado.
+  }
+  if (!isReply(body)) throw new ApiError(status === 401 ? 'unauthenticated' : 'unexpected'); // 401: la puerta de Supabase rechazó el token
+  if (!body.ok) {
+    const { key, ...data } = body.error;
+    throw new ApiError(key, data);
+  }
+  const result = contract[op].output.safeParse(body.result);
+  if (!result.success) throw new ApiError('unexpected');
+  return result.data as Output<O>;
+}
+
+/** El texto de un error para mostrar. */
+export const errorText = (error: unknown): string | undefined => {
+  if (!error) return undefined;
+  return error instanceof ApiError ? es.errors[error.key] : es.errors.unexpected;
+};

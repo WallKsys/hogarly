@@ -1,6 +1,6 @@
 # Hogarly: diseño
 
-Fecha: 2 de diciembre de 2026 · Estado: **aprobado el 2 de diciembre de 2026**. Después se decidieron la invitación sin enlace, la salida de un miembro y quién administra los medios (secciones 5.1 y 5.5)
+Fecha: 2 de diciembre de 2026 · Estado: **aprobado el 2 de diciembre de 2026**. Después se decidieron la invitación sin enlace, la salida de un miembro y quién administra los medios (secciones 5.1 y 5.5). El 3 de diciembre se aprobó que las reglas vivan en TypeScript (opción D): el detalle y sus decisiones están en el [ajuste](2026-12-03-hogarly-ajuste-d.md), y este documento ya lo incorpora
 
 Esquema: [2026-12-02-hogarly-schema.sql](2026-12-02-hogarly-schema.sql)
 
@@ -43,34 +43,43 @@ Hoy el hogar lleva sus gastos en una planilla manual. La información llega tard
 
 | Dónde viven las reglas | A favor | En contra |
 |---|---|---|
-| **A. En PostgreSQL (elegida) [D]** | Una sola verdad; privacidad y dinero donde están los datos; todo o nada | SQL más difícil de probar; el celular repite un cálculo chico |
+| A. En PostgreSQL (elegida al principio, usada en las fases 1 y 2) | Una sola verdad; privacidad y dinero donde están los datos; todo o nada | SQL difícil de probar y de cambiar; reglas repetidas en la app |
 | B. Funciones en TypeScript | Un solo lenguaje | Una pieza más; igual necesita SQL para guardar todo junto; acceso controlado en dos lugares |
 | C. En el celular | Más rápido de empezar | Versiones que calculan distinto; en privado faltan datos para sumar |
+| **D. En TypeScript compartido, con una sola Edge Function que escribe (elegida el 3 de diciembre) [D]** | Cada regla se escribe una vez y la usan la app y la función; la base sigue cuidando integridad, privacidad y todo o nada | Un viaje más por guardado (~120 ms); dos piezas que publicar |
+
+La D reemplaza a la A porque en las fases 1 y 2 las reglas quedaron repetidas en SQL y en la app. Una prueba en el proyecto remoto confirmó que funciona (sección 1 del [ajuste](2026-12-03-hogarly-ajuste-d.md)).
 
 También se descartaron un backend propio (otro servidor que mantener), Firebase (saldos y privacidad son relaciones) y un motor sin conexión completo (la decisión fue solo cargar sin señal).
 
 ## 4. Arquitectura
 
 ```
-Celular (Expo)                         Supabase
-┌──────────────────────┐   lectura    ┌───────────────────────────────┐
-│ Pantallas            │──────────────▶ Tablas + RLS                  │
-│ Caché local          │   RPC        │ Funciones SQL (toda escritura │
-│ Cola de gastos nuevos│──────────────▶ de dinero)                    │
-│ Cálculo de previa    │◀─────────────│ Realtime: "algo cambió"       │
-└──────────────────────┘              │ pg_cron: fijos y avisos       │
-                                      │ Edge Functions: push y borrar │
-                                      │ cuenta                        │
-                                      └───────────────────────────────┘
+Celular (Expo)                              Supabase
+┌──────────────────────┐   lectura         ┌──────────────────────────────────┐
+│ Pantallas            │───────────────────▶ Tablas + RLS + restricciones     │
+│ Caché local          │                   │ Consultas de saldos (SQL)        │
+│ Cola de gastos nuevos│   POST {op,input} │ Edge Function `api`: toda        │
+│ src/domain (mostrar  │───────────────────▶ escritura, con src/domain,       │
+│ y previa)            │                   │ como quien llama (hogarly_api)   │
+│                      │◀──────────────────│ Realtime: "cambió tal tabla"     │
+└──────────────────────┘                   │ Edge Functions: push y borrar    │
+                                           │ cuenta                           │
+                                           └──────────────────────────────────┘
 ```
 
+- **Reglas:** se escriben una vez, en TypeScript, en `src/domain`. Las usan la app (para mostrar y para la previa) y la función `api` [D]. Qué queda en cada lado está en la sección 2 del [ajuste](2026-12-03-hogarly-ajuste-d.md).
 - **Lectura:** directa, filtrada por RLS.
-- **Escritura de dinero:** solo por funciones. Nadie puede insertar una fila a mano ni decir que la cargó otro. Categorías, tope y datos simples del hogar sí se escriben directo, con RLS de administrador.
-- **Realtime:** solo señal para volver a consultar. Es la primera tarea de la fase 3: con él se relee solo lo que cambió, y deja de releerse todo lo abierto al cambiar de pantalla [D].
-- **Ediciones a la vez** [D]: los campos sueltos (como el perfil) mandan solo lo que cambió. Lo que se guarda junto (reparto, un medio, un gasto) manda también la versión que se abrió; si otro guardó en el medio, la base lo rechaza y la app avisa "Alguien lo cambió mientras lo editabas" y muestra lo nuevo. Se aplica a todas las pantallas en la fase 3.
-- **Lecturas que crean filas** (el período de hoy, los próximos resúmenes) bloquean el hogar solo si falta algo; lo que ya existe se lee sin esperar [N].
+- **Escritura:** toda por `api`, sin excepciones [D]. Los usuarios solo leen de la base; nadie puede insertar una fila a mano ni decir que la cargó otro.
+- **La base** guarda los invariantes que, rotos, serían un fracaso (límite del hogar, privacidad, sumas y signos, al menos un administrador, sin fechas futuras, quién cargó) y rechaza lo imposible aunque la función se equivoque [D].
+- **Permisos dentro del hogar** (quién administra qué): solo en `src/domain` [D].
+- **Realtime:** solo señal para volver a consultar. Lo envía la base, al canal privado del hogar, con el nombre de la tabla y sin datos [D]. Es la primera tarea de la fase 3: con él se relee solo lo que cambió, y deja de releerse todo lo abierto al cambiar de pantalla [D].
+- **Ediciones a la vez** [D]: los campos sueltos (como el perfil) mandan solo lo que cambió. Lo que se guarda junto (reparto, un medio, un gasto) manda también la versión que se abrió; si otro guardó en el medio, `api` lo rechaza y la app avisa "Alguien lo cambió mientras lo editabas" y muestra lo nuevo. La versión la sube la base, una por grupo [D]. Se aplica a todas las pantallas en la fase 3.
+- **Lecturas que crean filas** (el período de hoy, los próximos resúmenes) son operaciones de `api`. Bloquean el hogar solo si falta algo; lo que ya existe se lee sin esperar [N].
 - **Una edición cambia exactamente su fila:** si no cambió ninguna, ya no existe o ya no se puede tocar, y no se da por guardada [N].
-- **Cálculo duplicado:** reparto, cuotas y fechas existen en SQL (la verdad) y en TypeScript (la previa sin señal). Ambos se prueban con **los mismos casos**, en un archivo JSON compartido.
+- **"Hoy" lo decide el servidor**, con la zona del hogar. El celular solo propone la fecha de un gasto nuevo [D].
+- **Errores:** `api` responde con claves propias (`no_permission`, `stale`, `already_exists`…), con sus textos en `src/i18n`. La app nunca mira un código de PostgreSQL [D].
+- **Sin cálculo duplicado:** reparto, cuotas y fechas existen solo en TypeScript. La previa sin señal y `api` usan el mismo código.
 
 ### 4.1 Migraciones y entornos [N]
 
@@ -125,7 +134,7 @@ Celular (Expo)                         Supabase
 - El hogar define el inicio con una regla de fecha: día del mes o día de una semana del mes. Lo elige quien lo crea [D].
 - Semana 1 = días 1 a 7; 2 = 8 a 14; 3 = 15 a 21; 4 = 22 a 28; última = últimos 7 días [D].
 - Cambiar la regla no toca el período en curso. El siguiente dura entre 15 y 49 días para empalmar [N]. Los futuros que ya existan por cuotas se vuelven a fechar, sin cambiar su orden.
-- Los períodos se crean **al guardar**, hacia adelante (cuotas) y hacia atrás (gastos viejos), sin depender de una tarea programada: `private.ensure_cycle_for_date` para el gasto o la primera cuota y `private.ensure_cycle_for_seq` para las demás. La cuota k usa el orden del primer período + k, no la fecha + k meses: con inicio móvil, por fecha se puede saltear un período. Ambas bloquean el hogar, para que dos celulares no creen el mismo.
+- Los períodos se crean **al guardar**, hacia adelante (cuotas) y hacia atrás (gastos viejos), sin depender de una tarea programada. Los crea `api`: por fecha para el gasto o la primera cuota, y por orden para las demás. La cuota k usa el orden del primer período + k, no la fecha + k meses: con inicio móvil, por fecha se puede saltear un período. Para crearlos se bloquea el hogar, así dos celulares no crean el mismo.
 
 ### 5.5 Tarjetas y resúmenes
 - **Cuenta** (quién paga, cierre, vencimiento) y **tarjeta** (quién la usa) son cosas separadas y opcionales [P].
@@ -203,7 +212,7 @@ El estilo final (color, tipografía) queda para la construcción: limpio, minima
 
 - Solo gastos nuevos, incluidas cuotas y reintegros [D]. El resto necesita conexión.
 - El celular genera el id de la compra: reenviar no duplica.
-- Se envía la intención (común, porcentajes, persona), no los montos repartidos; la base calcula. La fecha elegida se conserva.
+- Se envía la intención (común, porcentajes, persona), no los montos repartidos; `api` calcula con las reglas de `src/domain`. La fecha elegida se conserva.
 - Se envían en orden. Si la base rechaza uno (por ejemplo, ya no sos miembro), queda en "No enviados" con el motivo, para corregir o descartar, y no frena a los demás.
 - Se aceptan medios, categorías o tarjetas archivados mientras tanto.
 - Cerrar sesión con gastos sin enviar pide confirmación y después borra los datos locales.
@@ -227,22 +236,26 @@ El SQL es completo para tablas, relaciones, índices, RLS, reglas de fecha y sal
 
 **Comprobado:** el script se ejecutó en PostgreSQL 16 con una imitación de Supabase y pasó 65 controles (fechas, períodos, integridad, reparto, saldo del boceto, privacidad, permisos, salida de un miembro, borrado). **No** se ejecutó todavía en un Supabase real; es el primer paso de la fase 1.
 
-## 10. Funciones de la base
+## 10. Operaciones de `api` y consultas de la base
 
-Todas verifican sesión y pertenencia, y validan sus datos. El SQL de estas funciones se escribe en cada fase, con sus pruebas primero. `my_balances` ya está en el script.
+**Operaciones de `api`** [D]. Todas verifican sesión y pertenencia, validan su entrada contra el contrato de `src/domain/api` y escriben en una sola transacción, como quien llama. En las fases 1 y 2 eran funciones SQL; pasan a `api` al comienzo de la fase 3, antes de los gastos (sección 7 del [ajuste](2026-12-03-hogarly-ajuste-d.md)).
 
-| Área | Funciones |
+| Área | Operaciones |
 |---|---|
-| Hogar | `create_household`, `set_period_rule`, `set_my_profile`, `set_household_split` |
-| Miembros | `add_unconnected_member`, `update_member`, `deactivate_member`, `enable_fund` |
-| Invitaciones | `create_invitation`, `revoke_invitation`, `preview_invitation`, `accept_invitation` |
-| Medios | `save_payment_method`, `save_card`, `archive_payment_method`, `confirm_statement`, `set_statement_dates` |
-| Gastos | `create_purchase`, `update_purchase`, `delete_purchase` (esta/siguientes/todas), `move_to_next_statement` |
-| Fijos | `save_recurring`, `confirm_occurrence`, `skip_occurrence` |
-| Pagos | `register_payment`, `update_payment`, `cancel_payment`, `confirm_payment`, `reject_payment`, `undo_confirmation` |
-| Consultas | `my_balances`, `balance_breakdown`, `household_transfers`, `cycle_summary`, `category_totals`, `cycle_totals` |
+| Hogar | `createHousehold`, `updateHousehold`, `setPeriodRule`, `currentPeriod`, `setMyProfile`, `setHouseholdSplit` |
+| Miembros | `addUnconnectedMember`, `updateMember`, `deactivateMember`, `enableFund`, `leaveHousehold` |
+| Invitaciones | `createInvitation`, `revokeInvitation`, `previewInvitation`, `acceptInvitation` |
+| Medios | `savePaymentMethod`, `saveCard`, `archivePaymentMethod`, `archiveCard`, `prepareStatements`, `confirmStatement`, `setStatementDates` |
+| Categorías, tope y avisos | `saveCategory`, `archiveCategory`, `setBudget`, `savePushToken` |
+| Gastos | `createPurchase`, `updatePurchase`, `deletePurchase` (esta/siguientes/todas), `moveToNextStatement` |
+| Fijos | `saveRecurring`, `confirmOccurrence`, `skipOccurrence` |
+| Pagos | `registerPayment`, `updatePayment`, `cancelPayment`, `confirmPayment`, `rejectPayment`, `undoConfirmation` |
 
-`create_purchase` crea los períodos y resúmenes que falten (`ensure_cycle_for_date`, `ensure_cycle_for_seq`, ya en el script; `ensure_statement`, fase 2). Estas funciones escriben: se llaman en una instrucción propia, nunca dentro de un `where`. Tareas diarias (pg_cron): preparar los fijos próximos y confirmar los automáticos. Edge Functions: enviar avisos y borrar cuenta.
+`createPurchase` crea los períodos y resúmenes que falten, con el hogar bloqueado solo si falta alguno.
+
+**Consultas de la base** [D]: quedan en SQL las que suman datos que quien llama no ve, y solo suman montos ya guardados: `my_balances` (ya existe), `balance_breakdown`, `household_transfers`, `cycle_summary`, `category_totals`, `cycle_totals`.
+
+**Tareas diarias** (fijos automáticos, fase 3; avisos, fase 5): no tienen a nadie como quien llama. Se resuelven en el plan de la fase 3; la preferencia es crear los fijos al leer o guardar, como los períodos, y dejar una tarea programada solo para los avisos. Edge Functions aparte: enviar avisos y borrar cuenta.
 
 ## 11. Estructura de carpetas
 
@@ -259,17 +272,20 @@ hogarly/
 │  │                            payment-methods, expenses, recurring, balances,
 │  │                            analytics, notifications
 │  │                            (cada una: api, hooks, components)
-│  ├─ domain/                   cálculo puro: dinero, reparto, cuotas, fechas
+│  ├─ domain/                   reglas puras, sin red ni base: dinero, reparto,
+│  │  │                         cuotas, fechas, permisos, errores
+│  │  └─ api/                   contrato de cada operación (entrada y salida)
 │  ├─ offline/                  cola y caché
-│  ├─ lib/                      cliente Supabase, tipos generados
+│  ├─ lib/                      cliente Supabase y de `api`, tipos generados
 │  ├─ ui/                       componentes y tema
-│  └─ i18n/                     textos
+│  └─ i18n/                     textos, incluidos los de cada clave de error
 ├─ supabase/
 │  ├─ migrations/
-│  ├─ functions/                send-notifications, delete-account
-│  ├─ tests/                    pruebas SQL (pgTAP)
+│  ├─ functions/                api (importa src/domain), send-notifications,
+│  │                            delete-account
+│  ├─ tests/                    pruebas SQL (pgTAP): invariantes, RLS, permisos
 │  └─ seed.sql                  los cinco hogares
-├─ shared-cases/                casos JSON que prueban SQL y TypeScript
+├─ shared-cases/                casos JSON de las reglas, probados con Jest
 └─ docs/
 ```
 
@@ -283,7 +299,7 @@ Cada fase termina usable y con pruebas. No se pasa a la siguiente con fallas.
 |---|---|---|
 | **1. Base** | Proyecto Expo, Supabase local, migración, pruebas de RLS, ingreso con Google, crear hogar | Dos usuarios de hogares distintos entran y no se ven |
 | **2. Configuración** | Miembros, invitaciones, fondo, medios, tarjetas, resúmenes, categorías, período | Los cinco hogares se arman desde la app |
-| **3. Gastos** | Carga, cuotas, reintegros, fijos, cola sin señal | Un gasto en modo avión llega una sola vez |
+| **3. Gastos** | Primero Realtime y pasar todo lo existente a la D (rol `hogarly_api`, función `api`, ediciones a la vez); después carga, cuotas, reintegros, fijos, cola sin señal | Lo de la fase 2 funciona igual sin funciones SQL de escritura, y un gasto en modo avión llega una sola vez |
 | **4. Saldos y gráficos** | Saldos, pagos con confirmación, Inicio completo, Análisis | Los cinco hogares dan el saldo esperado |
 | **5. Avisos y prueba real** | Push de tope, pagos y resúmenes; borrar cuenta; build Android instalable | La usan ustedes en sus celulares Android |
 
@@ -299,7 +315,10 @@ Después: dos meses de uso real, importación de resúmenes, ingresos y tiendas.
 | Cómo cuenta la semana cada banco | Comparar con un resumen de enero |
 | iPhone y cuenta paga de Apple | Cuando se decida sumarlo; leer entonces la regla 4.8 vigente del App Store |
 | RLS de `purchases` y `transaction_shares` evalúa una función por fila | Alcanza para un hogar; medir antes de hacer consultas de varios años juntos |
-| Cálculo duplicado que se desvía | Casos compartidos, en cada cambio |
+| La función olvida un permiso dentro del hogar | Pruebas de `api` por permiso; la base igual cuida otros hogares y los privados |
+| Un viaje más por guardado (~120 ms; la primera llamada, hasta ~320 ms) | Medir en la prueba de la fase 3 |
+| Contraseña de `hogarly_api` filtrada | La genera un script y va directo a los secretos de la función, sin que nadie la vea; distinta por entorno |
+| Una regla de `src/domain` no corre en Deno o en React Native | `src/domain` sin dependencias, red ni reloj implícito; una prueba de publicación lo importa |
 
 ## 14. Decisiones mías para que revises [N]
 

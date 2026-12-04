@@ -3,11 +3,11 @@ import type { DateRule } from '@/domain/dateRule';
 import { toWeight, type SplitBasis } from '@/domain/split';
 import { es } from '@/i18n/es';
 import { splitMessage } from '@/i18n/format';
-import type { Database } from '@/lib/database.types';
-
-export type CreateHouseholdParams = Database['public']['Functions']['create_household']['Args'];
+import type { Input } from '@/domain/api';
 
 export type Draft = {
+  /** Lo genera la app al empezar: un reintento manda el mismo y recibe el mismo hogar. */
+  id: string;
   name: string;
   currencyCode: string;
   timeZone: string;
@@ -39,21 +39,22 @@ export function draftErrors(d: Draft): DraftErrors {
   return errors;
 }
 
-export function toRpcParams(d: Draft): CreateHouseholdParams {
+export function toInput(d: Draft): Input<'createHousehold'> {
   const exponent = currencyExponent(d.currencyCode);
   if (exponent === undefined) throw new Error(`Moneda no admitida: ${d.currencyCode}`);
   return {
-    p_name: d.name.trim(),
-    p_currency_code: d.currencyCode,
-    p_currency_exponent: exponent,
-    p_time_zone: d.timeZone,
-    p_period_rule: d.periodRule,
-    p_default_visibility: d.visibility,
-    p_split_basis: d.basis,
-    p_display_name: d.displayName.trim(),
-    p_my_weight: toWeight(d.basis, d.myValue),
-    p_unconnected: d.unconnected.map((m) => ({ display_name: m.displayName.trim(), split_weight: toWeight(d.basis, m.value) })),
-    p_categories: [...es.defaults.categories],
-    p_cash_name: es.defaults.cashMethodName,
+    id: d.id,
+    name: d.name.trim(),
+    currencyCode: d.currencyCode,
+    currencyExponent: exponent,
+    timeZone: d.timeZone,
+    periodRule: d.periodRule,
+    defaultVisibility: d.visibility,
+    splitBasis: d.basis,
+    displayName: d.displayName.trim(),
+    myWeight: toWeight(d.basis, d.myValue),
+    unconnected: d.unconnected.map((m) => ({ displayName: m.displayName.trim(), splitWeight: toWeight(d.basis, m.value) })),
+    categories: [...es.defaults.categories],
+    cashName: es.defaults.cashMethodName,
   };
 }

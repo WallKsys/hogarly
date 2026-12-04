@@ -1,15 +1,18 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import Detalle from '../../../app/configuracion/medio/[id]/index';
 import Datos from '../../../app/configuracion/medio/[id]/datos';
 import Tarjeta from '../../../app/configuracion/medio/[id]/tarjeta/[cardId]';
 import Nuevo from '../../../app/configuracion/medio/nuevo';
 import Medios from '../../../app/configuracion/medios';
+import type { Member } from '@/domain/permissions';
 import { useSession } from '@/features/auth/SessionProvider';
 import { fetchPeriodSettings } from '@/features/household/period';
 import { fetchMembers } from '@/features/members/api';
-import type { Member } from '@/features/members/members';
 import { archiveCard, archiveMethod, fetchMethods, saveCard, saveMethod, type Method } from '@/features/payment-methods/api';
+import { MethodForm } from '@/features/payment-methods/MethodForm';
 import { es } from '@/i18n/es';
+import { ApiError } from '@/lib/api';
 import { renderScreen } from '@/test/renderScreen';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
@@ -31,7 +34,7 @@ const beto: Member = { ...ana, id: 'beto', name: 'Beto', userId: 'u2', role: 'me
 const pozo: Member = { ...beto, id: 'pozo', name: 'Pozo', kind: 'fund', userId: null, guardianId: 'ana', weight: 0 };
 const visa: Method = {
   id: 'visa', name: 'Visa', payerId: 'ana', splitMode: 'household_rule', assignedId: null, installments: true,
-  closing: { kind: 'day_of_month', day: 20 }, due: { kind: 'day_of_month', day: 5 }, hasStatements: true, cards: [],
+  closing: { kind: 'day_of_month', day: 20 }, due: { kind: 'day_of_month', day: 5 }, hasStatements: true, cards: [], version: 1,
 };
 const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
 const choose = async (name: string, index = 0) => {
@@ -43,7 +46,7 @@ const openAt = (path: string) => renderScreen(Medios, {
   [`${BASE}/nuevo`]: Nuevo, [`${BASE}/[id]/index`]: Detalle, [`${BASE}/[id]/datos`]: Datos, [`${BASE}/[id]/tarjeta/[cardId]`]: Tarjeta,
 }, `/${BASE}/${path}`);
 const asRole = (role: 'admin' | 'member') =>
-  jest.mocked(fetchMembers).mockResolvedValue({ name: 'Casa', basis: 'equal', members: [{ ...ana, role }, beto, pozo] });
+  jest.mocked(fetchMembers).mockResolvedValue({ name: 'Casa', basis: 'equal', splitVersion: 1, members: [{ ...ana, role }, beto, pozo] });
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -52,8 +55,8 @@ beforeEach(() => {
   asRole('admin');
   jest.mocked(fetchPeriodSettings).mockResolvedValue({ rule: { kind: 'day_of_month', day: 25 }, today: '2026-12-02', currentEndsOn: '2026-12-24' });
   jest.mocked(fetchMethods).mockResolvedValue([visa]);
-  jest.mocked(saveMethod).mockResolvedValue('nuevo');
-  jest.mocked(saveCard).mockResolvedValue();
+  jest.mocked(saveMethod).mockResolvedValue({ methodId: 'nuevo', version: 1 });
+  jest.mocked(saveCard).mockResolvedValue({ cardId: 'c1', version: 1 });
   jest.mocked(archiveMethod).mockResolvedValue();
   jest.mocked(archiveCard).mockResolvedValue();
 });
@@ -82,7 +85,7 @@ test('efectivo: solo nombre y reparto', async () => {
   await choose(es.methods.askAlways);
   await press(es.settings.save);
   expect(saved()).toEqual({
-    id: null, name: 'Caja', payerId: null, splitMode: 'ask_always', assignedId: null, installments: false,
+    id: null, version: null, name: 'Caja', payerId: null, splitMode: 'ask_always', assignedId: null, installments: false,
     closing: null, due: null, firstClosesOn: null, firstCycleOffset: null,
   });
 });
@@ -121,7 +124,7 @@ test('tarjeta de crédito: pagador, cierre y vencimiento son obligatorios', asyn
 test('al guardar uno nuevo se abre su detalle', async () => {
   jest.mocked(saveMethod).mockImplementation(async () => {
     jest.mocked(fetchMethods).mockResolvedValue([visa, { ...visa, id: 'nuevo-id', name: 'Caja nueva', payerId: null, closing: null, due: null, hasStatements: false }]);
-    return 'nuevo-id';
+    return { methodId: 'nuevo-id', version: 1 };
   });
   await openAt('nuevo');
   await choose(es.methods.kinds.cash);
@@ -181,7 +184,7 @@ test('el detalle abre los datos, y al editar no vuelve a pedir el primer cierre'
   expect(screen.queryByLabelText(es.methods.firstClosing)).toBeNull();
   expect(screen.getByRole('radio', { name: es.methods.kinds.credit })).toBeChecked();
   await press(es.settings.save);
-  expect(saved()).toMatchObject({ id: 'visa', name: 'Visa Oro', payerId: 'ana', firstClosesOn: null, firstCycleOffset: null });
+  expect(saved()).toMatchObject({ id: 'visa', version: 1, name: 'Visa Oro', payerId: 'ana', firstClosesOn: null, firstCycleOffset: null });
 });
 
 test('dejar de ser tarjeta de crédito avisa que se borran los resúmenes estimados', async () => {
@@ -199,11 +202,11 @@ test('agrega una tarjeta: hace falta quién la usa y un nombre', async () => {
   await fireEvent.changeText(screen.getByLabelText(es.methods.cardLabel), 'Adicional');
   await press(es.methods.saveCard);
   expect(jest.mocked(saveCard).mock.calls[0]?.[0]).toEqual({
-    id: null, methodId: 'visa', holderId: 'beto', label: 'Adicional', splitMode: null, assignedId: null,
+    id: null, version: null, methodId: 'visa', holderId: 'beto', label: 'Adicional', splitMode: null, assignedId: null,
   });
 });
 
-const extra = { id: 'c1', holderId: 'beto', label: 'Extra', splitMode: 'ask_always' as const, assignedId: null };
+const extra = { id: 'c1', holderId: 'beto', label: 'Extra', splitMode: 'ask_always' as const, assignedId: null, version: 1 };
 
 test('una tarjeta se abre, cambia de titular y conserva su reparto', async () => {
   jest.mocked(fetchMethods).mockResolvedValue([{ ...visa, cards: [extra] }]);
@@ -213,7 +216,7 @@ test('una tarjeta se abre, cambia de titular y conserva su reparto', async () =>
   await fireEvent.changeText(screen.getByLabelText(es.methods.cardLabel), 'De Ana');
   await press(es.methods.saveCard);
   expect(jest.mocked(saveCard).mock.calls[0]?.[0]).toEqual({
-    id: 'c1', methodId: 'visa', holderId: 'ana', label: 'De Ana', splitMode: 'ask_always', assignedId: null,
+    id: 'c1', version: 1, methodId: 'visa', holderId: 'ana', label: 'De Ana', splitMode: 'ask_always', assignedId: null,
   });
 });
 
@@ -235,7 +238,7 @@ test('el efectivo no ofrece tarjetas', async () => {
 
 const wrong: Method = {
   ...visa, payerId: null, closing: null, due: null, hasStatements: false,
-  cards: [{ id: 'c1', holderId: 'ana', label: null, splitMode: null, assignedId: null }],
+  cards: [{ id: 'c1', holderId: 'ana', label: null, splitMode: null, assignedId: null, version: 1 }],
 };
 
 test('uno cargado como efectivo se corrige a tarjeta de crédito', async () => {
@@ -265,12 +268,12 @@ test('el medio se archiva con confirmación', async () => {
 });
 
 test('un medio repetido se explica y no se pierde lo escrito', async () => {
-  jest.mocked(saveMethod).mockRejectedValue({ code: '23505' });
+  jest.mocked(saveMethod).mockRejectedValue(new ApiError('already_exists'));
   await openAt('nuevo');
   await choose(es.methods.kinds.cash);
   await typeName('Visa');
   await press(es.settings.save);
-  expect(await screen.findByText(es.settings.repeated)).toBeTruthy();
+  expect(await screen.findByText(es.errors.already_exists)).toBeTruthy();
   expect(screen.getByLabelText(es.methods.name).props.value).toBe('Visa');
 });
 
@@ -366,4 +369,50 @@ test('un medio nuevo se abre aunque falle la lista de medios', async () => {
   jest.mocked(fetchMethods).mockRejectedValue(new Error('Network request failed'));
   await renderScreen(Nuevo);
   expect(await screen.findByRole('radio', { name: es.methods.kinds.credit })).toBeTruthy();
+});
+
+describe('ediciones a la vez', () => {
+  test('si alguien cambió el medio, guardar avisa, muestra lo nuevo y la próxima vez manda la versión nueva', async () => {
+    jest.mocked(saveMethod).mockImplementationOnce(async () => {
+      jest.mocked(fetchMethods).mockResolvedValue([{ ...visa, name: 'Visa Nueva', version: 2 }]);
+      throw new ApiError('stale');
+    });
+    await openAt('visa/datos');
+    await typeName('Visa Oro');
+    await press(es.settings.save);
+    expect(await screen.findByText(es.errors.stale)).toBeTruthy();
+    expect(screen.getByLabelText(es.methods.name).props.value).toBe('Visa Nueva');
+    await press(es.settings.save);
+    expect(jest.mocked(saveMethod).mock.calls[1]?.[0]).toMatchObject({ id: 'visa', version: 2, name: 'Visa Nueva' });
+  });
+
+  test('el formulario avisa la versión que dejó antes de releer, así el cambio propio no se toma por ajeno', async () => {
+    jest.mocked(saveMethod).mockResolvedValue({ methodId: 'visa', version: 2 });
+    const client = new QueryClient();
+    const invalidate = jest.spyOn(client, 'invalidateQueries');
+    const onVersion = jest.fn();
+    await render(
+      <QueryClientProvider client={client}>
+        <MethodForm method={visa} members={[ana, beto]} me={ana} today="2026-12-02" onVersion={onVersion} onSaved={() => {}} />
+      </QueryClientProvider>,
+    );
+    await press(es.settings.save);
+    await waitFor(() => expect(onVersion).toHaveBeenCalledWith(2));
+    expect(onVersion.mock.invocationCallOrder[0]!).toBeLessThan(invalidate.mock.invocationCallOrder[0]!);
+  });
+
+  test('una tarjeta también: avisa, muestra lo nuevo y manda la versión nueva', async () => {
+    jest.mocked(fetchMethods).mockResolvedValue([{ ...visa, cards: [extra] }]);
+    jest.mocked(saveCard).mockImplementationOnce(async () => {
+      jest.mocked(fetchMethods).mockResolvedValue([{ ...visa, cards: [{ ...extra, label: 'Otra', version: 2 }] }]);
+      throw new ApiError('stale');
+    });
+    await openAt('visa/tarjeta/c1');
+    await fireEvent.changeText(await screen.findByLabelText(es.methods.cardLabel), 'Mía');
+    await press(es.methods.saveCard);
+    expect(await screen.findByText(es.errors.stale)).toBeTruthy();
+    expect(screen.getByLabelText(es.methods.cardLabel).props.value).toBe('Otra');
+    await press(es.methods.saveCard);
+    expect(jest.mocked(saveCard).mock.calls[1]?.[0]).toMatchObject({ id: 'c1', version: 2, label: 'Otra' });
+  });
 });

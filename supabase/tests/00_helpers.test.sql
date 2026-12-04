@@ -16,6 +16,14 @@ begin
   perform set_config('role', 'anon', true);
 end $$;
 
+-- Como la función `api`: el rol hogarly_api con la identidad de un usuario (o ninguna).
+create function tests.as_api(p_user uuid) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims',
+    case when p_user is null then '' else json_build_object('sub', p_user, 'role', 'authenticated')::text end, true);
+  perform set_config('role', 'hogarly_api', true);
+end $$;
+
 create function tests.as_owner() returns void language plpgsql as $$
 begin
   perform set_config('request.jwt.claims', '', true);
