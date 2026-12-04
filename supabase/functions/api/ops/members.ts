@@ -5,7 +5,7 @@ import type { z } from 'zod';
 import type { contract } from '@/domain/api/index.ts';
 import { DomainError, type RuleReason } from '@/domain/errors.ts';
 import { canBeGuardian, canDropRole, exitBlockers, type Member } from '@/domain/permissions.ts';
-import type { SplitBasis } from '@/domain/split.ts';
+import { isEqualValues, type SplitBasis } from '@/domain/split.ts';
 import { initialWeight, planSplitChange } from '@/domain/splitChange.ts';
 import type { Ctx } from '../db.ts';
 import { admin, lockedAdmin, lockedCaller } from './me.ts';
@@ -28,6 +28,11 @@ async function splitBasis(tx: Tx, householdId: string): Promise<SplitBasis> {
   const [home] = await tx<{ split_basis: SplitBasis }[]>`select split_basis from public.households where id = ${householdId}`;
   if (!home) throw new DomainError('no_household');
   return home.split_basis;
+}
+
+/** En partes iguales cada uno participa o no. */
+function checkEqualValues(basis: SplitBasis, values: { value: number }[]): void {
+  if (basis === 'equal' && !isEqualValues(values.map((v) => v.value))) throw new DomainError('bad_input');
 }
 
 /** Un miembro activo. Uno que salió, de otro hogar o que no existe da lo mismo. */
@@ -86,8 +91,9 @@ export async function updateMember({ tx }: Ctx, input: In<'updateMember'>): Prom
  * El reparto completo. La escritura del hogar con la versión que se abrió lo bloquea; si alguien
  * cambió el reparto antes, no encuentra la fila: `stale`.
  */
-export async function setHouseholdSplit({ tx }: Ctx, input: In<'setHouseholdSplit'>): Promise<null> {
+export async function setHouseholdSplit({ tx }: Ctx, input: In<'setHouseholdSplit'>): Promise<Out<'setHouseholdSplit'>> {
   const { householdId } = await admin(tx);
+  checkEqualValues(input.basis, input.values);
   const opened = await tx`update public.households set split_basis = ${input.basis}
                            where id = ${householdId} and split_version = ${input.version}`;
   if (opened.count !== 1) throw new DomainError('stale');
@@ -97,7 +103,9 @@ export async function setHouseholdSplit({ tx }: Ctx, input: In<'setHouseholdSpli
   for (const { memberId, weight } of plan.weights) {
     await tx`update public.household_members set split_weight = ${weight} where id = ${memberId}`;
   }
-  return null;
+  // Cada parte la sube: la que vale es la que queda.
+  const [home] = await tx<{ split_version: number }[]>`select split_version from public.households where id = ${householdId}`;
+  return { version: home!.split_version };
 }
 
 /** Uno mismo puede salir; un administrador puede sacar a otro. Pierde el acceso en el momento. */

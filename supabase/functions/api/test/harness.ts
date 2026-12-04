@@ -118,4 +118,6 @@ export async function seedHome(): Promise<void> {
   await tx`
     insert into public.payment_methods (id, household_id, name) values
       ('da000000-0000-0000-0000-000000000000', '10000000-0000-0000-0000-000000000000', 'Visa')`;
+  // Sumar miembros sube la versión del reparto: los casos parten de la 1.
+  await tx`update public.households set split_version = 1`;
 }

@@ -149,7 +149,8 @@ describe('setHouseholdSplit', () => {
 
   test('70/30 pasa y queda guardado', async () => {
     const all = await asMember(ANA, async (ctx) => {
-      expect(await run(ctx, 'setHouseholdSplit', split(1, [ana, 7000], [beto, 3000], [caro, 0], [abuela, 0]))).toBeNull();
+      const saved = await run(ctx, 'setHouseholdSplit', split(1, [ana, 7000], [beto, 3000], [caro, 0], [abuela, 0]));
+      expect(saved).toEqual({ version: await version(ctx) });
       const [home] = await ctx.tx`select split_basis::text from public.households`;
       expect(home?.split_basis).toBe('percentage');
       return members(ctx);
@@ -182,12 +183,26 @@ describe('setHouseholdSplit', () => {
     });
   });
 
+  test('si se suma alguien, el reparto abierto de antes es stale, no integrantes distintos', async () => {
+    await asMember(ANA, async (ctx) => {
+      const opened = await version(ctx);
+      await run(ctx, 'addUnconnectedMember', { name: 'Nuevo', guardianId: ana });
+      expect(await fails(ctx, 'setHouseholdSplit', split(opened, [ana, 7000], [beto, 3000], [caro, 0], [abuela, 0])))
+        .toEqual({ key: 'stale' });
+    });
+  });
+
+  test('en partes iguales solo 1 o 0', async () => {
+    const values = [[ana, 2], [beto, 1], [caro, 1], [abuela, 0]].map(([memberId, value]) => ({ memberId, value }));
+    expect(await failure(call(ANA, 'setHouseholdSplit', { basis: 'equal', values, version: 1 }))).toEqual({ key: 'bad_input' });
+  });
+
   test('cambiar el nombre del hogar no invalida un reparto abierto', async () => {
     await asMember(ANA, async (ctx) => {
       const opened = await version(ctx);
       await run(ctx, 'updateHousehold', { name: 'Casa nueva' });
       expect(await version(ctx)).toBe(opened);
-      expect(await run(ctx, 'setHouseholdSplit', split(opened, [ana, 7000], [beto, 3000], [caro, 0], [abuela, 0]))).toBeNull();
+      expect(await run(ctx, 'setHouseholdSplit', split(opened, [ana, 7000], [beto, 3000], [caro, 0], [abuela, 0]))).toHaveProperty('version');
     });
   });
 });

@@ -115,6 +115,10 @@ describe('createHousehold', () => {
     expect(await asMember(NUEVA, ({ tx }) => tx`select id from public.households`)).toHaveLength(0);
   });
 
+  test('en partes iguales la parte es 1 o 0', async () => {
+    expect(await failure(call(NUEVA, 'createHousehold', { ...hogar, splitBasis: 'equal', myWeight: 2 }))).toEqual({ key: 'bad_input' });
+  });
+
   test('los decimales que guarda son los de la moneda', async () => {
     const [home] = await asMember(NUEVA, async (ctx) => {
       await run(ctx, 'createHousehold', { ...hogar, currencyCode: 'CLP', currencyExponent: 0 });

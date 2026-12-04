@@ -29,7 +29,8 @@ export const members = {
       values: z.array(z.strictObject({ memberId: z.guid(), value: z.int().min(0).max(10_000) })),
       version: z.int().min(1),
     }),
-    output: z.null(),
+    /** La versión que quedó. */
+    output: z.strictObject({ version: z.int().min(1) }),
   },
   /**
    * Saca a alguien del hogar: uno mismo o, si administra, a otro. `guardianId` (un administrador)
