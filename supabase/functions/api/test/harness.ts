@@ -41,15 +41,21 @@ function testTx() {
   return current.tx;
 }
 
-/** Corre `work` como la función, con la identidad de `userId`. Siempre deshace lo que hizo. */
-export async function asMember<T>(userId: string, work: (ctx: Ctx) => Promise<T>, opts: { now?: Date } = {}): Promise<T> {
+/**
+ * Corre `work` como la función, con la identidad de `userId`. Deshace lo que hizo, salvo con
+ * `keep` (armar un hogar paso a paso): ahí queda hasta el final de la prueba, como todo.
+ */
+export async function asMember<T>(userId: string, work: (ctx: Ctx) => Promise<T>, opts: { now?: Date; keep?: boolean } = {}): Promise<T> {
   let result: T;
   try {
     await testTx().savepoint(async (tx) => {
       await tx`set local role hogarly_api`;
       await setIdentity(tx, { sub: userId, role: 'authenticated' });
       result = await work({ tx, now: opts.now ?? new Date() });
-      throw new Undo();
+      if (!opts.keep) throw new Undo();
+      // El savepoint queda: el rol y la identidad también, hasta que se devuelven.
+      await tx`set local role postgres`;
+      await tx`select set_config('request.jwt.claims', '', true)`;
     });
   } catch (e) {
     if (!(e instanceof Undo)) throw e;
