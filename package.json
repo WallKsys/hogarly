@@ -46,7 +46,8 @@
     "check": "npm run typecheck && npm test && npm run test:api && npm run db:test",
     "test:api": "jest --selectProjects api",
     "api:serve": "supabase functions serve api --env-file supabase/functions/.env.local",
-    "api:smoke": "node scripts/api-smoke.mjs"
+    "api:smoke": "node scripts/api-smoke.mjs",
+    "api:smoke:remote": "node scripts/api-smoke-remote.mjs"
   },
   "private": true
 }

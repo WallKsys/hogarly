@@ -87,3 +87,13 @@ Arreglos de la revisión (PR 3), el 2026-12-03, en el celular de A salvo el 24:
 | 22 | En un resumen estimado, cambiar la fecha de cierre | Queda solo "Guardar fechas"; al guardar, "Confirmado" con la fecha escrita | Sí |
 | 23 | En otro, cambiar la fecha y volver a escribir la original | Vuelve "Las fechas están bien" | Sí |
 | 24 | B renombra Master Mica como "Visa Wallito" | No lo guarda: el nombre ya existe | Sí |
+
+## Fase 3a: cómo poner la API en el remoto
+
+En orden. Los scripts que piden algo lo piden sin mostrarlo: correrlos en una terminal (si se corren con `!` desde Claude Code y no pueden leer, lo avisan y no hacen nada).
+
+1. Migraciones: `npx supabase db push --dry-run`, y con el visto bueno, `npx supabase db push`.
+2. Contraseña de la API: `scripts/api-password.sh --dry-run` (muestra los pasos, no se conecta) y después `scripts/api-password.sh`. Pide la conexión de `postgres` (la URL entera o solo su contraseña, del gestor de contraseñas). Genera una contraseña nueva para `hogarly_api`, la asigna, prueba entrar con ella por el pooler de transacciones y la guarda en el secreto `API_DB_URL`. No la muestra ni la guarda en ningún archivo: si hace falta otra, se vuelve a correr.
+3. Función: `npx supabase functions deploy api`.
+4. Prueba: `npm run api:smoke:remote`. Pide la clave anon (o publishable) y la service_role (o secret) del panel (Settings → API Keys); también las toma de `SMOKE_ANON_KEY` y `SMOKE_SERVICE_KEY`. Crea una cuenta `smoke-…@example.test`, prueba la función con una sesión ES256 de verdad y al final borra la cuenta y su hogar.
+5. Panel: Realtime → apagar el acceso a canales públicos. Security Advisor: anotar acá lo que marque.
