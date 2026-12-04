@@ -42,6 +42,8 @@ pooler_host=$(<"$temp/pooler-url")
 pooler_host=${pooler_host#*@}
 pooler_host=${pooler_host%%[:/]*}
 api_user="hogarly_api.$ref"
+# `sslmode=require` solo pide cifrado; la función lo sube a verificado: comprueba el certificado del
+# pooler contra la raíz de Supabase que lleva adentro (supabase/functions/api/supabaseCa.ts).
 url_shape() { printf 'postgresql://%s:%s@%s:6543/postgres?sslmode=require' "$api_user" "$1" "$pooler_host"; }
 
 # El binario del CLI, sin el envoltorio de npm: ese lanza el binario cerrando los descriptores

@@ -1,6 +1,7 @@
 // Una transacción por llamada, como quien llama: el rol hogarly_api (sin saltear RLS) con la
 // identidad verificada, que vale solo dentro de esa transacción.
 import postgres from 'postgres';
+import { SUPABASE_ROOT_CA } from './supabaseCa.ts';
 
 /** Los datos del token ya verificados, enteros. */
 export type Claims = { sub: string; role: 'authenticated' } & Record<string, unknown>;
@@ -9,16 +10,25 @@ export type Ctx = { tx: postgres.TransactionSql; now: Date };
 
 let sql: postgres.Sql | null = null;
 
+/** Cifrado con el certificado verificado contra la raíz de Supabase (y el nombre del host). */
+export type VerifiedSsl = { ca: string; rejectUnauthorized: true };
+
 /**
- * Cifrado hacia la base: lo que diga la URL (`sslmode`); si no dice nada, obligatorio salvo en la
- * máquina o en la red de Docker local (localhost, 127.0.0.1, o un nombre sin puntos como `db`).
+ * Local: la máquina o la red de Docker (localhost, 127.0.0.1, ::1, host.docker.internal, o un
+ * nombre sin puntos como `db`). Una IPv6 literal como `[2600::1]` no cuenta: puede ser cualquiera.
  */
-export function sslFor(url: string): { ssl?: 'require' } {
-  const parsed = new URL(url);
-  if (parsed.searchParams.has('sslmode') || parsed.searchParams.has('ssl')) return {};
-  const host = parsed.hostname.replace(/^\[|\]$/g, '');
-  const local = ['localhost', '127.0.0.1', '::1', 'host.docker.internal'].includes(host) || !host.includes('.');
-  return local ? {} : { ssl: 'require' };
+function isLocalHost(hostname: string): boolean {
+  if (['localhost', '127.0.0.1', '[::1]', 'host.docker.internal'].includes(hostname)) return true;
+  return !hostname.startsWith('[') && !hostname.includes('.');
+}
+
+/**
+ * Cifrado hacia la base. Fuera de la máquina, siempre verificado contra la raíz de Supabase, diga lo
+ * que diga `sslmode` en la URL (el `sslmode=require` del secreto, que solo cifra, sube a verificado:
+ * lo que se pasa acá le gana a la URL). En local, sin cifrado salvo que la URL lo pida.
+ */
+export function sslFor(url: string): { ssl?: VerifiedSsl } {
+  return isLocalHost(new URL(url).hostname) ? {} : { ssl: { ca: SUPABASE_ROOT_CA, rejectUnauthorized: true } };
 }
 
 export function openDatabase(url: string): void {

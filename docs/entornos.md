@@ -100,7 +100,7 @@ La CLI apunta al entorno local salvo que se le diga `--remote`, y para cambiar e
 2. Contraseña de la API: `scripts/api-password.sh --dry-run` (muestra los pasos, no genera nada) y después `scripts/api-password.sh`. No usa la contraseña de `postgres` ni se conecta a la base:
    1. Genera una contraseña nueva para `hogarly_api` y copia al portapapeles un SQL con su verificador (un hash, no la contraseña).
    2. Pegarlo en el panel → SQL Editor y correrlo. Si el rol no existe o tiene más permisos de los que debe, el SQL da error y no cambia nada (cortar el script con Ctrl+C).
-   3. Con "Success. No rows returned", volver a la terminal y apretar Enter: guarda el secreto `API_DB_URL` (pooler de transacciones, con `sslmode=require`).
+   3. Con "Success. No rows returned", volver a la terminal y apretar Enter: guarda el secreto `API_DB_URL` (pooler de transacciones, con `sslmode=require`). La función no se queda en eso: verifica el certificado del pooler (y su nombre) contra la raíz de Supabase, que lleva adentro (`supabase/functions/api/supabaseCa.ts`, la `prod-ca-2021.crt` del panel → Database → SSL; vence en 2031). Si el certificado no es de Supabase, no se conecta.
 
    La contraseña no se muestra ni queda en ningún archivo: si hace falta otra, se vuelve a correr.
 3. Función: `npx supabase functions deploy api --remote --yes`. Su registro: `npx supabase logs --remote --service functions`.
