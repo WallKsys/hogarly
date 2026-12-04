@@ -11,6 +11,9 @@ const config: ExpoConfig = {
   platforms: ['android', 'ios'],
   android: {
     package: 'com.hogarly.app',
+    // La sesión y, desde la fase 3, la cola de gastos viven en los datos de la app: un respaldo
+    // en la nube permitiría restaurarlos en otro celular y entrar sin pasar por Google.
+    allowBackup: false,
     adaptiveIcon: {
       backgroundColor: '#E6F4FE',
       foregroundImage: './assets/android-icon-foreground.png',
