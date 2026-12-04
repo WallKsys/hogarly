@@ -2,8 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { canDropRole, exitBlockers, type Member } from '@/domain/permissions';
-import type { SplitBasis } from '@/domain/split';
-import { deactivateMember, fetchMemberResources, updateMember } from '@/features/members/api';
+import { deactivateMember, fetchMemberResources, updateMember, type Household } from '@/features/members/api';
+import { useExitSplit } from '@/features/members/ExitSplit';
 import { ResourceList } from '@/features/members/ResourceList';
 import { useMembers } from '@/features/members/useMembers';
 import { es } from '@/i18n/es';
@@ -14,7 +14,8 @@ import { useSave } from '@/ui/useSave';
 
 const asOptions = (members: Member[]) => members.map((m) => ({ value: m.id, label: m.name }));
 
-function Exit({ member, all, basis, me }: { member: Member; all: Member[]; basis: SplitBasis; me: Member }) {
+function Exit({ member, household, me }: { member: Member; household: Household; me: Member }) {
+  const all = household.members;
   const router = useRouter();
   const blockers = exitBlockers(member, all);
   const admins = all.filter((m) => m.role === 'admin' && m.id !== member.id);
@@ -22,6 +23,9 @@ function Exit({ member, all, basis, me }: { member: Member; all: Member[]; basis
   const [guardianId, setGuardianId] = useState(admins.find((m) => m.id === me.id)?.id ?? admins[0]?.id ?? '');
   const resources = useQuery({ queryKey: ['member-resources', member.id], queryFn: () => fetchMemberResources(member.id), enabled: asking });
   const remove = useSave(deactivateMember, () => router.back());
+  const share = useExitSplit({
+    household, leaverId: member.id, editable: true, saving: remove.isPending || remove.isSuccess, title: es.members.shareGoesTo,
+  });
 
   if (blockers.length > 0) {
     return (
@@ -38,14 +42,20 @@ function Exit({ member, all, basis, me }: { member: Member; all: Member[]; basis
       <Help>{es.members.removeHelp}</Help>
       <ResourceList resources={resources.data} />
       {admins.length > 1 && <Chips label={es.members.paymentsGuardian} options={asOptions(admins)} value={guardianId} onChange={setGuardianId} />}
+      {share.view}
       <ErrorText>{errorText(remove.error)}</ErrorText>
-      <Button label={es.members.confirmRemove} disabled={remove.isPending} onPress={() => remove.mutate({ id: member.id, guardianId, archive: true })} />
+      <Button
+        label={es.members.confirmRemove}
+        disabled={remove.isPending || !share.ready}
+        onPress={() => remove.mutate({ id: member.id, guardianId, archive: true, split: share.split })}
+      />
       <LinkButton label={es.settings.cancel} onPress={() => setAsking(false)} />
     </>
   );
 }
 
-function MemberForm({ member, all, basis, me }: { member: Member; all: Member[]; basis: SplitBasis; me: Member }) {
+function MemberForm({ member, household, me }: { member: Member; household: Household; me: Member }) {
+  const all = household.members;
   const router = useRouter();
   const [name, setName] = useState(member.name);
   const [guardianId, setGuardianId] = useState(member.guardianId ?? '');
@@ -53,6 +63,11 @@ function MemberForm({ member, all, basis, me }: { member: Member; all: Member[];
   const save = useSave(updateMember, () => router.back());
   const role = useSave(updateMember);
   const changeRole = (next: Member['role']) => role.mutate({ id: member.id, role: next });
+  // Solo lo que cambió: lo que no se tocó no pisa lo que otro cambió mientras tanto.
+  const changes = {
+    ...(name.trim() !== member.name && { name }),
+    ...(member.userId === null && guardianId !== member.guardianId && { guardianId }),
+  };
 
   return (
     <>
@@ -63,14 +78,14 @@ function MemberForm({ member, all, basis, me }: { member: Member; all: Member[];
       <Button
         label={es.settings.save}
         disabled={save.isPending || !name.trim()}
-        onPress={() => save.mutate({ id: member.id, name, ...(member.userId === null && { guardianId }) })}
+        onPress={() => (Object.keys(changes).length === 0 ? router.back() : save.mutate({ id: member.id, ...changes }))}
       />
       {canDropRole(member, all) && <LinkButton label={es.members.dropAdmin} disabled={role.isPending} onPress={() => changeRole('member')} />}
       {member.userId !== null && member.role === 'member' && (
         <LinkButton label={es.members.makeAdmin} disabled={role.isPending} onPress={() => changeRole('admin')} />
       )}
       <ErrorText>{errorText(save.error ?? role.error)}</ErrorText>
-      {member.id !== me.id && <Exit member={member} all={all} basis={basis} me={me} />}
+      {member.id !== me.id && <Exit member={member} household={household} me={me} />}
     </>
   );
 }
@@ -82,7 +97,7 @@ export default function MemberScreen() {
   return (
     <Screen title={member?.name ?? es.members.title}>
       {query.data && me && member && isAdmin ? (
-        <MemberForm key={member.id} member={member} all={query.data.members} basis={query.data.basis} me={me} />
+        <MemberForm key={member.id} member={member} household={query.data} me={me} />
       ) : query.data ? (
         <Help>{es.members.unavailable}</Help>
       ) : (

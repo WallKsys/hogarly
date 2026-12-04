@@ -10,11 +10,13 @@ type Props = {
   basis: SplitBasis;
   rows: SplitRow[];
   busy?: boolean;
-  continueLabel: string;
-  onBasisChange: (basis: SplitBasis) => void;
+  /** Sin él, la forma de repartir no se puede cambiar. */
+  onBasisChange?: (basis: SplitBasis) => void;
   onRowChange: (id: string, change: Partial<Pick<SplitRow, 'participates' | 'percentText'>>) => void;
+  /** El botón propio; sin él, confirma quien muestra el editor. */
+  continueLabel?: string;
   /** Partes iguales: 1 o 0. Porcentajes: centésimas. En el orden de `rows`. */
-  onContinue: (values: number[]) => void;
+  onContinue?: (values: number[]) => void;
 };
 
 const BASES = [
@@ -32,7 +34,7 @@ export function SplitEditor({ basis, rows, busy = false, continueLabel, onBasisC
 
   return (
     <View style={styles.editor}>
-      <Chips<SplitBasis> label={es.split.title} options={BASES} value={basis} onChange={onBasisChange} />
+      {onBasisChange && <Chips<SplitBasis> label={es.split.title} options={BASES} value={basis} onChange={onBasisChange} />}
       {rows.map((row) =>
         basis === 'equal' ? (
           <CheckRow
@@ -56,7 +58,7 @@ export function SplitEditor({ basis, rows, busy = false, continueLabel, onBasisC
         ),
       )}
       <ErrorText>{message}</ErrorText>
-      <Button label={continueLabel} disabled={busy || message !== null} onPress={() => onContinue(values)} />
+      {continueLabel !== undefined && <Button label={continueLabel} disabled={busy || message !== null} onPress={() => onContinue?.(values)} />}
     </View>
   );
 }

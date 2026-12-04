@@ -44,6 +44,8 @@ test('errorText da el texto de cada clave', () => {
   expect(errorText(null)).toBeUndefined();
   expect(errorText(new ApiError('stale'))).toBe('Alguien lo cambió mientras lo editabas');
   expect(errorText(new ApiError('no_permission'))).toBe(es.errors.no_permission);
+  expect(errorText(new ApiError('rule', { reason: 'split_total' }))).toBe(es.errors.reasons.split_total);
+  expect(errorText(new ApiError('rule', { reason: 'integrity' }))).toBe(es.errors.rule);
   expect(errorText(new Error('Network request failed'))).toBe(es.errors.unexpected);
   // Un código de PostgreSQL ya no significa nada para la app.
   expect(errorText({ code: '23505' })).toBe(es.errors.unexpected);

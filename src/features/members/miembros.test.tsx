@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import Miembro from '../../../app/configuracion/miembro/[id]';
 import Miembros from '../../../app/configuracion/miembros';
 import Reparto from '../../../app/configuracion/reparto';
@@ -40,7 +40,8 @@ beforeEach(() => {
   household([ana, beto, abuela]);
   jest.mocked(fetchMemberResources).mockResolvedValue([]);
   jest.mocked(fetchSettlement).mockResolvedValue(true);
-  for (const write of [setSettlement, addUnconnectedMember, updateMember, setHouseholdSplit, deactivateMember, enableFund]) {
+  jest.mocked(setHouseholdSplit).mockResolvedValue({ version: 2 });
+  for (const write of [setSettlement, addUnconnectedMember, updateMember, deactivateMember, enableFund]) {
     jest.mocked(write as () => Promise<void>).mockResolvedValue();
   }
 });
@@ -136,13 +137,49 @@ test('editar manda solo lo que corresponde: el responsable, solo de alguien sin 
   await openMember('abuela');
   await fireEvent.changeText(await screen.findByLabelText(es.onboarding.memberName), 'Abu');
   await press(es.settings.save);
-  expect(jest.mocked(updateMember).mock.calls[0]?.[0]).toEqual({ id: 'abuela', name: 'Abu', guardianId: 'ana' });
+  expect(jest.mocked(updateMember).mock.calls[0]?.[0]).toEqual({ id: 'abuela', name: 'Abu' });
 });
 
 test('un registrado se guarda sin responsable', async () => {
   await openMember('beto');
+  await fireEvent.changeText(await screen.findByLabelText(es.onboarding.memberName), 'Betito');
   await press(es.settings.save);
-  expect(jest.mocked(updateMember).mock.calls[0]?.[0]).toEqual({ id: 'beto', name: 'Beto' });
+  expect(jest.mocked(updateMember).mock.calls[0]?.[0]).toEqual({ id: 'beto', name: 'Betito' });
+});
+
+test('guardar sin cambios no manda nada', async () => {
+  await openMember('abuela');
+  await press(es.settings.save);
+  expect(updateMember).not.toHaveBeenCalled();
+});
+
+test('sacar a alguien con parte manda el reparto editado en el mismo paso', async () => {
+  household([{ ...ana, weight: 50 }, { ...beto, weight: 30 }, { ...abuela, weight: 20 }]);
+  await openMember('abuela');
+  await press(es.members.remove);
+  expect(await screen.findByText(es.members.shareGoesTo)).toBeTruthy();
+  await fireEvent.changeText(screen.getByLabelText('Ana %'), '60');
+  expect(screen.getByRole('button', { name: es.members.confirmRemove })).toBeDisabled();
+  await fireEvent.changeText(screen.getByLabelText('Beto %'), '40');
+  await press(es.members.confirmRemove);
+  expect(jest.mocked(deactivateMember).mock.calls[0]?.[0]).toEqual({
+    id: 'abuela', guardianId: 'ana', archive: true,
+    split: { values: [{ memberId: 'ana', value: 6000 }, { memberId: 'beto', value: 4000 }], version: 1 },
+  });
+});
+
+test('guardar el reparto no avisa por el cambio propio', async () => {
+  household([ana, beto]);
+  await renderScreen(Reparto);
+  await screen.findByLabelText('Beto %');
+  jest.mocked(fetchMembers).mockResolvedValue({ name: 'Casa', basis: 'percentage', splitVersion: 2, members: [ana, beto] });
+  // Mientras algo más se sigue releyendo, la pantalla queda a la vista con la versión nueva.
+  jest.mocked(fetchSettlement).mockReturnValue(new Promise(() => {}));
+  const before = jest.mocked(fetchMembers).mock.calls.length;
+  await press(es.settings.save);
+  await waitFor(() => expect(jest.mocked(fetchMembers).mock.calls.length).toBeGreaterThan(before));
+  await act(async () => { await jest.advanceTimersByTimeAsync(100); });
+  expect(screen.queryByText(es.errors.stale)).toBeNull();
 });
 
 test('una persona sola no elige reparto, pero puede apagar los saldos', async () => {

@@ -121,3 +121,24 @@ test('con alguien a cargo, explica qué falta', async () => {
   expect(await screen.findByText(es.members.blockers.has_wards)).toBeTruthy();
   expect(screen.queryByRole('button', { name: es.leave.leave })).toBeNull();
 });
+
+test('quien no administra ve cómo queda el reparto y sale sin mandarlo', async () => {
+  jest.mocked(useSession).mockReturnValue({ status: 'signed-in', userId: 'u3', retry: async () => {} });
+  jest.mocked(fetchMembers).mockResolvedValue({
+    name: 'Casa', basis: 'percentage', splitVersion: 1,
+    members: [{ ...ana, weight: 50 }, { ...beto, weight: 30 }, { ...caro, weight: 20 }],
+  });
+  await renderScreen(Salir);
+  expect(await screen.findByText(es.leave.shareGoesTo)).toBeTruthy();
+  expect(screen.getByText('Ana: 62,5 %')).toBeTruthy();
+  await press(es.leave.leave);
+  expect(jest.mocked(leaveHousehold).mock.calls[0]?.[0]).toEqual({ successors: [], archive: true });
+});
+
+test('si no puede salir por una regla, dice cuál', async () => {
+  jest.mocked(leaveHousehold).mockRejectedValue(new ApiError('rule', { reason: 'needs_admin' }));
+  household([ana, { ...beto, role: 'admin' }]);
+  await renderScreen(Salir);
+  await press(es.leave.leave);
+  expect(await screen.findByText(es.errors.reasons.needs_admin)).toBeTruthy();
+});

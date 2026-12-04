@@ -12,6 +12,7 @@ import { errorText } from '@/lib/api';
 import { Chips, ErrorText, Help, Screen, YES_NO } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { SplitEditor, type SplitRow } from '@/ui/SplitEditor';
+import { useOpenedVersion } from '@/ui/useOpenedVersion';
 import { useSave } from '@/ui/useSave';
 
 const toRow = (basis: SplitBasis, m: Member): SplitRow => ({
@@ -22,11 +23,12 @@ const toRow = (basis: SplitBasis, m: Member): SplitRow => ({
 });
 
 /** Guarda con la versión del reparto de sus valores: si alguien lo cambió antes, `stale`. */
-function SplitForm({ basis: initialBasis, people, version }: { basis: SplitBasis; people: Member[]; version: number }) {
+function SplitForm({ basis: initialBasis, people, version, onSaved }: { basis: SplitBasis; people: Member[]; version: number; onSaved: (version: number) => void }) {
   const router = useRouter();
   const [basis, setBasis] = useState(initialBasis);
   const [rows, setRows] = useState(() => people.map((m) => toRow(initialBasis, m)));
-  const save = useSave(setHouseholdSplit, () => router.back());
+  // La versión propia se anota antes de releer: así el cambio de uno no se muestra como ajeno.
+  const save = useSave(async (s: Parameters<typeof setHouseholdSplit>[0]) => onSaved((await setHouseholdSplit(s)).version), () => router.back());
   return (
     <>
       <Help>{es.settings.splitHelp}</Help>
@@ -49,13 +51,13 @@ function SplitForm({ basis: initialBasis, people, version }: { basis: SplitBasis
  * releyó), el formulario vuelve a empezar con los valores nuevos y su versión, y lo dice.
  */
 function Split({ household }: { household: Household }) {
-  const [openedVersion] = useState(household.splitVersion);
+  const edit = useOpenedVersion(household.splitVersion);
   const people = household.members.filter((m) => m.kind === 'person');
   if (people.length === 1) return <Help>{es.split.alone}</Help>;
   return (
     <>
-      {household.splitVersion !== openedVersion && <ErrorText>{es.errors.stale}</ErrorText>}
-      <SplitForm key={household.splitVersion} basis={household.basis} people={people} version={household.splitVersion} />
+      {edit.changed && <ErrorText>{es.errors.stale}</ErrorText>}
+      <SplitForm key={household.splitVersion} basis={household.basis} people={people} version={household.splitVersion} onSaved={edit.saved} />
     </>
   );
 }
