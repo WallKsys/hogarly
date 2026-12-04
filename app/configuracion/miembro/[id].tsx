@@ -16,7 +16,7 @@ const asOptions = (members: Member[]) => members.map((m) => ({ value: m.id, labe
 
 function Exit({ member, all, basis, me }: { member: Member; all: Member[]; basis: SplitBasis; me: Member }) {
   const router = useRouter();
-  const blockers = exitBlockers(member, all, basis);
+  const blockers = exitBlockers(member, all);
   const admins = all.filter((m) => m.role === 'admin' && m.id !== member.id);
   const [asking, setAsking] = useState(false);
   const [guardianId, setGuardianId] = useState(admins.find((m) => m.id === me.id)?.id ?? admins[0]?.id ?? '');

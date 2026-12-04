@@ -87,3 +87,15 @@ test('la base: dos transacciones que quitan cada una a un administrador distinto
   const [admins] = await owner`select count(*)::int as n from public.household_members where household_id = ${home.id} and role = 'admin'`;
   expect(admins!.n).toBe(1);
 });
+
+test('salir con porcentajes: la parte pasa y la base la acepta al confirmar', async () => {
+  const home = await newHome({ withCycle: false });
+  await owner.begin(async (tx) => {
+    await tx`update public.households set split_basis = 'percentage' where id = ${home.id}`;
+    await tx`update public.household_members set split_weight = 50 where household_id = ${home.id}`;
+  });
+  await as(home.beto, (ctx) => run(ctx, 'leaveHousehold', { successors: [], archive: true }));
+  const rows = await owner`select split_weight::float8 as weight from public.household_members
+                            where household_id = ${home.id} and status = 'active'`;
+  expect(rows.map((r) => r.weight)).toEqual([100]);
+});

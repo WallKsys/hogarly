@@ -2,6 +2,15 @@ import { z } from 'zod';
 
 const name = z.string().trim().min(1).max(40);
 
+/**
+ * Cómo queda el reparto cuando alguien sale: las personas que quedan, cada una una vez, con las
+ * unidades de setHouseholdSplit. `version`: la que se vio.
+ */
+const exitSplit = z.strictObject({
+  values: z.array(z.strictObject({ memberId: z.guid(), value: z.int().min(0).max(10_000) })),
+  version: z.int().min(1),
+});
+
 export const members = {
   /** Alguien sin la app, a cargo de una persona registrada. Entra con la parte de quien se suma. */
   addUnconnectedMember: {
@@ -37,7 +46,8 @@ export const members = {
    * responde por sus pagos; `archive` confirma que se archivan sus medios y tarjetas.
    */
   deactivateMember: {
-    input: z.strictObject({ id: z.guid(), guardianId: z.guid(), archive: z.boolean() }),
+    /** Sin `split`, la parte pasa en proporción. Solo lo manda un administrador. */
+    input: z.strictObject({ id: z.guid(), guardianId: z.guid(), archive: z.boolean(), split: exitSplit.optional() }),
     output: z.null(),
   },
   /**
@@ -50,6 +60,7 @@ export const members = {
       confirmName: z.string().trim().max(60).optional(),
       successors: z.array(z.guid()).max(50),
       archive: z.boolean(),
+      split: exitSplit.optional(),
     }),
     output: z.null(),
   },

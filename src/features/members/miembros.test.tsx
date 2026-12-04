@@ -74,10 +74,9 @@ test('con dos administradores sí, y lo manda', async () => {
   expect(jest.mocked(updateMember).mock.calls[0]?.[0]).toEqual({ id: 'beto', role: 'member' });
 });
 
-test('con parte en el reparto, explica por qué no puede salir', async () => {
+test('tener parte en el reparto no impide sacar a alguien', async () => {
   await openMember('beto');
-  expect(await screen.findByText(es.members.blockers.has_share)).toBeTruthy();
-  expect(screen.queryByRole('button', { name: es.members.remove })).toBeNull();
+  expect(await screen.findByRole('button', { name: es.members.remove })).toBeTruthy();
 });
 
 test('antes de sacar a alguien muestra lo que se archiva y pide confirmar', async () => {

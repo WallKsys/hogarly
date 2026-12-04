@@ -18,23 +18,22 @@ test('explica qué falta para que alguien salga', () => {
   const beto = member('beto', { weight: 30 });
   const abuela = member('abuela', { userId: null, guardianId: 'beto' });
   const all = [ana, beto, abuela];
-  expect(exitBlockers(beto, all, 'percentage')).toEqual(['has_wards', 'has_share']);
-  expect(exitBlockers(beto, all, 'equal')).toEqual(['has_wards']);
-  expect(exitBlockers(ana, all, 'equal')).toEqual(['last_admin']);
-  expect(exitBlockers(abuela, all, 'percentage')).toEqual([]);
+  expect(exitBlockers(beto, all)).toEqual(['has_wards']);
+  expect(exitBlockers(ana, all)).toEqual(['last_admin']);
+  expect(exitBlockers(abuela, all)).toEqual([]);
 });
 
 test('el fondo a cargo de alguien también lo frena', () => {
   const ana = member('ana', { role: 'admin', weight: 1 });
   const caro = member('caro', { weight: 1 });
   const fondo = member('fondo', { kind: 'fund', userId: null, guardianId: 'caro' });
-  expect(exitBlockers(caro, [ana, caro, fondo], 'equal')).toEqual(['has_wards']);
+  expect(exitBlockers(caro, [ana, caro, fondo])).toEqual(['has_wards']);
 });
 
-test('en partes iguales, la única persona que participa no puede salir', () => {
+test('tener la única parte del reparto no frena la salida', () => {
   const ana = member('ana', { role: 'admin', weight: 0 });
   const beto = member('beto', { weight: 1 });
-  expect(exitBlockers(beto, [ana, beto], 'equal')).toEqual(['has_share']);
+  expect(exitBlockers(beto, [ana, beto])).toEqual([]);
 });
 
 describe('responsables', () => {

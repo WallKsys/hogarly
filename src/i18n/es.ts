@@ -221,7 +221,6 @@ export const es = {
     blockers: {
       last_admin: 'Tiene que quedar otro administrador.',
       has_wards: 'Hay que cambiar el responsable de quienes tiene a cargo.',
-      has_share: 'Hay que pasar su parte del reparto a los demás.',
     },
     archived: 'Se van a archivar:',
     usedBy: (names: string) => `También las usa: ${names}.`,

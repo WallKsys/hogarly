@@ -7,7 +7,7 @@ export type ErrorKey = (typeof ERROR_KEYS)[number];
 /** Por qué se rompe una regla (`rule`). Lista cerrada: cada área suma las suyas. */
 export type RuleReason = 'integrity' | 'date_too_far'
   // Miembros y reparto
-  | 'split_total' | 'members_mismatch' | 'last_admin' | 'has_wards' | 'has_share' | 'has_resources' | 'guardian_invalid'
+  | 'split_total' | 'members_mismatch' | 'last_admin' | 'has_wards' | 'has_resources' | 'guardian_invalid'
   // Invitaciones y salida
   | 'name_mismatch' | 'successor_invalid' | 'needs_admin' | 'not_claimable'
   // Medios y resúmenes

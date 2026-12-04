@@ -45,7 +45,7 @@ function Leave({ household, me }: { household: Household; me: Member }) {
   const [chosen, setChosen] = useState<string[]>(needsSuccessor && others.length === 1 ? others.map((m) => m.id) : []);
   const resources = useQuery({ queryKey: ['member-resources', me.id], queryFn: () => fetchMemberResources(me.id) });
   const leave = useLeave();
-  const blockers = exitBlockers(me, household.members, household.basis).filter((b) => b !== 'last_admin');
+  const blockers = exitBlockers(me, household.members).filter((b) => b !== 'last_admin');
 
   if (blockers.length > 0) {
     return (

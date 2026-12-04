@@ -1,7 +1,6 @@
 // Roles y permisos dentro del hogar. Los usa la función para decidir y la app para mostrar lo que
 // se puede hacer. Los imports llevan la extensión porque Deno también carga este archivo.
 import type { RuleReason } from './errors.ts';
-import type { SplitBasis } from './split.ts';
 
 /** Un miembro activo del hogar. */
 export type Member = {
@@ -28,7 +27,7 @@ export function canManage(payerId: string | null, me: Member, all: Member[]): bo
 }
 
 /** Lo que frena una salida. Son motivos de `rule`: la función devuelve el primero. */
-export type ExitBlocker = Extract<RuleReason, 'last_admin' | 'has_wards' | 'has_share'>;
+export type ExitBlocker = Extract<RuleReason, 'last_admin' | 'has_wards'>;
 
 const admins = (all: Member[]) => all.filter((m) => m.role === 'admin');
 
@@ -37,12 +36,10 @@ export function canDropRole(member: Member, all: Member[]): boolean {
 }
 
 /** Lo que falta resolver antes de que alguien salga (`all`: los miembros activos). */
-export function exitBlockers(member: Member, all: Member[], basis: SplitBasis): ExitBlocker[] {
+export function exitBlockers(member: Member, all: Member[]): ExitBlocker[] {
   const blockers: ExitBlocker[] = [];
   if (member.role === 'admin' && !canDropRole(member, all)) blockers.push('last_admin');
   if (all.some((m) => m.guardianId === member.id)) blockers.push('has_wards');
-  const othersWeight = all.filter((m) => m.id !== member.id).reduce((sum, m) => sum + m.weight, 0);
-  if (basis === 'percentage' ? member.weight > 0 : member.weight > 0 && othersWeight === 0) blockers.push('has_share');
   return blockers;
 }
 
