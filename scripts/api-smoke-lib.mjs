@@ -1,7 +1,9 @@
 // Prueba de humo de la función `api`, la misma en local y en remoto. Usa una cuenta descartable:
 // la crea por la API de administración de Auth, saca una sesión de verdad (enlace mágico generado
-// por administración y verificado, sin mandar ningún email), crea un hogar por la función, llama
-// a varias operaciones y al final borra el hogar (con todo lo suyo, en cascada) y la cuenta.
+// por administración y verificado, sin mandar ningún email), crea un hogar por la función y llama
+// a varias operaciones. Al final limpia como lo haría la persona: sale del hogar por la función
+// (leaveHousehold, que lo borra por ser su única persona registrada) y después se borra la cuenta.
+// La clave service_role se usa solo para Auth: en el remoto no tiene permisos sobre las tablas.
 // Las claves no se imprimen nunca.
 import { randomBytes, randomUUID, createHmac } from 'node:crypto';
 
@@ -37,13 +39,17 @@ export async function runSmoke({ url, anonKey, serviceKey, expectAlg, label }) {
   let inflight = Promise.resolve();
   const track = (promise) => { inflight = promise.catch(() => {}); return promise; };
 
-  async function call(authorization, body) {
-    if (aborted) throw new Error('prueba cortada');
+  async function send(authorization, body) {
     const headers = { apikey: anonKey, 'Content-Type': 'application/json', ...(authorization ? { Authorization: authorization } : {}) };
-    return track((async () => {
-      const response = await fetch(`${url}/functions/v1/api`, { method: 'POST', headers, body: JSON.stringify(body) });
-      return { status: response.status, json: await json(response) };
-    })());
+    const response = await fetch(`${url}/functions/v1/api`, {
+      method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(30000),
+    });
+    return { status: response.status, json: await json(response) };
+  }
+  /** Una llamada de la prueba: no sale si la cortaron, y la limpieza la espera. */
+  function call(authorization, body) {
+    if (aborted) throw new Error('prueba cortada');
+    return track(send(authorization, body));
   }
   const show = (reply) => `${reply.status} ${JSON.stringify(reply.json).slice(0, 160)}`;
   const expectReply = (name, reply, status, check) => report(reply.status === status && check(reply.json), name, show(reply));
@@ -66,39 +72,54 @@ export async function runSmoke({ url, anonKey, serviceKey, expectAlg, label }) {
   console.log(`Creada la cuenta de prueba ${email} (${user})`);
 
   // Una sola limpieza, aunque la pidan el final normal y una señal a la vez. Cada paso en su
-  // propio try: si uno falla, los demás igual se intentan.
+  // propio try. Si el hogar no se pudo borrar, la cuenta tampoco se borra (la base no deja borrar
+  // a alguien que sigue en un hogar) y se dice qué borrar a mano.
+  const name = 'Prueba de humo';
+  let bearer = null;
   let cleaning = null;
   const cleanup = () => (cleaning ??= (async () => {
     await Promise.race([inflight, new Promise((resolve) => setTimeout(resolve, 15000).unref())]);
-    try {
-      // service_role saltea RLS y conserva sus permisos: borra el hogar y, en cascada, todo lo suyo.
-      const gone = await fetch(`${url}/rest/v1/households?id=eq.${household}`, {
-        method: 'DELETE', headers: { ...admin, Prefer: 'return=representation' },
-      });
-      const rows = await json(gone);
-      if (!gone.ok) failures++;
-      console.log(gone.ok
-        ? `Borrado el hogar ${household} (${Array.isArray(rows) && rows.length ? 'con todo lo suyo, en cascada' : 'no llegó a crearse'})`
-        : `NO se pudo borrar el hogar ${household}: ${gone.status} ${JSON.stringify(rows).slice(0, 160)}`);
-    } catch (e) {
+    let householdGone = bearer === null; // sin sesión no pudo crearse
+    if (bearer) {
+      try {
+        const leave = () => send(bearer, { op: 'leaveHousehold', input: { confirmName: name, successors: [], archive: false } });
+        let left = await leave();
+        // Un 500 suelto (p. ej. el pooler refrescando la contraseña) se reintenta una vez.
+        if (left.status >= 500) left = await new Promise((r) => setTimeout(r, 2000)).then(leave);
+        if (left.json?.ok === true) {
+          console.log(`Borrado el hogar ${household} por la función (leaveHousehold), con todo lo suyo`);
+          householdGone = true;
+        } else if (key('no_household')(left.json)) {
+          console.log(`El hogar ${household} no llegó a crearse`);
+          householdGone = true;
+        } else {
+          console.log(`NO se pudo borrar el hogar ${household}: ${show(left)}`);
+        }
+        // Control: la cuenta ya no está en ningún hogar.
+        if (householdGone) {
+          const after = await send(bearer, { op: 'currentPeriod', input: {} });
+          report(after.status === 403 && key('no_household')(after.json), 'la cuenta quedó sin hogar', show(after));
+        }
+      } catch (e) {
+        console.log(`NO se pudo borrar el hogar ${household}: ${e.message}`);
+      }
+    }
+    if (!householdGone) {
       failures++;
-      console.log(`NO se pudo borrar el hogar ${household}: ${e.message}`);
+      console.log('Borralo a mano: en el panel, SQL Editor:');
+      console.log(`  delete from public.households where id = '${household}';`);
+      console.log(`y después la cuenta ${email} (${user}) en Authentication → Users.`);
+      return;
     }
     try {
       const deleted = await fetch(`${url}/auth/v1/admin/users/${user}`, { method: 'DELETE', headers: admin });
       if (!deleted.ok) failures++;
-      console.log(deleted.ok ? `Borrada la cuenta ${user}` : `NO se pudo borrar la cuenta ${user}: ${deleted.status}`);
+      console.log(deleted.ok ? `Borrada la cuenta ${user}` : `NO se pudo borrar la cuenta ${email} (${user}): ${deleted.status} ${JSON.stringify(await json(deleted)).slice(0, 160)}`);
+      const lookup = await fetch(`${url}/auth/v1/admin/users/${user}`, { headers: admin });
+      report(lookup.status === 404, 'la cuenta ya no existe', `${lookup.status}`);
     } catch (e) {
       failures++;
-      console.log(`NO se pudo borrar la cuenta ${user}: ${e.message}`);
-    }
-    try {
-      const left = await json(await fetch(`${url}/rest/v1/households?id=eq.${household}&select=id`, { headers: admin }));
-      const lookup = await fetch(`${url}/auth/v1/admin/users/${user}`, { headers: admin });
-      report(Array.isArray(left) && left.length === 0 && lookup.status === 404, 'no quedó nada de la prueba',
-        `hogares ${Array.isArray(left) ? left.length : '?'}, cuenta ${lookup.status}`);
-    } catch (e) {
-      report(false, 'no quedó nada de la prueba', `no se pudo controlar: ${e.message}`);
+      console.log(`NO se pudo borrar la cuenta ${email} (${user}): ${e.message}`);
     }
   })());
   // Con una señal: la prueba deja de llamar (aborted) y se limpia antes de salir.
@@ -125,7 +146,7 @@ export async function runSmoke({ url, anonKey, serviceKey, expectAlg, label }) {
     const jwt = session.access_token;
     const alg = headerOf(jwt).alg;
     report(!expectAlg || alg === expectAlg, 'sesión de Auth', `firmada con ${alg}${expectAlg ? ` (se espera ${expectAlg})` : ''}`);
-    const bearer = `Bearer ${jwt}`;
+    bearer = `Bearer ${jwt}`;
 
     const profile = { op: 'setMyProfile', input: { displayName: 'Humo nuevo' } };
     rejected('sin token', await call(null, profile));
@@ -141,7 +162,7 @@ export async function runSmoke({ url, anonKey, serviceKey, expectAlg, label }) {
 
     // La primera escritura: prueba que la función entra a la base con API_DB_URL.
     expectReply('createHousehold', await call(bearer, { op: 'createHousehold', input: {
-      id: household, name: 'Prueba de humo', currencyCode: 'ARS', currencyExponent: 2,
+      id: household, name, currencyCode: 'ARS', currencyExponent: 2,
       timeZone: 'America/Argentina/Buenos_Aires', periodRule: { kind: 'day_of_month', day: 1 },
       defaultVisibility: 'open', splitBasis: 'equal', displayName: 'Humo', myWeight: 1,
       unconnected: [], categories: ['Comida'], cashName: 'Efectivo',
