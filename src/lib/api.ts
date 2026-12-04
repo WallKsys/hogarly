@@ -46,8 +46,11 @@ export async function callApi<O extends Op>(op: O, input: Input<O>): Promise<Out
   return result.data as Output<O>;
 }
 
-/** El texto de un error para mostrar. */
+/** El texto de un error para mostrar; si es una regla, el del motivo cuando lo tiene. */
 export const errorText = (error: unknown): string | undefined => {
   if (!error) return undefined;
-  return error instanceof ApiError ? es.errors[error.key] : es.errors.unexpected;
+  if (!(error instanceof ApiError)) return es.errors.unexpected;
+  const reasons: Record<string, string> = es.errors.reasons;
+  const reason = error.key === 'rule' ? reasons[String(error.data.reason)] : undefined;
+  return reason ?? es.errors[error.key];
 };

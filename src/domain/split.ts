@@ -28,3 +28,6 @@ export function formatPercent(value: number): string {
 /** De lo que se edita (centésimas en porcentajes) a lo que guarda la base, y al revés. */
 export const toWeight = (basis: SplitBasis, value: number) => (basis === 'percentage' ? value / 100 : value);
 export const fromWeight = (basis: SplitBasis, weight: number) => (basis === 'percentage' ? Math.round(weight * 100) : weight);
+
+/** En partes iguales cada uno participa o no: 1 o 0. */
+export const isEqualValues = (values: number[]) => values.every((v) => v === 0 || v === 1);

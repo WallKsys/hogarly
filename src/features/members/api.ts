@@ -1,4 +1,4 @@
-import type { Input } from '@/domain/api';
+import type { Input, Output } from '@/domain/api';
 import type { Member } from '@/domain/permissions';
 import type { SplitBasis } from '@/domain/split';
 import { callApi } from '@/lib/api';
@@ -72,8 +72,8 @@ export async function updateMember(m: Input<'updateMember'>): Promise<void> {
 }
 
 /** `value`: 1 o 0 en partes iguales; centésimas en porcentajes. `version`: la que se abrió. */
-export async function setHouseholdSplit(s: Input<'setHouseholdSplit'>): Promise<void> {
-  await callApi('setHouseholdSplit', s);
+export function setHouseholdSplit(s: Input<'setHouseholdSplit'>): Promise<Output<'setHouseholdSplit'>> {
+  return callApi('setHouseholdSplit', s);
 }
 
 export async function deactivateMember(m: Input<'deactivateMember'>): Promise<void> {

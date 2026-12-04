@@ -74,6 +74,8 @@ begin
     ('cb000000-0000-0000-0000-000000000000', '20000000-0000-0000-0000-000000000000', 'Ajena');
   insert into public.payment_methods (id, household_id, name) values
     ('da000000-0000-0000-0000-000000000000', '10000000-0000-0000-0000-000000000000', 'Visa');
+  -- Sumar miembros sube la versión del reparto: los casos parten de la 1.
+  update public.households set split_version = 1;
 end $$;
 
 -- Un gasto del hogar 1. Los miembros se nombran por su prefijo: 1a, 1b, 1c, 1d, 1e.

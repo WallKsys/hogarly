@@ -14,8 +14,9 @@ test('dos setHouseholdSplit con la misma versión: entra uno y el otro es stale'
   const [member] = await owner`select id from public.household_members where user_id = ${home.beto}`;
   const [ana] = await owner`select id from public.household_members where user_id = ${home.ana}`;
   // Los dos cambian algo (empiezan en 1 y 1): el que confirma primero sube la versión.
+  const [opened] = await owner`select split_version as version from public.households where id = ${home.id}`;
   const split = (a: number, b: number) =>
-    ({ basis: 'equal', values: [{ memberId: ana!.id, value: a }, { memberId: member!.id, value: b }], version: 1 });
+    ({ basis: 'equal', values: [{ memberId: ana!.id, value: a }, { memberId: member!.id, value: b }], version: opened!.version });
   let both: Promise<unknown[]> = Promise.resolve([]);
   await whileLocked(home.id, async () => {
     both = outcomes([
@@ -25,7 +26,7 @@ test('dos setHouseholdSplit con la misma versión: entra uno y el otro es stale'
     await waiting(2);
   });
   const results = await both;
-  expect(results).toContainEqual({ result: null });
+  expect(results).toContainEqual({ result: { version: expect.any(Number) } });
   expect(results).toContainEqual({ key: 'stale' });
 });
 
@@ -85,4 +86,16 @@ test('la base: dos transacciones que quitan cada una a un administrador distinto
   expect(results).toContainEqual({ key: 'rule', reason: 'integrity' });
   const [admins] = await owner`select count(*)::int as n from public.household_members where household_id = ${home.id} and role = 'admin'`;
   expect(admins!.n).toBe(1);
+});
+
+test('salir con porcentajes: la parte pasa y la base la acepta al confirmar', async () => {
+  const home = await newHome({ withCycle: false });
+  await owner.begin(async (tx) => {
+    await tx`update public.households set split_basis = 'percentage' where id = ${home.id}`;
+    await tx`update public.household_members set split_weight = 50 where household_id = ${home.id}`;
+  });
+  await as(home.beto, (ctx) => run(ctx, 'leaveHousehold', { successors: [], archive: true }));
+  const rows = await owner`select split_weight::float8 as weight from public.household_members
+                            where household_id = ${home.id} and status = 'active'`;
+  expect(rows.map((r) => r.weight)).toEqual([100]);
 });

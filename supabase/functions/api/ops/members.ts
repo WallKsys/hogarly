@@ -4,11 +4,12 @@
 import type { z } from 'zod';
 import type { contract } from '@/domain/api/index.ts';
 import { DomainError, type RuleReason } from '@/domain/errors.ts';
+import { exitTakesShare, proposeExitSplit } from '@/domain/exitSplit.ts';
 import { canBeGuardian, canDropRole, exitBlockers, type Member } from '@/domain/permissions.ts';
-import type { SplitBasis } from '@/domain/split.ts';
-import { initialWeight, planSplitChange } from '@/domain/splitChange.ts';
+import { isEqualValues, type SplitBasis } from '@/domain/split.ts';
+import { initialWeight, planSplitChange, type SplitValue } from '@/domain/splitChange.ts';
 import type { Ctx } from '../db.ts';
-import { admin, lockedAdmin, lockedCaller } from './me.ts';
+import { admin, lockedAdmin, lockedCaller, type Me } from './me.ts';
 
 type Tx = Ctx['tx'];
 type In<O extends keyof typeof contract> = z.output<(typeof contract)[O]['input']>;
@@ -28,6 +29,11 @@ async function splitBasis(tx: Tx, householdId: string): Promise<SplitBasis> {
   const [home] = await tx<{ split_basis: SplitBasis }[]>`select split_basis from public.households where id = ${householdId}`;
   if (!home) throw new DomainError('no_household');
   return home.split_basis;
+}
+
+/** En partes iguales cada uno participa o no. */
+function checkEqualValues(basis: SplitBasis, values: { value: number }[]): void {
+  if (basis === 'equal' && !isEqualValues(values.map((v) => v.value))) throw new DomainError('bad_input');
 }
 
 /** Un miembro activo. Uno que salió, de otro hogar o que no existe da lo mismo. */
@@ -86,18 +92,19 @@ export async function updateMember({ tx }: Ctx, input: In<'updateMember'>): Prom
  * El reparto completo. La escritura del hogar con la versión que se abrió lo bloquea; si alguien
  * cambió el reparto antes, no encuentra la fila: `stale`.
  */
-export async function setHouseholdSplit({ tx }: Ctx, input: In<'setHouseholdSplit'>): Promise<null> {
+export async function setHouseholdSplit({ tx }: Ctx, input: In<'setHouseholdSplit'>): Promise<Out<'setHouseholdSplit'>> {
   const { householdId } = await admin(tx);
+  checkEqualValues(input.basis, input.values);
   const opened = await tx`update public.households set split_basis = ${input.basis}
                            where id = ${householdId} and split_version = ${input.version}`;
   if (opened.count !== 1) throw new DomainError('stale');
   const people = (await householdMembers(tx, householdId)).filter((m) => m.active && m.kind === 'person');
   const plan = planSplitChange(people.map((m) => m.id), input.basis, input.values);
   if (!plan.ok) throw rule(plan.error, plan.remaining === undefined ? {} : { remaining: plan.remaining });
-  for (const { memberId, weight } of plan.weights) {
-    await tx`update public.household_members set split_weight = ${weight} where id = ${memberId}`;
-  }
-  return null;
+  await writeWeights(tx, plan.weights);
+  // Cada parte la sube: la que vale es la que queda.
+  const [home] = await tx<{ split_version: number }[]>`select split_version from public.households where id = ${householdId}`;
+  return { version: home!.split_version };
 }
 
 /** Uno mismo puede salir; un administrador puede sacar a otro. Pierde el acceso en el momento. */
@@ -105,7 +112,7 @@ export async function deactivateMember(ctx: Ctx, input: In<'deactivateMember'>):
   const caller = await lockedCaller(ctx.tx);
   if (input.id !== caller.memberId && caller.role !== 'admin') throw new DomainError('no_permission');
   const all = await householdMembers(ctx.tx, caller.householdId);
-  await exit(ctx, caller.householdId, all, activeMember(all, input.id), input.guardianId, input.archive);
+  await exit(ctx, caller, all, activeMember(all, input.id), input);
   return null;
 }
 
@@ -140,18 +147,51 @@ export async function leaveHousehold(ctx: Ctx, input: In<'leaveHousehold'>): Pro
   }
   const heir = all.find((m) => m.active && m.role === 'admin' && m.id !== caller.memberId);
   if (!heir) throw rule('needs_admin');
-  await exit(ctx, caller.householdId, all, activeMember(all, caller.memberId), heir.id, input.archive);
+  await exit(ctx, caller, all, activeMember(all, caller.memberId), { guardianId: heir.id, archive: input.archive, split: input.split });
   return null;
 }
 
+type Exit = { guardianId: string; archive: boolean; split?: In<'deactivateMember'>['split'] };
+
 /** Lo que frena una salida, y la salida. `guardianId` (un administrador) responde por sus pagos. */
-async function exit(ctx: Ctx, householdId: string, all: Row[], member: Row, guardianId: string, archive: boolean): Promise<void> {
-  const [blocker] = exitBlockers(member, all.filter((m) => m.active), await splitBasis(ctx.tx, householdId));
+async function exit(ctx: Ctx, caller: Me, all: Row[], member: Row, { guardianId, archive, split }: Exit): Promise<void> {
+  const [blocker] = exitBlockers(member, all.filter((m) => m.active));
   if (blocker) throw rule(blocker);
   // Nadie responde por sus propios pagos al salir.
   if (guardian(all, guardianId, { admin: true }).id === member.id) throw rule('guardian_invalid');
   if (!archive && await hasResources(ctx.tx, member.id)) throw rule('has_resources');
-  await leave(ctx, householdId, member.id, guardianId);
+  await passShare(ctx.tx, caller, all, member, split);
+  await leave(ctx, caller.householdId, member.id, guardianId);
+}
+
+/**
+ * Su parte pasa a los que quedan, en la misma transacción: como la mandó un administrador o, si
+ * no mandó nada, en proporción. Que sume lo vuelve a controlar la base al confirmar.
+ */
+async function passShare(tx: Tx, caller: Me, all: Row[], member: Row, split: Exit['split']): Promise<void> {
+  const basis = await splitBasis(tx, caller.householdId);
+  const people = all.filter((m) => m.active && m.kind === 'person');
+  let values: SplitValue[];
+  if (split) {
+    if (caller.role !== 'admin') throw new DomainError('no_permission');
+    const [home] = await tx<{ split_version: number }[]>`select split_version from public.households where id = ${caller.householdId}`;
+    if (home!.split_version !== split.version) throw new DomainError('stale');
+    checkEqualValues(basis, split.values);
+    values = split.values;
+  } else if (exitTakesShare(basis, people, member.id)) {
+    values = proposeExitSplit(basis, people, member.id);
+  } else {
+    return;
+  }
+  const plan = planSplitChange(people.filter((m) => m.id !== member.id).map((m) => m.id), basis, values);
+  if (!plan.ok) throw rule(plan.error, plan.remaining === undefined ? {} : { remaining: plan.remaining });
+  await writeWeights(tx, plan.weights);
+}
+
+async function writeWeights(tx: Tx, weights: { memberId: string; weight: number }[]): Promise<void> {
+  for (const { memberId, weight } of weights) {
+    await tx`update public.household_members set split_weight = ${weight} where id = ${memberId}`;
+  }
 }
 
 async function hasResources(tx: Tx, memberId: string): Promise<boolean> {

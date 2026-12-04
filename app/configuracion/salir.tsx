@@ -5,9 +5,11 @@ import { useSession } from '@/features/auth/SessionProvider';
 import { changeMyHousehold } from '@/features/household/useMyHousehold';
 import { leaveHousehold } from '@/features/invitations/api';
 import { fetchMemberResources, type Household } from '@/features/members/api';
+import { useExitSplit } from '@/features/members/ExitSplit';
 import { ResourceList } from '@/features/members/ResourceList';
 import { useMembers } from '@/features/members/useMembers';
 import { es } from '@/i18n/es';
+import { errorText } from '@/lib/api';
 import { Button, CheckRow, ErrorText, Field, Help, Label, Screen } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 
@@ -29,7 +31,7 @@ function DeleteHousehold({ household, me }: { household: Household; me: Member }
       <Help>{es.leave.deletesHousehold(household.name)}</Help>
       {others.length > 0 && <ErrorText>{es.leave.alsoDeletes(others.map((m) => m.name).join(', '))}</ErrorText>}
       <Field label={es.leave.typeName} value={name} onChangeText={setName} />
-      <ErrorText>{leave.isError ? es.settings.failed : undefined}</ErrorText>
+      <ErrorText>{errorText(leave.error)}</ErrorText>
       <Button
         label={es.leave.deleteAndLeave}
         disabled={leave.isPending || name.trim() !== household.name.trim()}
@@ -45,7 +47,12 @@ function Leave({ household, me }: { household: Household; me: Member }) {
   const [chosen, setChosen] = useState<string[]>(needsSuccessor && others.length === 1 ? others.map((m) => m.id) : []);
   const resources = useQuery({ queryKey: ['member-resources', me.id], queryFn: () => fetchMemberResources(me.id) });
   const leave = useLeave();
-  const blockers = exitBlockers(me, household.members, household.basis).filter((b) => b !== 'last_admin');
+  const editable = me.role === 'admin';
+  const share = useExitSplit({
+    household, leaverId: me.id, editable, saving: leave.isPending || leave.isSuccess,
+    title: editable ? es.leave.shareEditable : es.leave.shareGoesTo,
+  });
+  const blockers = exitBlockers(me, household.members).filter((b) => b !== 'last_admin');
 
   if (blockers.length > 0) {
     return (
@@ -74,11 +81,12 @@ function Leave({ household, me }: { household: Household; me: Member }) {
         </>
       )}
       <ResourceList resources={resources.data} />
-      <ErrorText>{leave.isError ? es.settings.failed : undefined}</ErrorText>
+      {share.view}
+      <ErrorText>{errorText(leave.error)}</ErrorText>
       <Button
         label={es.leave.leave}
-        disabled={leave.isPending || (needsSuccessor && chosen.length === 0)}
-        onPress={() => leave.mutate({ successors: needsSuccessor ? chosen : [], archive: true })}
+        disabled={leave.isPending || !share.ready || (needsSuccessor && chosen.length === 0)}
+        onPress={() => leave.mutate({ successors: needsSuccessor ? chosen : [], archive: true, split: share.split })}
       />
     </>
   );

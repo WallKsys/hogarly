@@ -69,12 +69,12 @@ describe('createHousehold es todo o nada', () => {
     expect(Number(await left(id))).toBe(0);
   });
 
-  test('lo que se le escapa a la operación (0,5 en partes iguales) lo rechaza la base al confirmar y no deja nada', async () => {
+  test('0,5 en partes iguales es bad_input y no deja nada', async () => {
     const user = await newUser();
     const id = crypto.randomUUID();
     homes.push(id);
     const half = { ...input(id), splitBasis: 'equal', myWeight: 1, unconnected: [{ displayName: 'Abuela', splitWeight: 0.5 }] };
-    await expect(as(user, (ctx) => run(ctx, 'createHousehold', half))).rejects.toMatchObject({ code: '23514' });
+    await expect(as(user, (ctx) => run(ctx, 'createHousehold', half))).rejects.toMatchObject({ key: 'bad_input' });
     expect(Number(await left(id))).toBe(0);
   });
 

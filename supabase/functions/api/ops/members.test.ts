@@ -2,7 +2,7 @@
 // operaciones. La red de la base (al menos un administrador, la versión del reparto) sigue en pgTAP.
 import { setIdentity, type Ctx } from '../db.ts';
 import { toFailure } from '../errors.ts';
-import { ANA, asMember, asOwner, BETO, NOBODY, seedHome, ZOE } from '../test/harness.ts';
+import { ANA, asMember, asOwner, BETO, CARO, NOBODY, seedHome, ZOE } from '../test/harness.ts';
 import { parseCall, runCall } from './index.ts';
 
 beforeEach(() => seedHome());
@@ -149,7 +149,8 @@ describe('setHouseholdSplit', () => {
 
   test('70/30 pasa y queda guardado', async () => {
     const all = await asMember(ANA, async (ctx) => {
-      expect(await run(ctx, 'setHouseholdSplit', split(1, [ana, 7000], [beto, 3000], [caro, 0], [abuela, 0]))).toBeNull();
+      const saved = await run(ctx, 'setHouseholdSplit', split(1, [ana, 7000], [beto, 3000], [caro, 0], [abuela, 0]));
+      expect(saved).toEqual({ version: await version(ctx) });
       const [home] = await ctx.tx`select split_basis::text from public.households`;
       expect(home?.split_basis).toBe('percentage');
       return members(ctx);
@@ -182,12 +183,26 @@ describe('setHouseholdSplit', () => {
     });
   });
 
+  test('si se suma alguien, el reparto abierto de antes es stale, no integrantes distintos', async () => {
+    await asMember(ANA, async (ctx) => {
+      const opened = await version(ctx);
+      await run(ctx, 'addUnconnectedMember', { name: 'Nuevo', guardianId: ana });
+      expect(await fails(ctx, 'setHouseholdSplit', split(opened, [ana, 7000], [beto, 3000], [caro, 0], [abuela, 0])))
+        .toEqual({ key: 'stale' });
+    });
+  });
+
+  test('en partes iguales solo 1 o 0', async () => {
+    const values = [[ana, 2], [beto, 1], [caro, 1], [abuela, 0]].map(([memberId, value]) => ({ memberId, value }));
+    expect(await failure(call(ANA, 'setHouseholdSplit', { basis: 'equal', values, version: 1 }))).toEqual({ key: 'bad_input' });
+  });
+
   test('cambiar el nombre del hogar no invalida un reparto abierto', async () => {
     await asMember(ANA, async (ctx) => {
       const opened = await version(ctx);
       await run(ctx, 'updateHousehold', { name: 'Casa nueva' });
       expect(await version(ctx)).toBe(opened);
-      expect(await run(ctx, 'setHouseholdSplit', split(opened, [ana, 7000], [beto, 3000], [caro, 0], [abuela, 0]))).toBeNull();
+      expect(await run(ctx, 'setHouseholdSplit', split(opened, [ana, 7000], [beto, 3000], [caro, 0], [abuela, 0]))).toHaveProperty('version');
     });
   });
 });
@@ -215,7 +230,6 @@ describe('deactivateMember', () => {
   test('lo que falta resolver antes', async () => {
     await asMember(ANA, async (ctx) => {
       expect(await fails(ctx, 'deactivateMember', exit(caro, ana))).toEqual({ key: 'rule', reason: 'has_wards' });
-      expect(await fails(ctx, 'deactivateMember', exit(beto, ana))).toEqual({ key: 'rule', reason: 'has_share' });
       await reassignBeto(ctx);
       expect(await fails(ctx, 'deactivateMember', exit(beto, ana, false))).toEqual({ key: 'rule', reason: 'has_resources' });
       expect(await fails(ctx, 'deactivateMember', exit(beto, caro))).toEqual({ key: 'rule', reason: 'guardian_invalid' });
@@ -277,6 +291,110 @@ describe('deactivateMember', () => {
       // En la misma transacción, la siguiente llamada es de Beto.
       await setIdentity(ctx.tx, { sub: BETO, role: 'authenticated' });
       expect(await fails(ctx, 'currentPeriod', {})).toEqual({ key: 'no_household' });
+    });
+  });
+});
+
+describe('quien sale deja su parte a los que quedan', () => {
+  // Porcentajes Ana 50, Beto 30, Caro 20; Abuela (a cargo de Ana) en 0. Caro no tiene medios.
+  beforeEach(() => asOwner(async (tx) => {
+    await tx`update public.households set split_basis = 'percentage' where id = ${CASA}`;
+    await tx`update public.household_members set split_weight = case id when ${ana} then 50 when ${beto} then 30 when ${caro} then 20 else 0 end
+             where household_id = ${CASA} and kind = 'person'`;
+    await tx`update public.household_members set split_weight = 0 where id = ${fondo}`;
+  }));
+  // En el orden de `members`: Ana, Beto, Caro, Abuela, fondo.
+  const weights = async (ctx: Ctx) => (await members(ctx)).map((row) => row.weight);
+  const values = (...pairs: [string, number][]) => pairs.map(([memberId, value]) => ({ memberId, value }));
+  const remove = (split?: unknown, archive = true) => ({ id: caro, guardianId: ana, archive, ...(split !== undefined && { split }) });
+  const split = async (ctx: Ctx, ...pairs: [string, number][]) => ({ values: values(...pairs), version: await version(ctx) });
+  const sixtyForty: [string, number][] = [[ana, 6000], [beto, 4000], [abuela, 0]];
+
+  test('sin reparto, en proporción', async () => {
+    await asMember(ANA, async (ctx) => {
+      await run(ctx, 'deactivateMember', remove());
+      expect(await weights(ctx)).toEqual([62.5, 37.5, 0, 0, 0]);
+      expect((await byName(ctx, 'Caro'))?.status).toBe('inactive');
+    });
+  });
+
+  test('con el reparto de una administradora', async () => {
+    await asMember(ANA, async (ctx) => {
+      await run(ctx, 'deactivateMember', remove(await split(ctx, ...sixtyForty)));
+      expect(await weights(ctx)).toEqual([60, 40, 0, 0, 0]);
+    });
+  });
+
+  test.each([
+    ['una versión vieja', sixtyForty, -1, true, { key: 'stale' }],
+    ['no suma 100', [[ana, 6000], [beto, 3000], [abuela, 0]], 0, true, { key: 'rule', reason: 'split_total', remaining: 1000 }],
+    ['incluye a quien sale', [...sixtyForty, [caro, 0]], 0, true, { key: 'rule', reason: 'members_mismatch' }],
+    ['falta alguien que queda', [[ana, 6000], [beto, 4000]], 0, true, { key: 'rule', reason: 'members_mismatch' }],
+  ] as [string, [string, number][], number, boolean, object][])('%s: no sale nadie ni cambia el reparto', async (_what, pairs, drift, archive, error) => {
+    await asMember(ANA, async (ctx) => {
+      const sent = { values: values(...pairs), version: (await version(ctx)) + drift };
+      expect(await fails(ctx, 'deactivateMember', remove(sent, archive))).toEqual(error);
+      expect(await weights(ctx)).toEqual([50, 30, 20, 0, 0]);
+      expect((await byName(ctx, 'Caro'))?.status).toBe('active');
+    });
+  });
+
+  test('si otra cosa frena la salida, el reparto queda como estaba', async () => {
+    await asOwner((tx) => tx`insert into public.payment_methods (id, household_id, name, payer_member_id)
+                             values (${m('d4')}, ${CASA}, 'Banco de Caro', ${caro})`);
+    await asMember(ANA, async (ctx) => {
+      expect(await fails(ctx, 'deactivateMember', remove(await split(ctx, ...sixtyForty), false)))
+        .toEqual({ key: 'rule', reason: 'has_resources' });
+      expect(await weights(ctx)).toEqual([50, 30, 20, 0, 0]);
+    });
+  });
+
+  test('quien sale por su cuenta: en proporción', async () => {
+    const after = await asMember(CARO, async (ctx) => {
+      await run(ctx, 'leaveHousehold', { successors: [], archive: true });
+      await ctx.tx`reset role`;
+      return weights(ctx);
+    });
+    expect(after).toEqual([62.5, 37.5, 0, 0, 0]);
+  });
+
+  test('quien no administra no puede mandar un reparto', async () => {
+    await asMember(CARO, async (ctx) => {
+      expect(await fails(ctx, 'leaveHousehold', { successors: [], archive: true, split: await split(ctx, ...sixtyForty) }))
+        .toEqual({ key: 'no_permission' });
+      expect((await byName(ctx, 'Caro'))?.status).toBe('active');
+    });
+  });
+
+  test('la administradora que se va elige cómo queda', async () => {
+    await asOwner((tx) => tx`update public.household_members set guardian_member_id = ${beto} where guardian_member_id = ${ana}`);
+    const after = await asMember(ANA, async (ctx) => {
+      await run(ctx, 'leaveHousehold', {
+        successors: [beto], archive: true, split: await split(ctx, [beto, 7000], [caro, 3000], [abuela, 0]),
+      });
+      await ctx.tx`reset role`;
+      return weights(ctx);
+    });
+    expect(after).toEqual([0, 70, 30, 0, 0]);
+  });
+
+  test('partes iguales: si solo participaba quien sale, participan todos los que quedan', async () => {
+    await asOwner(async (tx) => {
+      await tx`update public.households set split_basis = 'equal' where id = ${CASA}`;
+      await tx`update public.household_members set split_weight = case id when ${caro} then 1 else 0 end where household_id = ${CASA}`;
+    });
+    await asMember(ANA, async (ctx) => {
+      await run(ctx, 'deactivateMember', remove());
+      expect(await weights(ctx)).toEqual([1, 1, 0, 1, 0]);
+    });
+  });
+
+  test('si nadie más tenía parte, en partes iguales y sin el fondo', async () => {
+    await asOwner((tx) => tx`update public.household_members set split_weight = case id when ${caro} then 100 else 0 end
+                             where household_id = ${CASA}`);
+    await asMember(ANA, async (ctx) => {
+      await run(ctx, 'deactivateMember', remove());
+      expect(await weights(ctx)).toEqual([33.34, 33.33, 0, 33.33, 0]);
     });
   });
 });

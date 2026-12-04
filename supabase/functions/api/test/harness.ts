@@ -72,6 +72,7 @@ export function asOwner<T>(work: (tx: postgres.TransactionSql) => Promise<T>): P
 // Caro, Abuela sin conexión y fondo, ambos a cargo de Ana. Hogar 2: Zoe.
 export const ANA = '00000000-0000-0000-0000-0000000000a1';
 export const BETO = '00000000-0000-0000-0000-0000000000b1';
+export const CARO = '00000000-0000-0000-0000-0000000000c1';
 export const ZOE = '00000000-0000-0000-0000-0000000000f1';
 export const NOBODY = '00000000-0000-0000-0000-0000000000ff';
 
@@ -118,4 +119,6 @@ export async function seedHome(): Promise<void> {
   await tx`
     insert into public.payment_methods (id, household_id, name) values
       ('da000000-0000-0000-0000-000000000000', '10000000-0000-0000-0000-000000000000', 'Visa')`;
+  // Sumar miembros sube la versión del reparto: los casos parten de la 1.
+  await tx`update public.households set split_version = 1`;
 }

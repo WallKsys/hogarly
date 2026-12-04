@@ -12,6 +12,7 @@ import { errorText } from '@/lib/api';
 import { Chips, ErrorText, Help, Screen, YES_NO } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { SplitEditor, type SplitRow } from '@/ui/SplitEditor';
+import { useOpenedVersion } from '@/ui/useOpenedVersion';
 import { useSave } from '@/ui/useSave';
 
 const toRow = (basis: SplitBasis, m: Member): SplitRow => ({
@@ -22,11 +23,28 @@ const toRow = (basis: SplitBasis, m: Member): SplitRow => ({
 });
 
 /** Guarda con la versión del reparto de sus valores: si alguien lo cambió antes, `stale`. */
-function SplitForm({ basis: initialBasis, people, version }: { basis: SplitBasis; people: Member[]; version: number }) {
+type FormProps = {
+  basis: SplitBasis;
+  people: Member[];
+  version: number;
+  onSaving: (saving: boolean) => void;
+  onSaved: (version: number) => void;
+};
+
+function SplitForm({ basis: initialBasis, people, version, onSaving, onSaved }: FormProps) {
   const router = useRouter();
   const [basis, setBasis] = useState(initialBasis);
   const [rows, setRows] = useState(() => people.map((m) => toRow(initialBasis, m)));
-  const save = useSave(setHouseholdSplit, () => router.back());
+  // La versión propia se anota antes de releer: así el cambio de uno no se muestra como ajeno.
+  const save = useSave(async (s: Parameters<typeof setHouseholdSplit>[0]) => {
+    onSaving(true);
+    try {
+      onSaved((await setHouseholdSplit(s)).version);
+    } catch (error) {
+      onSaving(false);
+      throw error;
+    }
+  }, () => router.back());
   return (
     <>
       <Help>{es.settings.splitHelp}</Help>
@@ -49,13 +67,15 @@ function SplitForm({ basis: initialBasis, people, version }: { basis: SplitBasis
  * releyó), el formulario vuelve a empezar con los valores nuevos y su versión, y lo dice.
  */
 function Split({ household }: { household: Household }) {
-  const [openedVersion] = useState(household.splitVersion);
+  const edit = useOpenedVersion(household.splitVersion);
+  // Mientras se guarda, el aviso en vivo puede llegar antes que la respuesta: ese cambio es el propio.
+  const [saving, setSaving] = useState(false);
   const people = household.members.filter((m) => m.kind === 'person');
   if (people.length === 1) return <Help>{es.split.alone}</Help>;
   return (
     <>
-      {household.splitVersion !== openedVersion && <ErrorText>{es.errors.stale}</ErrorText>}
-      <SplitForm key={household.splitVersion} basis={household.basis} people={people} version={household.splitVersion} />
+      {edit.changed && !saving && <ErrorText>{es.errors.stale}</ErrorText>}
+      <SplitForm key={household.splitVersion} basis={household.basis} people={people} version={household.splitVersion} onSaving={setSaving} onSaved={edit.saved} />
     </>
   );
 }

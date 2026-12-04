@@ -50,6 +50,19 @@ export const es = {
     stale: 'Alguien lo cambió mientras lo editabas',
     rule: 'Así no se puede guardar.',
     unexpected: 'No pudimos guardar. Probá de nuevo.',
+    // Por qué no se puede (`rule`). El cierre cruzado tiene su texto en `statements`.
+    reasons: {
+      split_total: 'Los porcentajes tienen que sumar 100.',
+      members_mismatch: 'Cambió quiénes están en el hogar. Volvé a abrir la pantalla.',
+      last_admin: 'Tiene que quedar otro administrador.',
+      has_wards: 'Hay que cambiar el responsable de quienes tiene a cargo.',
+      has_resources: 'Tiene medios o tarjetas que hay que archivar.',
+      guardian_invalid: 'Esa persona no puede ser responsable.',
+      name_mismatch: 'El nombre no coincide con el del hogar.',
+      successor_invalid: 'Esa persona no puede administrar el hogar.',
+      needs_admin: 'Antes tiene que haber otro administrador.',
+      archived: 'Está archivado.',
+    },
   },
   split: {
     title: 'Reparto',
@@ -58,6 +71,7 @@ export const es = {
     invalid: 'Usá números de 0 a 100, con hasta dos decimales.',
     alone: 'Cuando se sume alguien, vas a poder elegir cómo se reparten los gastos.',
     nobody: 'Tiene que participar al menos una persona.',
+    participates: 'participa',
     missing: (percent: string) => `Falta ${percent} %`,
     extra: (percent: string) => `Sobra ${percent} %`,
   },
@@ -201,6 +215,8 @@ export const es = {
     alsoDeletes: (names: string) => `También se borra el historial de: ${names}.`,
     typeName: 'Escribí el nombre del hogar para confirmar',
     deleteAndLeave: 'Borrar el hogar y salir',
+    shareGoesTo: 'Tu parte del reparto pasa a los que quedan:',
+    shareEditable: 'Tu parte del reparto pasa a los que quedan. Podés cambiar los números:',
   },
   members: {
     title: 'Miembros',
@@ -217,11 +233,11 @@ export const es = {
     removeHelp: 'Pierde el acceso en el momento. Su historial queda.',
     confirmRemove: 'Sí, sacar del hogar',
     cannotRemove: 'Todavía no se puede sacar del hogar:',
+    shareGoesTo: 'Su parte del reparto pasa a los que quedan. Podés cambiar los números:',
     // Una por ExitBlocker de src/domain/permissions.ts.
     blockers: {
       last_admin: 'Tiene que quedar otro administrador.',
       has_wards: 'Hay que cambiar el responsable de quienes tiene a cargo.',
-      has_share: 'Hay que pasar su parte del reparto a los demás.',
     },
     archived: 'Se van a archivar:',
     usedBy: (names: string) => `También las usa: ${names}.`,

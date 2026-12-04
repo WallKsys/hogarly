@@ -4,7 +4,7 @@ import { currencyExponent } from '@/domain/currencies.ts';
 import { redateFuture, type Cycle } from '@/domain/cycles.ts';
 import { todayIn, type LocalDate } from '@/domain/dateRule.ts';
 import { DomainError } from '@/domain/errors.ts';
-import { checkSplit, fromWeight } from '@/domain/split.ts';
+import { checkSplit, fromWeight, isEqualValues } from '@/domain/split.ts';
 import type { Ctx } from '../db.ts';
 import { ensureCycleForDate } from './cycles.ts';
 import { admin, me } from './me.ts';
@@ -46,7 +46,9 @@ export async function createHousehold(ctx: Ctx, input: In<'createHousehold'>): P
   const exponent = currencyExponent(input.currencyCode);
   if (exponent === undefined || exponent !== input.currencyExponent) throw new DomainError('bad_input');
   const weights = [input.myWeight, ...input.unconnected.map((m) => m.splitWeight)];
-  const split = checkSplit(input.splitBasis, weights.map((w) => fromWeight(input.splitBasis, w)));
+  const values = weights.map((w) => fromWeight(input.splitBasis, w));
+  if (input.splitBasis === 'equal' && !isEqualValues(values)) throw new DomainError('bad_input');
+  const split = checkSplit(input.splitBasis, values);
   if (!split.ok) throw new DomainError('rule', { reason: 'split_total', remaining: split.remaining });
 
   await tx`insert into public.households ${tx({

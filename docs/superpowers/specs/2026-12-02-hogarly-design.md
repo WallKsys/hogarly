@@ -125,7 +125,12 @@ Celular (Expo)                              Supabase
 - El reparto del hogar es de una de dos formas:
   - **Partes iguales:** sin números; cada miembro participa o no, y participa al menos uno. Para tres personas es exacto, sin 33,33.
   - **Porcentajes:** los de los miembros activos **suman exactamente 100**, con hasta dos decimales [D]. La pantalla muestra cuánto falta o sobra y no deja guardar; la base también lo rechaza.
-- Quien se suma a un hogar con porcentajes entra con 0 % hasta que el administrador reparte. Para sacar a alguien, primero se reasigna su parte. En partes iguales, quien se suma participa, salvo que se indique lo contrario [N].
+- Quien se suma a un hogar con porcentajes entra con 0 % hasta que el administrador reparte. En partes iguales, quien se suma participa, salvo que se indique lo contrario [N].
+- **Quien sale deja su parte a los que quedan, en el mismo paso** [D]:
+  - Se reparte en proporción a lo que ya tiene cada uno. Si nadie más tenía parte, se divide en partes iguales entre las personas que quedan (el fondo no tiene parte). Con porcentajes, en centésimas: lo que sobra va a quien tenga mayor resto; si empatan, por orden de id.
+  - En partes iguales no cambia nada, salvo que quien sale fuera el único que participaba: entonces participan todos los que quedan.
+  - Al confirmar la salida se ve cómo queda el reparto. Un administrador (el que saca a alguien, o el que se va) puede cambiar los números antes de confirmar; tienen que sumar 100. Los demás lo ven y salen con el reparto proporcional, que después un administrador ajusta en Reparto.
+  - La salida y el reparto nuevo se guardan juntos: si algo falla, no cambia nada. Si alguien cambió el reparto mientras se confirmaba, se avisa como en cualquier edición a la vez.
 - Un gasto puntual usa las mismas dos formas, entre las personas elegidas, y también debe sumar 100. Un fijo sigue la regla vigente del hogar, salvo que tenga reparto propio.
 - **El reparto se guarda en montos al cargar.** Cambiar el reparto del hogar no toca lo anterior [P].
 - Redondeo: los centavos sobrantes van a quien tenga mayor resto; si empatan, por orden de id [N].
