@@ -207,3 +207,28 @@ test('un miembro repetido se explica, y si falla se relee la lista', async () =>
   expect(screen.getByLabelText(es.members.newName).props.value).toBe('Abuela');
   expect(jest.mocked(fetchMembers).mock.calls.length).toBeGreaterThan(before);
 });
+
+test('guardar sin haber tocado el nombre no pisa el que otro cambió mientras tanto', async () => {
+  await openMember('beto');
+  await screen.findByLabelText(es.onboarding.memberName);
+  // Otro celular le cambia el nombre; la pantalla se relee por el cambio de rol propio.
+  household([ana, { ...beto, name: 'Roberto' }, abuela]);
+  await press(es.members.makeAdmin);
+  await screen.findAllByText('Roberto');
+  await press(es.settings.save);
+  expect(jest.mocked(updateMember).mock.calls.map((c) => c[0])).toEqual([{ id: 'beto', role: 'admin' }]);
+});
+
+test('si el cambio propio llega antes que la respuesta del guardado, no se avisa', async () => {
+  household([ana, beto]);
+  jest.mocked(setHouseholdSplit).mockReturnValue(new Promise(() => {}));
+  await renderScreen(Reparto);
+  await screen.findByLabelText('Beto %');
+  await press(es.settings.save);
+  jest.mocked(fetchMembers).mockResolvedValue({ name: 'Casa', basis: 'percentage', splitVersion: 2, members: [ana, beto] });
+  const before = jest.mocked(fetchMembers).mock.calls.length;
+  await fireEvent.press(await screen.findByRole('radio', { name: es.settings.off }));
+  await waitFor(() => expect(jest.mocked(fetchMembers).mock.calls.length).toBeGreaterThan(before));
+  await act(async () => { await jest.advanceTimersByTimeAsync(100); });
+  expect(screen.queryByText(es.errors.stale)).toBeNull();
+});

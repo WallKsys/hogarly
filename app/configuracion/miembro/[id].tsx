@@ -57,16 +57,18 @@ function Exit({ member, household, me }: { member: Member; household: Household;
 function MemberForm({ member, household, me }: { member: Member; household: Household; me: Member }) {
   const all = household.members;
   const router = useRouter();
-  const [name, setName] = useState(member.name);
-  const [guardianId, setGuardianId] = useState(member.guardianId ?? '');
+  // Lo que se vio al abrir: lo que cambie otro mientras tanto no cuenta como cambio propio.
+  const [opened] = useState(member);
+  const [name, setName] = useState(opened.name);
+  const [guardianId, setGuardianId] = useState(opened.guardianId ?? '');
   const registered = all.filter((m) => m.userId !== null);
   const save = useSave(updateMember, () => router.back());
   const role = useSave(updateMember);
   const changeRole = (next: Member['role']) => role.mutate({ id: member.id, role: next });
   // Solo lo que cambió: lo que no se tocó no pisa lo que otro cambió mientras tanto.
   const changes = {
-    ...(name.trim() !== member.name && { name }),
-    ...(member.userId === null && guardianId !== member.guardianId && { guardianId }),
+    ...(name.trim() !== opened.name && { name }),
+    ...(member.userId === null && guardianId !== opened.guardianId && { guardianId }),
   };
 
   return (
