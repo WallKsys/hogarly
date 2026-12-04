@@ -21,6 +21,7 @@ export const household = {
       id: z.guid(),
       name: name(60),
       currencyCode: z.string().regex(/^[A-Z]{3}$/),
+      /** Lo decide la moneda (src/domain/currencies.ts); la función rechaza uno que no coincida. */
       currencyExponent: z.int().min(0).max(3),
       timeZone: z.string().min(1),
       periodRule,

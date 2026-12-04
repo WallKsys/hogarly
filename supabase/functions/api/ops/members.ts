@@ -123,7 +123,9 @@ export async function leaveHousehold(ctx: Ctx, input: In<'leaveHousehold'>): Pro
     if (input.confirmName !== home!.name.trim()) throw rule('name_mismatch');
     // La base lo vuelve a exigir (households_api_delete): si no borró nada, no se dice que salió.
     const deleted = await tx`delete from public.households where id = ${caller.householdId}`;
-    if (deleted.count !== 1) throw new DomainError('unexpected');
+    if (deleted.count !== 1) {
+      throw new Error(`leaveHousehold: el último registrado no pudo borrar el hogar ${caller.householdId} (borró ${deleted.count})`);
+    }
     return null;
   }
   if (input.successors.length > 0) {

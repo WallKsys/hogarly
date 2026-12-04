@@ -1,8 +1,10 @@
 import type { z } from 'zod';
 import type { contract } from '@/domain/api/index.ts';
+import { currencyExponent } from '@/domain/currencies.ts';
 import { redateFuture, type Cycle } from '@/domain/cycles.ts';
 import { todayIn, type LocalDate } from '@/domain/dateRule.ts';
 import { DomainError } from '@/domain/errors.ts';
+import { checkSplit, fromWeight } from '@/domain/split.ts';
 import type { Ctx } from '../db.ts';
 import { ensureCycleForDate } from './cycles.ts';
 import { admin, me } from './me.ts';
@@ -40,9 +42,15 @@ export async function createHousehold(ctx: Ctx, input: In<'createHousehold'>): P
     throw new DomainError('already_exists');
   }
   await checkTimeZone(ctx, input.timeZone);
+  // Los decimales los decide la moneda, no la app: el que manda tiene que coincidir.
+  const exponent = currencyExponent(input.currencyCode);
+  if (exponent === undefined || exponent !== input.currencyExponent) throw new DomainError('bad_input');
+  const weights = [input.myWeight, ...input.unconnected.map((m) => m.splitWeight)];
+  const split = checkSplit(input.splitBasis, weights.map((w) => fromWeight(input.splitBasis, w)));
+  if (!split.ok) throw new DomainError('rule', { reason: 'split_total', remaining: split.remaining });
 
   await tx`insert into public.households ${tx({
-    id, name: input.name, currency_code: input.currencyCode, currency_exponent: input.currencyExponent,
+    id, name: input.name, currency_code: input.currencyCode, currency_exponent: exponent,
     time_zone: input.timeZone, period_rule: tx.json(input.periodRule), default_visibility: input.defaultVisibility,
     split_basis: input.splitBasis,
   })}`;

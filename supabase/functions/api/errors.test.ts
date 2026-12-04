@@ -31,3 +31,10 @@ test('cualquier otro error es unexpected: se registra entero y no se devuelve', 
   expect(log).toHaveBeenCalledWith(expect.any(String), error);
   log.mockRestore();
 });
+
+test.each(['constructor', 'toString', '__proto__', 'hasOwnProperty'])('un código como %s (de Object.prototype) es unexpected, con 500', (code) => {
+  const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+  expect(toFailure(pg(code))).toEqual({ status: 500, error: { key: 'unexpected' } });
+  expect(log).toHaveBeenCalled();
+  log.mockRestore();
+});

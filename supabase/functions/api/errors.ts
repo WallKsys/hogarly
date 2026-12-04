@@ -14,20 +14,21 @@ export const STATUS: Record<ErrorKey, number> = {
   unexpected: 500,
 };
 
-const FROM_POSTGRES: Record<string, DomainError> = {
-  '28000': new DomainError('no_household'),
-  '42501': new DomainError('no_permission'),
-  P0002: new DomainError('not_found'),
-  '22023': new DomainError('bad_input'),
-  '23505': new DomainError('already_exists'),
-  '23514': new DomainError('rule', { reason: 'integrity' }),
-};
+// Un Map y no un objeto: un código como `constructor` no encuentra nada heredado.
+const FROM_POSTGRES = new Map<string, DomainError>([
+  ['28000', new DomainError('no_household')],
+  ['42501', new DomainError('no_permission')],
+  ['P0002', new DomainError('not_found')],
+  ['22023', new DomainError('bad_input')],
+  ['23505', new DomainError('already_exists')],
+  ['23514', new DomainError('rule', { reason: 'integrity' })],
+]);
 
 export type Failure = { status: number; error: { key: ErrorKey } & Record<string, unknown> };
 
 export function toFailure(e: unknown): Failure {
   const code = (e as { code?: unknown } | null)?.code;
-  const known = e instanceof DomainError ? e : typeof code === 'string' ? FROM_POSTGRES[code] : undefined;
+  const known = e instanceof DomainError ? e : typeof code === 'string' ? FROM_POSTGRES.get(code) : undefined;
   if (!known) {
     console.error('api: error inesperado', e);
     return { status: STATUS.unexpected, error: { key: 'unexpected' } };

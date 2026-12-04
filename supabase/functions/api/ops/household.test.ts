@@ -106,12 +106,31 @@ describe('createHousehold', () => {
     expect(await failure(call(NUEVA, 'createHousehold', { ...hogar, ...change }))).toEqual({ key: 'bad_input' });
   });
 
-  test('70/20 lo rechaza la base al confirmar: rule con integrity', async () => {
-    const error = await failure(asMember(NUEVA, async (ctx) => {
-      await run(ctx, 'createHousehold', { ...hogar, splitBasis: 'percentage', myWeight: 70, unconnected: [{ displayName: 'Abuela', splitWeight: 20 }] });
-      await ctx.tx`set constraints all immediate`; // lo que pasa al confirmar
-    }));
-    expect(error).toEqual({ key: 'rule', reason: 'integrity' });
+  test.each([
+    ['una moneda que no existe', { currencyCode: 'XYZ', currencyExponent: 2 }],
+    ['ARS con 3 decimales', { currencyExponent: 3 }],
+    ['CLP con 2 decimales', { currencyCode: 'CLP', currencyExponent: 2 }],
+  ])('%s es bad_input: los decimales los decide la moneda', async (_what, change) => {
+    expect(await failure(call(NUEVA, 'createHousehold', { ...hogar, ...change }))).toEqual({ key: 'bad_input' });
+    expect(await asMember(NUEVA, ({ tx }) => tx`select id from public.households`)).toHaveLength(0);
+  });
+
+  test('los decimales que guarda son los de la moneda', async () => {
+    const [home] = await asMember(NUEVA, async (ctx) => {
+      await run(ctx, 'createHousehold', { ...hogar, currencyCode: 'CLP', currencyExponent: 0 });
+      return ctx.tx`select currency_code, currency_exponent from public.households`;
+    });
+    expect(home).toEqual({ currency_code: 'CLP', currency_exponent: 0 });
+  });
+
+  test('70/20 lo rechaza la operación: rule con lo que falta repartir', async () => {
+    const input = { ...hogar, splitBasis: 'percentage', myWeight: 70, unconnected: [{ displayName: 'Abuela', splitWeight: 20 }] };
+    expect(await failure(call(NUEVA, 'createHousehold', input))).toEqual({ key: 'rule', reason: 'split_total', remaining: 1000 });
+  });
+
+  test('en partes iguales sin nadie que participe es rule', async () => {
+    const input = { ...hogar, myWeight: 0, unconnected: [{ displayName: 'Abuela', splitWeight: 0 }] };
+    expect(await failure(call(NUEVA, 'createHousehold', input))).toEqual({ key: 'rule', reason: 'split_total', remaining: 0 });
   });
 
   test('70/30 vale', async () => {
