@@ -3,7 +3,7 @@
 -- comparan enteras: un permiso, una política o una función nueva hacen fallar esta prueba hasta que
 -- se sume acá a propósito.
 begin;
-select plan(23);
+select plan(24);
 select tests.seed_home();
 
 -- ---------------------------------------------------------------------------
@@ -32,6 +32,15 @@ select is_empty($$
   select table_schema || '.' || table_name from information_schema.column_privileges
    where grantee in ('anon', 'PUBLIC') and table_schema in ('public', 'private')
 $$, 'anon y PUBLIC no tienen nada sobre las tablas');
+
+-- Lo que creen las próximas migraciones (dueño postgres) en public: ni tablas, ni funciones, ni
+-- secuencias (nextval o setval darían choques de claves) para anon o authenticated.
+select is_empty($$
+  select d.defaclobjtype::text || ' ' || pg_get_userbyid(a.grantee) || ' ' || a.privilege_type
+    from pg_default_acl d, aclexplode(d.defaclacl) a
+   where d.defaclrole = 'postgres'::regrole and d.defaclnamespace in (0, 'public'::regnamespace)
+     and a.grantee in ('anon'::regrole, 'authenticated'::regrole)
+$$, 'los permisos por defecto de postgres en public no les dan nada a anon ni a authenticated');
 
 select set_eq($$
   select table_name || ' ' || privilege_type from information_schema.role_table_grants

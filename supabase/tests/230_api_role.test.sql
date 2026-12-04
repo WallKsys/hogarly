@@ -1,11 +1,14 @@
 -- El rol de la función `api`: lee y escribe como quien llama, nunca saltea RLS.
 begin;
-select plan(29);
+select plan(30);
 select tests.seed_home();
 
 select ok((select not rolbypassrls and not rolsuper and rolcanlogin and rolinherit from pg_roles where rolname = 'hogarly_api'),
   'hogarly_api entra, hereda y no saltea RLS');
 select ok(pg_has_role('hogarly_api', 'authenticated', 'usage'), 'hogarly_api lee lo mismo que authenticated');
+select set_eq($$select unnest(setconfig) from pg_db_role_setting where setrole = 'hogarly_api'::regrole and setdatabase = 0$$,
+  array['statement_timeout=8s', 'lock_timeout=5s', 'idle_in_transaction_session_timeout=15s'],
+  'hogarly_api tiene sus propios límites de tiempo (los de authenticated no se heredan)');
 
 -- Sin identidad no ve nada.
 select tests.as_api(null);

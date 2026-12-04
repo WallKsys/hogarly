@@ -4,7 +4,7 @@
 -- nombra y la marca aceptada ya dentro del hogar. Y lo que escribe un miembro: invitar si
 -- administra (la base pone quién) y borrar su hogar solo si es el único registrado.
 begin;
-select plan(32);
+select plan(37);
 select tests.seed_home();
 create function pg_temp.m(k text) returns uuid language sql immutable as $$select (k || '000000-0000-0000-0000-000000000000')::uuid$$;
 create function pg_temp.u(k text) returns uuid language sql immutable as $$select ('00000000-0000-0000-0000-0000000000' || k)::uuid$$;
@@ -21,6 +21,14 @@ returns void language sql as $$
   insert into public.household_members (household_id, user_id, display_name, role, guardian_member_id)
   values (p_household, coalesce(p_user, auth.uid()), 'Nueva', p_role, p_guardian);
 $$;
+-- Cuántas filas cambia una sentencia (las que la política no deja tocar, no cuentan).
+create function pg_temp.changed(p_sql text) returns int language plpgsql as $$
+declare n int;
+begin
+  execute p_sql;
+  get diagnostics n = row_count;
+  return n;
+end $$;
 grant execute on all functions in schema pg_temp to hogarly_api;
 
 insert into auth.users (id, email) values (pg_temp.u('d1'), 'dani@example.test'), (pg_temp.u('d2'), 'eva@example.test');
@@ -91,6 +99,20 @@ select throws_ok($$insert into public.household_invitations (household_id, email
 select tests.as_api(pg_temp.u('b1'));
 select throws_ok($$insert into public.household_invitations (household_id, email) values (pg_temp.m('10'), 'x@example.test')$$,
   '42501', null, 'un miembro común no invita');
+
+-- Anular es solo para las sin usar, y aceptar solo pone la marca: la de Eva ya está aceptada.
+select tests.as_api(pg_temp.u('a1'));
+select is(pg_temp.changed($$update public.household_invitations set revoked_at = now() where id = pg_temp.m('a2')$$), 0,
+  'Ana no anula una invitación ya aceptada');
+select is(pg_temp.changed($$update public.household_invitations set accepted_at = null where id = pg_temp.m('a2')$$), 0,
+  'ni le borra la marca de aceptada');
+select throws_ok($$update public.household_invitations set accepted_at = now() where email = 'nueva@example.test'$$,
+  '42501', null, 'ni marca aceptada una pendiente');
+select is(pg_temp.changed($$update public.household_invitations set revoked_at = now() where email = 'nueva@example.test'$$), 1,
+  'una pendiente sí la anula');
+select tests.as_api(pg_temp.u('d2'));
+select is(pg_temp.changed($$update public.household_invitations set accepted_at = null where id = pg_temp.m('a2')$$), 0,
+  'Eva tampoco le borra la marca a la suya');
 
 -- Borrar el hogar: solo el único registrado.
 select tests.as_api(pg_temp.u('a1'));
