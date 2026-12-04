@@ -3,7 +3,7 @@
 | Entorno | Para qué | Datos |
 |---|---|---|
 | Local (`npm run db:start`) | Desarrollo y pruebas | Se borran con `npm run db:reset` |
-| Remoto de prueba (Supabase, `hogarly`, São Paulo) | Celulares reales | Migraciones de las fases 1 y 2 aplicadas el 2026-12-02 y las de la fase 3a el 2026-12-04, con la función `api`; hogares de prueba |
+| Remoto de prueba (Supabase, `hogarly`, São Paulo) | Celulares reales | Migraciones de las fases 1 y 2 aplicadas el 2026-12-02 y las de la fase 3a y de sacar en un paso (000019) el 2026-12-04, con la función `api`; hogares de prueba |
 
 ## Qué ofrece el plan gratuito
 
@@ -131,3 +131,18 @@ Hecha el 2026-12-04 con el APK autónomo de la rama `fase-3` en los dos celulare
 | 27 | Guardar cualquier cosa | Tarda poco | Sí |
 
 Para volver a invitar a B, A tuvo que poner a B en 0 en Reparto antes de sacarlo de Miembros: hoy son dos pasos.
+
+## Prueba de sacar en un paso
+
+Hecha el 2026-12-04 con el APK autónomo de la rama `sacar-en-un-paso` en los dos celulares, contra el remoto, después de aplicar 000019 y volver a subir `api`. La prueba remota (`npm run api:smoke:remote`) pasó entera.
+
+| # | Qué hacer | Qué tiene que pasar | Resultado |
+|---|---|---|---|
+| 1 | A: agregar a C sin la app; Reparto A 50, B 30, C 20 | Queda guardado | Sí |
+| 2 | A saca a C desde Miembros | La confirmación muestra A 62,5 y B 37,5; C sale y queda así | Sí |
+| 3 | Sacar a otra persona cambiando antes a 60/40 | Sin sumar 100 no deja; queda 60/40 | Sí |
+| 4 | Con A en los dos celulares, cambiar Reparto con la confirmación abierta en el otro | "Alguien lo cambió…" con la propuesta nueva, sin sacar a nadie | Sí |
+| 5 | Cambiar Reparto y guardar | No aparece "Alguien lo cambió" | Sí |
+| 6 | Guardar un miembro sin cambios | Vuelve sin error | Sí |
+| 7 | B sale por su cuenta teniendo parte | Ve cómo queda sin poder cambiarlo, sale y su parte queda repartida | Sí |
+
