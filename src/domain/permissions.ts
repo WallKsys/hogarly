@@ -1,6 +1,7 @@
 // Roles y permisos dentro del hogar. Los usa la función para decidir y la app para mostrar lo que
 // se puede hacer. Los imports llevan la extensión porque Deno también carga este archivo.
 import type { RuleReason } from './errors.ts';
+import type { Scope } from './expenseSplit.ts';
 
 /** Un miembro activo del hogar. */
 export type Member = {
@@ -49,4 +50,12 @@ export function exitBlockers(member: Member, all: Member[]): ExitBlocker[] {
  */
 export function canBeGuardian(guardian: Member, { admin }: { admin: boolean }): boolean {
   return guardian.kind === 'person' && guardian.userId !== null && (!admin || guardian.role === 'admin');
+}
+
+/**
+ * Quién edita o borra un gasto: quien lo cargó; un administrador, también lo común y lo que
+ * cargó alguien sin usuario. Que lo vea lo decide la base (RLS).
+ */
+export function canEditExpense(me: Member, createdBy: Member, scope: Scope): boolean {
+  return me.id === createdBy.id || (me.role === 'admin' && (scope === 'common' || createdBy.userId === null));
 }
