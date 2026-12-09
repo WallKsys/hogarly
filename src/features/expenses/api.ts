@@ -1,4 +1,5 @@
 import type { Input } from '@/domain/api';
+import type { LocalDate } from '@/domain/dateRule';
 import { callApi } from '@/lib/api';
 import type { Database } from '@/lib/database.types';
 import { supabase } from '@/lib/supabase';
@@ -93,3 +94,27 @@ export const createPurchase = (input: Input<'createPurchase'>) => callApi('creat
 export const updatePurchase = (input: Input<'updatePurchase'>) => callApi('updatePurchase', input);
 export const deletePurchase = (input: Input<'deletePurchase'>) => callApi('deletePurchase', input);
 export const moveToNextStatement = (input: Input<'moveToNextStatement'>) => callApi('moveToNextStatement', input);
+
+/** La moneda del hogar y el período en curso, con el "hoy" del servidor. */
+export type HouseholdInfo = {
+  currencyCode: string;
+  exponent: number;
+  today: LocalDate;
+  period: { startsOn: LocalDate; endsOn: LocalDate };
+};
+
+export const householdInfoKey = (userId: string | null) => ['household-info', userId] as const;
+
+export async function fetchHouseholdInfo(): Promise<HouseholdInfo> {
+  const [household, period] = await Promise.all([
+    supabase.from('households').select('currency_code, currency_exponent').single(),
+    callApi('currentPeriod', {}),
+  ]);
+  if (household.error) throw household.error;
+  return {
+    currencyCode: household.data.currency_code,
+    exponent: household.data.currency_exponent,
+    today: period.today,
+    period: { startsOn: period.startsOn, endsOn: period.endsOn },
+  };
+}
