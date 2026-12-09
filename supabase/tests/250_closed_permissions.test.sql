@@ -3,7 +3,7 @@
 -- comparan enteras: un permiso, una política o una función nueva hacen fallar esta prueba hasta que
 -- se sume acá a propósito.
 begin;
-select plan(24);
+select plan(25);
 select tests.seed_home();
 
 -- ---------------------------------------------------------------------------
@@ -45,8 +45,8 @@ $$, 'los permisos por defecto de postgres en public no les dan nada a anon ni a 
 select set_eq($$
   select table_name || ' ' || privilege_type from information_schema.role_table_grants
    where grantee = 'hogarly_api' and table_schema in ('public', 'private')
-$$, array['households DELETE', 'card_statements DELETE'],
-  'hogarly_api borra solo hogares (salida del último) y resúmenes estimados; el resto, por columna');
+$$, array['households DELETE', 'card_statements DELETE', 'transaction_shares DELETE'],
+  'hogarly_api borra solo hogares (salida del último), resúmenes estimados y las partes de un gasto (al cambiar el reparto); el resto, por columna');
 
 select set_eq($$
   select table_name || ' ' || privilege_type || ' ' || string_agg(column_name, ',' order by column_name)
@@ -72,9 +72,14 @@ $$, array[
   'payment_cards UPDATE archived_at,assigned_member_id,holder_member_id,label,split_mode',
   'payment_methods INSERT allows_installments,assigned_member_id,closing_rule,default_split_mode,due_rule,household_id,name,payer_member_id',
   'payment_methods UPDATE allows_installments,archived_at,assigned_member_id,closing_rule,default_split_mode,due_rule,name,payer_member_id',
+  'purchases INSERT created_by_member_id,first_installment,household_id,id,installment_count,payment_method_id,purchased_on,statement_shift',
+  'purchases UPDATE statement_shift',
   'push_tokens INSERT platform,token,updated_at',
-  'push_tokens UPDATE platform,updated_at'],
-  'hogarly_api escribe exactamente estas columnas (lista cerrada de las tareas 2 a 7)');
+  'push_tokens UPDATE platform,updated_at',
+  'transaction_shares INSERT amount_minor,household_id,member_id,transaction_id',
+  'transactions INSERT amount_minor,card_id,category_id,concept,created_by_member_id,cycle_id,household_id,installment_count,installment_number,is_refund,paid_by_member_id,payment_method_id,purchase_id,purchased_on,refund_of_purchase_id,scope,statement_id,visibility',
+  'transactions UPDATE amount_minor,category_id,concept,cycle_id,deleted_at,deleted_by_member_id,scope,statement_id,updated_at,updated_by_member_id,visibility'],
+  'hogarly_api escribe exactamente estas columnas (lista cerrada de las tareas 2 a 7 y de las compras)');
 
 -- ---------------------------------------------------------------------------
 -- Políticas
@@ -132,8 +137,14 @@ $$, array[
   'push_tokens.push_tokens_api_insert INSERT hogarly_api',
   'push_tokens.push_tokens_api_update UPDATE hogarly_api',
   'purchases.purchases_read SELECT authenticated',
+  'purchases.purchases_api_insert INSERT hogarly_api',
+  'purchases.purchases_api_update UPDATE hogarly_api',
   'transactions.transactions_read SELECT authenticated',
+  'transactions.transactions_api_insert INSERT hogarly_api',
+  'transactions.transactions_api_update UPDATE hogarly_api',
   'transaction_shares.shares_read SELECT authenticated',
+  'transaction_shares.shares_api_insert INSERT hogarly_api',
+  'transaction_shares.shares_api_delete DELETE hogarly_api',
   'recurring_expenses.recurring_read SELECT authenticated',
   'recurring_shares.recurring_shares_read SELECT authenticated',
   'recurring_occurrences.occurrences_read SELECT authenticated',
@@ -184,10 +195,22 @@ $$, array[
   'private.bump_split_version() nadie',
   'private.bump_split_version_on_basis() nadie',
   'private.bump_version() nadie',
+  'private.bump_purchase_version() nadie',
+  'private.no_future_date() nadie',
   'private.guard_member_privacy() nadie',
   'private.guard_member_user() nadie',
   'private.notify_change() nadie'],
   'las funciones y quién las ejecuta son exactamente estas');
+
+-- Toda función que ejecuta la app o `api` corre con los permisos de su dueño y con el camino de
+-- búsqueda vacío (nadie la desvía con un esquema propio); la única excepción es la que solo mira un JSON.
+select is_empty($$
+  select p.oid::regprocedure::text from pg_proc p
+   where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)
+     and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('hogarly_api', p.oid, 'execute'))
+     and p.proname <> 'is_date_rule'
+     and not (p.prosecdef and 'search_path=""' = any (coalesce(p.proconfig, '{}')))
+$$, 'las funciones ejecutables son SECURITY DEFINER con search_path vacío');
 
 select is_empty($$
   select p.oid::regprocedure::text from pg_proc p

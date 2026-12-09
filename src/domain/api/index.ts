@@ -7,6 +7,7 @@ import { invitations } from './invitations.ts';
 import { members } from './members.ts';
 import { methods } from './methods.ts';
 import { profile } from './profile.ts';
+import { purchases } from './purchases.ts';
 
 export const contract = {
   ...profile,
@@ -15,6 +16,7 @@ export const contract = {
   ...invitations,
   ...methods,
   ...categories,
+  ...purchases,
 } satisfies { [op: string]: { input: z.ZodType; output: z.ZodType } };
 
 export type Op = keyof typeof contract;

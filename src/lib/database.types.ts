@@ -241,14 +241,14 @@ isOneToOne: false
                   ]
                 },"purchases": {
                   Row: {
-                    "created_at": string,"created_by_member_id": string,"first_installment": number,"household_id": string,"id": string,"installment_count": number,"payment_method_id": string,"purchased_on": string,"statement_shift": number
+                    "created_at": string,"created_by_member_id": string,"first_installment": number,"household_id": string,"id": string,"installment_count": number,"payment_method_id": string,"purchased_on": string,"statement_shift": number,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by_member_id": string,"first_installment"?: number,"household_id": string,"id": string,"installment_count"?: number,"payment_method_id": string,"purchased_on": string,"statement_shift"?: number
+                    "created_at"?: string,"created_by_member_id": string,"first_installment"?: number,"household_id": string,"id": string,"installment_count"?: number,"payment_method_id": string,"purchased_on": string,"statement_shift"?: number,"version"?: number
                   }
                   Update: {
-                    "created_at"?: string,"created_by_member_id"?: string,"first_installment"?: number,"household_id"?: string,"id"?: string,"installment_count"?: number,"payment_method_id"?: string,"purchased_on"?: string,"statement_shift"?: number
+                    "created_at"?: string,"created_by_member_id"?: string,"first_installment"?: number,"household_id"?: string,"id"?: string,"installment_count"?: number,"payment_method_id"?: string,"purchased_on"?: string,"statement_shift"?: number,"version"?: number
                   }
                   Relationships: [
                     {

@@ -5,10 +5,10 @@ import type { contract } from '@/domain/api/index.ts';
 import { addDays, sameRule, todayIn, type AnyDateRule, type LocalDate } from '@/domain/dateRule.ts';
 import { DomainError } from '@/domain/errors.ts';
 import {
-  firstDue, redateStatements, statementsToDate, type PlacedStatement, type SavedStatement,
+  firstDue, redateStatements, statementsToDate, statementsToSeq, type PlacedStatement, type SavedStatement,
 } from '@/domain/statement.ts';
 import type { Ctx } from '../db.ts';
-import { membersOf, methodOf, mustManage, rule } from './access.ts';
+import { membersOf, methodOf, mustManage, rule, type MethodRow } from './access.ts';
 import { ensureCycleForDate, ensureCycleForSeq } from './cycles.ts';
 import { me } from './me.ts';
 
@@ -19,7 +19,7 @@ type Out<O extends keyof typeof contract> = z.output<(typeof contract)[O]['outpu
 /** Cuántos tiene que haber por vencer, para confirmarlos o corregirlos. */
 const UPCOMING = 3;
 
-async function householdToday({ tx, now }: Ctx, householdId: string): Promise<LocalDate> {
+export async function householdToday({ tx, now }: Ctx, householdId: string): Promise<LocalDate> {
   const [home] = await tx<{ time_zone: string }[]>`select time_zone from public.households where id = ${householdId}`;
   return todayIn(home!.time_zone, now);
 }
@@ -47,26 +47,52 @@ async function missingTo(tx: Tx, method: { id: string; closing: AnyDateRule | nu
   return statementsToDate(closing, due, known, date);
 }
 
+async function missingToSeq(tx: Tx, method: { id: string; closing: AnyDateRule | null; due: AnyDateRule | null }, seq: number) {
+  const { closing, due } = rules(method);
+  const known = await edges(tx, method.id);
+  if (!known) throw rule('integrity');
+  return statementsToSeq(closing, due, known, seq);
+}
+
 /**
- * El primer resumen de un medio que cierra ese día o después (el de un consumo). Crea los que
- * falten, cada uno en su período. Lo que ya existe se lee sin esperar; para crear se bloquea el
- * hogar y el medio, y se vuelve a mirar.
+ * Crea los resúmenes que falten (los que calcula `missing`), cada uno en su período. Lo que ya
+ * existe se lee sin esperar; para crear se bloquea el hogar y el medio, y se vuelve a mirar.
  */
+async function createMissing(
+  ctx: Ctx, householdId: string, methodId: string, missing: (method: MethodRow) => Promise<PlacedStatement[]>,
+): Promise<void> {
+  const { tx } = ctx;
+  if ((await missing(await methodOf(tx, householdId, methodId, { lock: false }))).length === 0) return;
+  await tx`select 1 from public.households where id = ${householdId} for update`;
+  const method = await methodOf(tx, householdId, methodId, { lock: true });
+  for (const s of await missing(method)) {
+    const cycleId = await ensureCycleForSeq(ctx, householdId, s.seq);
+    await tx`insert into public.card_statements (household_id, payment_method_id, cycle_id, closes_on, due_on)
+             values (${householdId}, ${methodId}, ${cycleId}, ${s.closesOn}, ${s.dueOn})`;
+  }
+}
+
+/** Un resumen y el período donde cuenta. */
+export type PlacedStatementRow = { id: string; cycleId: string; seq: number };
+
+/** El primer resumen de un medio que cierra ese día o después (el de un consumo). */
 export async function ensureStatement(ctx: Ctx, householdId: string, methodId: string, date: LocalDate): Promise<string> {
   const { tx } = ctx;
-  if ((await missingTo(tx, await methodOf(tx, householdId, methodId, { lock: false }), date)).length > 0) {
-    await tx`select 1 from public.households where id = ${householdId} for update`;
-    const method = await methodOf(tx, householdId, methodId, { lock: true });
-    for (const s of await missingTo(tx, method, date)) {
-      const cycleId = await ensureCycleForSeq(ctx, householdId, s.seq);
-      await tx`insert into public.card_statements (household_id, payment_method_id, cycle_id, closes_on, due_on)
-               values (${householdId}, ${methodId}, ${cycleId}, ${s.closesOn}, ${s.dueOn})`;
-    }
-  }
+  await createMissing(ctx, householdId, methodId, (method) => missingTo(tx, method, date));
   const [found] = await tx<{ id: string }[]>`select id from public.card_statements
                                              where payment_method_id = ${methodId} and closes_on >= ${date}::date
                                              order by closes_on limit 1`;
   return found!.id;
+}
+
+/** El resumen del período número `seq` (el de la cuota k de una compra: el primero más k). */
+export async function ensureStatementForSeq(ctx: Ctx, householdId: string, methodId: string, seq: number): Promise<PlacedStatementRow> {
+  const { tx } = ctx;
+  await createMissing(ctx, householdId, methodId, (method) => missingToSeq(tx, method, seq));
+  const [found] = await tx<PlacedStatementRow[]>`
+    select s.id, s.cycle_id as "cycleId", c.seq from public.card_statements s join public.billing_cycles c on c.id = s.cycle_id
+     where s.payment_method_id = ${methodId} and c.seq = ${seq}`;
+  return found!;
 }
 
 /** Vuelve a fechar los estimados que siguen al último confirmado (el medio ya está bloqueado). */

@@ -1,5 +1,5 @@
 // Los casos de roles, responsables y salida de 110_members, con los mismos miembros.
-import { canBeGuardian, canDropRole, canManage, exitBlockers, payersFor, type Member } from '@/domain/permissions';
+import { canBeGuardian, canDropRole, canEditExpense, canManage, exitBlockers, payersFor, type Member } from '@/domain/permissions';
 
 const member = (id: string, change: Partial<Member> = {}): Member => ({
   id, name: id, kind: 'person', userId: `u-${id}`, role: 'member', guardianId: null, weight: 0, ...change,
@@ -66,4 +66,26 @@ test('quien no administra maneja sus medios y los de quienes tiene a cargo', () 
   expect(canManage('nene', beto, all)).toBe(true);
   expect(canManage('abuela', beto, all)).toBe(false);
   expect(canManage(null, ana, all)).toBe(true);
+});
+
+describe('canEditExpense', () => {
+  const ana = member('ana', { role: 'admin' });
+  const beto = member('beto');
+  const caro = member('caro');
+  const abuela = member('abuela', { userId: null, guardianId: 'ana' });
+
+  test('quien lo cargó siempre puede', () => {
+    expect(canEditExpense(beto, beto, 'personal')).toBe(true);
+  });
+  test('otro miembro común no', () => {
+    expect(canEditExpense(caro, beto, 'common')).toBe(false);
+  });
+  test('un administrador, lo común y lo cargado por miembros sin usuario', () => {
+    expect(canEditExpense(ana, beto, 'common')).toBe(true);
+    expect(canEditExpense(ana, abuela, 'personal')).toBe(true);
+  });
+  test('un administrador no edita lo personal o parcial que cargó otro con usuario', () => {
+    expect(canEditExpense(ana, beto, 'personal')).toBe(false);
+    expect(canEditExpense(ana, beto, 'partial')).toBe(false);
+  });
 });

@@ -1,0 +1,117 @@
+import { useState } from 'react';
+import type { Input } from '@/domain/api';
+import type { Scope } from '@/domain/expenseSplit';
+import { amountFits, formatAmount, parseAmount } from '@/domain/purchase';
+import { checkSplit, type SplitBasis } from '@/domain/split';
+import { updatePurchase, type Expense, type HouseholdInfo } from '@/features/expenses/api';
+import { scopeChoices, type EditScope } from '@/features/expenses/scopes';
+import { SplitChoice } from '@/features/expenses/SplitChoice';
+import { categoriesKey, fetchCategories } from '@/features/household/categories';
+import type { Household } from '@/features/members/api';
+import { useSession } from '@/features/auth/SessionProvider';
+import { es } from '@/i18n/es';
+import { ApiError, errorText } from '@/lib/api';
+import { Button, Chips, ErrorText, Field, Help, LinkButton } from '@/ui/controls';
+import { rowValue, type SplitRow } from '@/ui/SplitEditor';
+import { useOpenedVersion } from '@/ui/useOpenedVersion';
+import { useSave } from '@/ui/useSave';
+import { useQuery } from '@tanstack/react-query';
+
+type RowState = Partial<Pick<SplitRow, 'participates' | 'percentText'>>;
+const KINDS = [
+  { value: 'total', label: es.expenses.total },
+  { value: 'perInstallment', label: es.expenses.perInstallment },
+] as const;
+const scopeLabel: Record<EditScope, string> = { this: es.expenses.scopeThis, following: es.expenses.scopeFollowing, all: es.expenses.scopeAll };
+
+/**
+ * Cambia concepto, categoría, monto o reparto de las cuotas que alcanza el alcance elegido. Manda solo
+ * lo que cambió. Lo escrito no se pisa si alguien más lo cambia mientras tanto: avisa.
+ */
+export function EditPurchase({ expenses, selected, household, info, onClose }: {
+  expenses: Expense[];
+  selected: Expense;
+  household: Household;
+  info: HouseholdInfo;
+  onClose: () => void;
+}) {
+  const { userId } = useSession();
+  const categories = useQuery({ queryKey: categoriesKey(userId), queryFn: fetchCategories });
+  const opened = useOpenedVersion(selected.version);
+  const choices = scopeChoices(selected.installmentNumber, selected.installmentCount);
+  const [scope, setScope] = useState<EditScope>(choices[0]!);
+  const initialAmount = formatAmount(selected.amountMinor, info.exponent);
+  const [concept, setConcept] = useState(selected.concept ?? '');
+  const [categoryId, setCategoryId] = useState(selected.categoryId);
+  const [amountText, setAmountText] = useState(initialAmount);
+  const [kind, setKind] = useState<'total' | 'perInstallment'>('perInstallment');
+  const [changeSplit, setChangeSplit] = useState(false);
+  const [splitScope, setSplitScope] = useState<Scope | null>(null);
+  const [personalId, setPersonalId] = useState<string | null>(null);
+  const [basis, setBasis] = useState<SplitBasis>('equal');
+  const [rowStates, setRowStates] = useState<Record<string, RowState>>({});
+  const save = useSave(
+    async (input: Input<'updatePurchase'>) => opened.saved((await updatePurchase(input)).version),
+    onClose,
+  );
+
+  const persons = household.members.filter((m) => m.kind === 'person');
+  const reached = scope === 'this' ? 1 : scope === 'following' ? expenses.filter((e) => e.installmentNumber >= selected.installmentNumber).length : expenses.length;
+  const amountChanged = amountText !== initialAmount;
+  const amountMinor = parseAmount(amountText, info.exponent);
+  const rows: SplitRow[] = persons.map((p) => ({
+    id: p.id, label: p.name, participates: rowStates[p.id]?.participates ?? true, percentText: rowStates[p.id]?.percentText ?? '',
+  }));
+  const values = rows.map((r) => rowValue(basis, r));
+  const splitOk = splitScope === 'common' || (splitScope === 'personal' && personalId !== null)
+    || (splitScope === 'partial' && values.every((v) => v !== null) && checkSplit(basis, values as number[]).ok);
+
+  const changes: Input<'updatePurchase'>['changes'] = {
+    ...((selected.concept ?? '') !== concept.trim() && { concept: concept.trim() || null }),
+    ...(categoryId !== selected.categoryId && { categoryId }),
+    ...(amountChanged && amountMinor !== null && { amount: { kind: reached > 1 ? kind : 'total', minor: amountMinor } }),
+    ...(changeSplit && splitScope !== null && splitOk && {
+      split: splitScope === 'common' ? { scope: splitScope }
+        : splitScope === 'personal' ? { scope: splitScope, memberId: personalId! }
+        : { scope: splitScope, basis, parts: rows.map((r, i) => ({ memberId: r.id, value: values[i]! })) },
+    }),
+  };
+  const fits = !amountChanged || amountMinor === null || amountFits({ kind: reached > 1 ? kind : 'total', minor: amountMinor }, reached);
+  const valid = Object.keys(changes).length > 0 && (!amountChanged || amountMinor !== null) && fits && (!changeSplit || splitOk);
+  const stale = save.error instanceof ApiError && save.error.key === 'stale';
+
+  return (
+    <>
+      {(opened.changed || stale) && <Help>{es.expenses.changedWhileEditing}</Help>}
+      <Help>{es.expenses.editHelp}</Help>
+      {choices.length > 1 && (
+        <Chips label={es.expenses.scope} options={choices.map((value) => ({ value, label: scopeLabel[value] }))} value={scope} onChange={setScope} />
+      )}
+      <Field label={es.expenses.concept} value={concept} onChangeText={setConcept} maxLength={120} />
+      {categories.data && (
+        <Chips label={es.expenses.category} options={categories.data.map((c) => ({ value: c.id, label: c.name }))} value={categoryId} onChange={setCategoryId} />
+      )}
+      <Field
+        label={es.expenses.amount} value={amountText} onChangeText={setAmountText} keyboardType="decimal-pad"
+        error={amountMinor === null ? es.expenses.amountInvalid : undefined}
+      />
+      {!fits && <ErrorText>{es.errors.reasons.amount_too_small}</ErrorText>}
+      {reached > 1 && amountChanged && <Chips label={es.expenses.amountIs} options={KINDS} value={kind} onChange={setKind} />}
+      {changeSplit ? (
+        <SplitChoice
+          scope={splitScope} onScope={setSplitScope} persons={persons} personalId={personalId} onPersonal={setPersonalId}
+          basis={basis} onBasis={setBasis} rows={rows}
+          onRow={(rowId, change) => setRowStates((state) => ({ ...state, [rowId]: { ...state[rowId], ...change } }))}
+        />
+      ) : <LinkButton label={es.expenses.changeSplit} onPress={() => setChangeSplit(true)} />}
+      <ErrorText>{stale ? undefined : errorText(save.error)}</ErrorText>
+      <Button
+        label={es.expenses.save} disabled={!valid || save.isPending}
+        onPress={() => save.mutate({
+          purchaseId: selected.purchaseId, version: selected.version, scope, installmentNumber: selected.installmentNumber, changes,
+        })}
+      />
+      <LinkButton label={es.expenses.cancel} onPress={onClose} />
+    </>
+  );
+}

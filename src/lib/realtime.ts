@@ -3,19 +3,23 @@ import { useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 
 export type HouseholdTable = 'households' | 'household_members' | 'household_invitations' | 'billing_cycles'
-  | 'categories' | 'payment_methods' | 'payment_cards' | 'card_statements' | 'budget_configs';
+  | 'categories' | 'payment_methods' | 'payment_cards' | 'card_statements' | 'budget_configs'
+  | 'purchases' | 'transactions' | 'transaction_shares';
 
 /** Tabla → primer elemento de las queryKey que la leen (directo o por una relación). */
 export const TABLE_QUERIES: Record<HouseholdTable, string[]> = {
-  households: ['members', 'period-settings', 'settlement', 'invitations', 'household-summary'],
+  households: ['members', 'period-settings', 'settlement', 'invitations', 'household-summary', 'household-info'],
   household_members: ['members', 'my-profile', 'my-household', 'member-resources', 'household-summary'],
   household_invitations: ['invitations', 'my-invitations'],
-  billing_cycles: ['period-settings', 'household-summary'],
+  billing_cycles: ['period-settings', 'household-summary', 'household-info', 'cycles'],
   categories: ['categories'],
   payment_methods: ['payment-methods', 'member-resources', 'statements'],
   payment_cards: ['payment-methods', 'member-resources'],
   card_statements: ['statements', 'payment-methods'],
   budget_configs: [],
+  purchases: ['expenses', 'expense'],
+  transactions: ['expenses', 'expense'],
+  transaction_shares: ['expenses', 'expense'],
 };
 
 const DEBOUNCE_MS = 300;

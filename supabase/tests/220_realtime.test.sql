@@ -1,6 +1,6 @@
 -- Realtime solo avisa qué tabla cambió, en el canal privado del hogar; la fila no viaja.
 begin;
-select plan(9);
+select plan(10);
 select tests.seed_home();
 delete from realtime.messages;
 
@@ -34,6 +34,13 @@ select tests.as_user('00000000-0000-0000-0000-0000000000f1');
 select is((select count(*) from realtime.messages), 0::bigint, 'una persona de otro hogar no escucha este');
 select tests.as_anon();
 select is((select count(*) from realtime.messages), 0::bigint, 'anon no escucha ninguno');
+
+-- Los gastos también avisan, sin datos de la fila.
+select tests.as_owner();
+delete from realtime.messages;
+select tests.tx('1a', 1000, 'common', 'open', '{"1a":500,"1c":500}');
+select set_eq($$select distinct payload->>'table' from realtime.messages$$, array['purchases', 'transactions', 'transaction_shares'],
+  'una compra avisa por sus tres tablas');
 
 select * from finish();
 rollback;

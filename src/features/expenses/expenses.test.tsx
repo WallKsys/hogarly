@@ -1,0 +1,199 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import Detalle from '../../../app/gasto/[id]';
+import Gastos from '../../../app/(tabs)/gastos';
+import type { Member } from '@/domain/permissions';
+import { useSession } from '@/features/auth/SessionProvider';
+import {
+  deletePurchase, fetchCycles, fetchExpenses, fetchHouseholdInfo, fetchPurchase, moveToNextStatement, updatePurchase, type Expense,
+} from '@/features/expenses/api';
+import { fetchCategories } from '@/features/household/categories';
+import { fetchMembers } from '@/features/members/api';
+import { fetchMethods, type Method } from '@/features/payment-methods/api';
+import { es } from '@/i18n/es';
+import { ApiError } from '@/lib/api';
+import { renderScreen } from '@/test/renderScreen';
+
+jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/features/auth/SessionProvider', () => ({ useSession: jest.fn() }));
+jest.mock('@/features/members/api', () => ({ ...jest.requireActual('@/features/members/api'), fetchMembers: jest.fn() }));
+jest.mock('@/features/household/categories', () => ({ ...jest.requireActual('@/features/household/categories'), fetchCategories: jest.fn() }));
+jest.mock('@/features/payment-methods/api', () => ({ ...jest.requireActual('@/features/payment-methods/api'), fetchMethods: jest.fn() }));
+jest.mock('@/features/expenses/api', () => ({
+  ...jest.requireActual('@/features/expenses/api'),
+  fetchExpenses: jest.fn(), fetchPurchase: jest.fn(), fetchCycles: jest.fn(), fetchHouseholdInfo: jest.fn(),
+  updatePurchase: jest.fn(), deletePurchase: jest.fn(), moveToNextStatement: jest.fn(),
+}));
+
+const ana: Member = { id: 'ana', name: 'Ana', kind: 'person', userId: 'u1', role: 'admin', guardianId: null, weight: 1 };
+const beto: Member = { ...ana, id: 'beto', name: 'Beto', userId: 'u2', role: 'member' };
+const caro: Member = { ...ana, id: 'caro', name: 'Caro', userId: 'u3', role: 'member' };
+const visa: Method = {
+  id: 'visa', name: 'Visa', payerId: 'ana', splitMode: 'household_rule', assignedId: null, installments: true,
+  closing: { kind: 'day_of_month', day: 20 }, due: { kind: 'day_of_month', day: 5 }, hasStatements: true, cards: [], version: 1,
+};
+const cash: Method = { ...visa, id: 'cash', name: 'Efectivo', payerId: null, installments: false, closing: null, due: null, hasStatements: false };
+
+const cuota = (n: number, over: Partial<Expense> = {}): Expense => ({
+  id: `t${n}`, purchaseId: 'p1', concept: 'Heladera', categoryId: 'casa', categoryName: 'Casa', methodId: 'visa', methodName: 'Visa',
+  amountMinor: 3333, purchasedOn: '2026-12-03', installmentNumber: n, installmentCount: 3, scope: 'common', visibility: 'open',
+  paidById: 'ana', createdById: 'ana', cycleId: 'cy1', shares: [{ memberId: 'ana', amountMinor: 1667 }, { memberId: 'beto', amountMinor: 1666 }],
+  version: 4, shifted: false, ...over,
+});
+const single = (over: Partial<Expense> = {}) => cuota(1, { installmentCount: 1, amountMinor: 1000, methodId: 'cash', methodName: 'Efectivo', ...over });
+
+const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
+const choose = async (name: string) => fireEvent.press(await screen.findByRole('radio', { name }));
+const asMe = (user: 'u1' | 'u2' | 'u3') => jest.mocked(useSession).mockReturnValue({ status: 'signed-in', userId: user, retry: async () => {} });
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  asMe('u1');
+  jest.mocked(fetchMembers).mockResolvedValue({ name: 'Casa', basis: 'equal', splitVersion: 1, members: [ana, beto, caro] });
+  jest.mocked(fetchCategories).mockResolvedValue([{ id: 'comida', name: 'Comida' }, { id: 'casa', name: 'Casa' }]);
+  jest.mocked(fetchMethods).mockResolvedValue([visa, cash]);
+  jest.mocked(fetchHouseholdInfo).mockResolvedValue({
+    currencyCode: 'ARS', exponent: 2, today: '2026-12-03', period: { startsOn: '2026-11-25', endsOn: '2026-12-24' },
+  });
+  jest.mocked(fetchCycles).mockResolvedValue([
+    { id: 'cy0', seq: 0, startsOn: '2026-10-25', endsOn: '2026-11-24' },
+    { id: 'cy1', seq: 1, startsOn: '2026-11-25', endsOn: '2026-12-24' },
+    { id: 'cy2', seq: 2, startsOn: '2026-12-25', endsOn: '2027-01-24' },
+  ]);
+  jest.mocked(fetchExpenses).mockResolvedValue([cuota(2), single({ id: 'secreto', purchaseId: 'p2', concept: 'Regalo', visibility: 'private', createdById: 'beto' })]);
+  jest.mocked(fetchPurchase).mockResolvedValue([cuota(1), cuota(2), cuota(3)]);
+  jest.mocked(deletePurchase).mockResolvedValue(null);
+  jest.mocked(updatePurchase).mockResolvedValue({ version: 5 });
+  jest.mocked(moveToNextStatement).mockResolvedValue({ version: 5 });
+});
+
+const openDetail = (id = 'p1') => renderScreen(Gastos, { 'gasto/[id]': Detalle }, `/gasto/${id}`);
+
+describe('la lista', () => {
+  test('muestra los gastos del período en curso, con la cuota y un aviso en lo privado', async () => {
+    await renderScreen(Gastos);
+    expect(await screen.findByText('Heladera')).toBeTruthy();
+    expect(screen.getByText(/ARS 33,33/)).toBeTruthy();
+    expect(screen.getByText(/2\/3/)).toBeTruthy();
+    expect(screen.getByText(/Regalo/)).toBeTruthy();
+    expect(screen.getAllByText(new RegExp(es.expenses.private)).length).toBe(1);
+    expect(fetchExpenses).toHaveBeenCalledWith('cy1');
+  });
+
+  test('sin gastos invita a cargar el primero', async () => {
+    jest.mocked(fetchExpenses).mockResolvedValue([]);
+    await renderScreen(Gastos);
+    expect(await screen.findByText(es.expenses.empty)).toBeTruthy();
+  });
+
+  test('se puede mirar el período anterior', async () => {
+    await renderScreen(Gastos);
+    await screen.findByText('Heladera');
+    await press(es.expenses.previousPeriod);
+    await waitFor(() => expect(fetchExpenses).toHaveBeenCalledWith('cy0'));
+  });
+});
+
+describe('el detalle', () => {
+  test('muestra autor, reparto en plata y las cuotas', async () => {
+    await openDetail();
+    expect(await screen.findByText(es.expenses.createdBy('Ana'))).toBeTruthy();
+    expect(screen.getByText(/Ana ARS 16,67/)).toBeTruthy();
+    expect(screen.getByRole('radio', { name: '1/3' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: '3/3' })).toBeTruthy();
+  });
+
+  test('un miembro común no ve Editar ni Borrar de lo que cargó otro (y sí un administrador lo común)', async () => {
+    asMe('u3');
+    await openDetail();
+    await screen.findByText(es.expenses.createdBy('Ana'));
+    expect(screen.queryByRole('button', { name: es.expenses.edit })).toBeNull();
+    expect(screen.queryByRole('button', { name: es.expenses.delete })).toBeNull();
+  });
+
+  test('el autor sí puede', async () => {
+    asMe('u1');
+    await openDetail();
+    expect(await screen.findByRole('button', { name: es.expenses.edit })).toBeTruthy();
+    expect(screen.getByRole('button', { name: es.expenses.delete })).toBeTruthy();
+  });
+
+  test('borrar una cuota 2/3 pide el alcance y manda alcance, cuota y la versión que se abrió', async () => {
+    await openDetail();
+    await choose('2/3');
+    await press(es.expenses.delete);
+    await choose(es.expenses.scopeFollowing);
+    await press(es.expenses.confirmDelete);
+    await waitFor(() => expect(deletePurchase).toHaveBeenCalledWith({ purchaseId: 'p1', version: 4, scope: 'following', installmentNumber: 2 }));
+  });
+
+  test('una compra de una cuota no pregunta el alcance', async () => {
+    jest.mocked(fetchPurchase).mockResolvedValue([single()]);
+    await openDetail('p2');
+    await press(es.expenses.delete);
+    expect(screen.queryByRole('radio', { name: es.expenses.scopeThis })).toBeNull();
+    await press(es.expenses.confirmDelete);
+    await waitFor(() => expect(deletePurchase).toHaveBeenCalledWith({ purchaseId: 'p2', version: 4, scope: 'all', installmentNumber: 1 }));
+  });
+
+  test('si alguien lo cambió antes (stale) avisa y relee', async () => {
+    jest.mocked(deletePurchase).mockRejectedValue(new ApiError('stale'));
+    jest.mocked(fetchPurchase).mockResolvedValueOnce([single()]).mockResolvedValue([single({ version: 6, concept: 'Cambiado' })]);
+    await openDetail('p2');
+    await press(es.expenses.delete);
+    await press(es.expenses.confirmDelete);
+    expect(await screen.findByText(es.errors.stale)).toBeTruthy();
+    await waitFor(() => expect(fetchPurchase).toHaveBeenCalledTimes(2));
+  });
+
+  test('editar el concepto manda solo lo que cambió, con el alcance elegido', async () => {
+    await openDetail();
+    await press(es.expenses.edit);
+    await choose(es.expenses.scopeAll);
+    fireEvent.changeText(await screen.findByLabelText(es.expenses.concept), 'Heladera nueva');
+    await press(es.expenses.save);
+    await waitFor(() => expect(updatePurchase).toHaveBeenCalledWith({
+      purchaseId: 'p1', version: 4, scope: 'all', installmentNumber: 1, changes: { concept: 'Heladera nueva' },
+    }));
+  });
+
+  test('si cambia la versión mientras se edita, avisa y no pisa lo escrito', async () => {
+    jest.mocked(updatePurchase).mockRejectedValue(new ApiError('stale'));
+    jest.mocked(fetchPurchase).mockResolvedValueOnce([cuota(1), cuota(2), cuota(3)])
+      .mockResolvedValue([cuota(1, { version: 6, concept: 'Del otro' }), cuota(2, { version: 6 }), cuota(3, { version: 6 })]);
+    await openDetail();
+    await press(es.expenses.edit);
+    fireEvent.changeText(await screen.findByLabelText(es.expenses.concept), 'Lo mío');
+    await press(es.expenses.save);
+    expect(await screen.findByText(es.expenses.changedWhileEditing)).toBeTruthy();
+    expect(screen.getByLabelText(es.expenses.concept).props.value).toBe('Lo mío');
+  });
+
+  test('"Mover al próximo resumen" solo aparece si el medio tiene resúmenes', async () => {
+    await openDetail();
+    await press(es.expenses.moveNext);
+    await waitFor(() => expect(moveToNextStatement).toHaveBeenCalledWith({ purchaseId: 'p1', version: 4, shifted: true }));
+  });
+
+  test('en efectivo no hay resúmenes que mover', async () => {
+    jest.mocked(fetchPurchase).mockResolvedValue([single()]);
+    await openDetail('p2');
+    await screen.findByText(es.expenses.edit);
+    expect(screen.queryByRole('button', { name: es.expenses.moveNext })).toBeNull();
+  });
+
+  test('si lo borran mientras se mira, avisa y vuelve', async () => {
+    jest.mocked(fetchPurchase).mockResolvedValue([]);
+    await openDetail();
+    expect(await screen.findByText(es.expenses.gone)).toBeTruthy();
+  });
+});
+
+// Va al final: navegar a otra pantalla deja estado del router que pisa a las pruebas que siguen.
+describe('de la lista al detalle', () => {
+  test('tocar un gasto abre su detalle', async () => {
+    await renderScreen(Gastos, { 'gasto/[id]': Detalle });
+    fireEvent.press(await screen.findByText('Heladera'));
+    expect(await screen.findByText(es.expenses.edit)).toBeTruthy();
+    expect(fetchPurchase).toHaveBeenCalledWith('p1');
+  });
+});

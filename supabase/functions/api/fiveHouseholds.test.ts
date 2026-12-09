@@ -46,6 +46,21 @@ const debit = (n: number, name: string, payerId: string) => call(n, 'savePayment
   name, payerId, splitMode: 'household_rule', assignedId: null, installments: false,
   closing: null, due: null, firstClosesOn: null, firstCycleOffset: null,
 });
+/** Una compra cargada por la persona `n`, hoy, por 100,00 y común salvo que se diga otra cosa. */
+const buy = async (n: number, methodId: string, over: Record<string, unknown> = {}) => {
+  const categoryId = await look(n, async (tx) => (await tx`select id from public.categories order by name limit 1`)[0]!.id as string);
+  const { purchaseId } = await call<{ purchaseId: string }>(n, 'createPurchase', {
+    id: crypto.randomUUID(), purchasedOn: todayIn(TZ, NOW), methodId, categoryId,
+    amount: { kind: 'total', minor: 10000 }, split: { scope: 'common' }, ...over,
+  });
+  return purchaseId;
+};
+/** Quién pagó y la plata de cada uno, cuota por cuota, como la ve la persona `n`. */
+const seenBy = (n: number, purchaseId: string) => look(n, async (tx) => (await tx`
+  select t.paid_by_member_id as payer, t.visibility::text as visibility,
+         (select coalesce(json_object_agg(s.member_id, s.amount_minor::int), '{}'::json) from public.transaction_shares s where s.transaction_id = t.id) as shares
+    from public.transactions t where t.purchase_id = ${purchaseId} order by t.installment_number`));
+
 /** Los resúmenes de un medio: en qué período (relativo al del primer cierre) y quién paga. */
 const statementsOf = (n: number, methodId: string) => look(n, (tx) => tx`
   select c.seq - (select seq from public.billing_cycles where ${FIRST_CLOSING}::date between starts_on and ends_on) as "offset",
@@ -74,6 +89,13 @@ test('1. Pareja con tarjetas y adicionales: el titular paga los consumos de la o
   expect(await statementsOf(1, usa)).toEqual([{ offset: 1, payer: m1 }]);
   expect(await look(1, (tx) => tx`select default_split_mode::text as mode, assigned_member_id as assigned from public.payment_methods where id = ${usa}`))
     .toEqual([{ mode: 'assigned_to_member', assigned: null }]);
+
+  // Un consumo del adicional en la cuenta de la titular: paga ella, la plata es de él, y en cuotas.
+  const adicional = (await look(1, (tx) => tx`select id from public.payment_cards where label = 'Adicional'`))[0]!.id as string;
+  const compra = await buy(2, cuenta, { cardId: adicional, split: { scope: 'personal', memberId: m2 }, installments: { count: 2, first: 1 } });
+  expect(await seenBy(1, compra)).toEqual([
+    { payer: m1, visibility: 'open', shares: { [m2]: 5000 } }, { payer: m1, visibility: 'open', shares: { [m2]: 5000 } },
+  ]);
 });
 
 test('2. Pareja según ingresos: entra con 0 % y reparten 65/35', async () => {
@@ -87,6 +109,11 @@ test('2. Pareja según ingresos: entra con 0 % y reparten 65/35', async () => {
   const version = await look(4, async (tx) => (await tx`select split_version from public.households`)[0]!.split_version as number);
   await call(4, 'setHouseholdSplit', { basis: 'percentage', values: [{ memberId: m3, value: 6500 }, { memberId: m4, value: 3500 }], version });
   expect(await weights()).toEqual({ [m3]: 65, [m4]: 35 });
+
+  // Un gasto común de 100,00 se guarda en montos con el 65/35, y cambiar el reparto después no lo toca.
+  const efectivo = (await look(4, (tx) => tx`select id from public.payment_methods where payer_member_id is null`))[0]!.id as string;
+  const compra = await buy(4, efectivo);
+  expect(await seenBy(4, compra)).toEqual([{ payer: m4, visibility: 'open', shares: { [m3]: 6500, [m4]: 3500 } }]);
 });
 
 test('3. Tres roommates: una privada y cada una paga con su medio', async () => {
@@ -100,6 +127,16 @@ test('3. Tres roommates: una privada y cada una paga con su medio', async () => 
   expect(payers!.n).toBe(3);
   expect(await look(5, (tx) => tx`select display_name as name from public.household_members where visibility = 'private'`))
     .toEqual([{ name: 'Siete' }]);
+
+  // Una compra entre 5 y 7 es privada: 6 no la ve. Una común, la ven los tres.
+  const [m5, m7] = [await memberOf(5), await memberOf(7)];
+  const debito = (await look(5, (tx) => tx`select id from public.payment_methods where name = 'Débito 5'`))[0]!.id as string;
+  const entreDos = await buy(5, debito, { split: { scope: 'partial', basis: 'equal', parts: [{ memberId: m5, value: 1 }, { memberId: m7, value: 1 }] } });
+  const comun = await buy(5, debito);
+  expect(await seenBy(5, entreDos)).toEqual([{ payer: m5, visibility: 'private', shares: { [m5]: 5000, [m7]: 5000 } }]);
+  expect(await seenBy(6, entreDos)).toEqual([]);
+  // 100,00 entre tres: el centavo va a quien tenga el menor id, y los ids de esta prueba son al azar.
+  expect(Object.values((await seenBy(6, comun))[0]!.shares as Record<string, number>).sort()).toEqual([3333, 3333, 3334]);
 });
 
 test('4. Familia con cuenta conjunta: el fondo paga la tarjeta y el hijo sin conexión tiene responsable', async () => {
@@ -113,6 +150,10 @@ test('4. Familia con cuenta conjunta: el fondo paga la tarjeta y el hijo sin con
                                     from public.household_members where guardian_member_id is not null order by name`))
     .toEqual([{ name: 'Conjunta', kind: 'fund', guardian: m9 }, { name: 'Hijo', kind: 'person', guardian: m8 }]);
   expect(await statementsOf(9, tarjeta)).toEqual([{ offset: 0, payer: fondo }]);
+
+  // Una compra con la tarjeta del fondo: paga el fondo, que no tiene parte; el hijo sin parte (peso 0) tampoco.
+  const compra = await buy(8, tarjeta);
+  expect(await seenBy(8, compra)).toEqual([{ payer: fondo, visibility: 'open', shares: { [m8]: 5000, [m9]: 5000 } }]);
 });
 
 test('5. Una persona: nada exige dividir y apaga los saldos', async () => {
@@ -121,4 +162,9 @@ test('5. Una persona: nada exige dividir y apaga los saldos', async () => {
 
   expect(await look(10, (tx) => tx`select count(*)::int as members, (select settlement_enabled from public.households) as settlement
                                      from public.household_members`)).toEqual([{ members: 1, settlement: false }]);
+
+  // Una sola persona carga gastos sin repartir con nadie.
+  const efectivo = (await look(10, (tx) => tx`select id from public.payment_methods`))[0]!.id as string;
+  const yo = await memberOf(10);
+  expect(await seenBy(10, await buy(10, efectivo))).toEqual([{ payer: yo, visibility: 'open', shares: { [yo]: 10000 } }]);
 });

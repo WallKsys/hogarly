@@ -1,0 +1,526 @@
+// Compras: crear, editar, borrar y mover de resumen. Lo que se mira se lee como esa persona, por las
+// políticas. Los medios y sus resúmenes se arman con SQL como dueño: lo que se prueba es la operación.
+import { addDays, todayIn } from '@/domain/dateRule.ts';
+import type { Ctx } from '../db.ts';
+import { toFailure } from '../errors.ts';
+import { ANA, asMember, asOwner, BETO, CARO, NOBODY, seedHome } from '../test/harness.ts';
+import { parseCall, runCall } from './index.ts';
+
+const NOW = new Date();
+const TZ = 'America/Argentina/Buenos_Aires';
+const TODAY = todayIn(TZ, NOW);
+const HH = '10000000-0000-0000-0000-000000000000';
+const [ANA_M, BETO_M, CARO_M, ABUELA_M, FONDO_M] = ['1a', '1b', '1c', '1d', '1e'].map((p) => `${p}000000-0000-0000-0000-000000000000`);
+const COMIDA = 'ca000000-0000-0000-0000-000000000000';
+const AJENA = 'cb000000-0000-0000-0000-000000000000';
+const CASH = 'd1000000-0000-0000-0000-000000000000'; // sin pagador ni cuotas
+const DEBIT = 'd2000000-0000-0000-0000-000000000000'; // sin pagador, con cuotas, sin resúmenes
+const VISA = 'd3000000-0000-0000-0000-000000000000'; // paga Ana, cuotas, cierre el 20 y vence el 5
+const AJENO = 'd9000000-0000-0000-0000-000000000000'; // del otro hogar
+const TARJETA = 'e2000000-0000-0000-0000-000000000000'; // adicional de Beto en VISA
+const TARJETA_DE_CASH = 'e3000000-0000-0000-0000-000000000000';
+
+beforeEach(async () => {
+  await seedHome();
+  await asOwner(async (tx) => {
+    await tx`insert into public.payment_methods (id, household_id, name, payer_member_id, allows_installments, closing_rule, due_rule) values
+      (${CASH}, ${HH}, 'Efectivo', null, false, null, null),
+      (${DEBIT}, ${HH}, 'Débito', null, true, null, null),
+      (${VISA}, ${HH}, 'Visa Ana', ${ANA_M!}, true, '{"kind":"day_of_month","day":20}', '{"kind":"day_of_month","day":5}'),
+      (${AJENO}, '20000000-0000-0000-0000-000000000000', 'Ajeno', null, false, null, null)`;
+    await tx`insert into public.payment_cards (id, household_id, payment_method_id, holder_member_id) values
+      (${TARJETA}, ${HH}, ${VISA}, ${BETO_M!}), (${TARJETA_DE_CASH}, ${HH}, ${CASH}, ${ANA_M!})`;
+    await tx`insert into public.card_statements (household_id, payment_method_id, cycle_id, closes_on, due_on)
+             values (${HH}, ${VISA}, 'c0000000-0000-0000-0000-000000000000', current_date + 5, current_date + 15)`;
+  });
+});
+
+const run = (ctx: Ctx, op: string, input: unknown) => runCall(ctx, parseCall({ op, input }));
+const as = <T>(userId: string, work: (ctx: Ctx) => Promise<T>, now = NOW) => asMember(userId, work, { now });
+const failure = (promise: Promise<unknown>) => promise.then(
+  () => { throw new Error('se esperaba un error'); },
+  (e: unknown) => toFailure(e).error,
+);
+const rule = (reason: string) => ({ key: 'rule', reason });
+
+type Created = { purchaseId: string; version: number; countsIn: { startsOn: string; endsOn: string } };
+const purchase = (change: Record<string, unknown> = {}) => ({
+  id: crypto.randomUUID(), purchasedOn: TODAY, methodId: CASH, categoryId: COMIDA,
+  amount: { kind: 'total', minor: 1000 }, split: { scope: 'common' }, ...change,
+});
+const create = (ctx: Ctx, change: Record<string, unknown> = {}) => run(ctx, 'createPurchase', purchase(change)) as Promise<Created>;
+
+type Tx = Ctx['tx'];
+const rows = (tx: Tx, purchaseId: string) => tx<{
+  n: number; amount: string; cycle_seq: number; statement_id: string | null; scope: string; visibility: string; paid_by: string;
+  card_id: string | null; shares: { m: string; a: string }[];
+}[]>`
+  select t.installment_number as n, t.amount_minor::text as amount, c.seq as cycle_seq, t.statement_id, t.scope::text as scope,
+         t.visibility::text as visibility, t.paid_by_member_id as paid_by, t.card_id,
+         (select coalesce(json_agg(json_build_object('m', s.member_id, 'a', s.amount_minor::text) order by s.member_id), '[]'::json)
+            from public.transaction_shares s where s.transaction_id = t.id) as shares
+    from public.transactions t join public.billing_cycles c on c.id = t.cycle_id
+   where t.purchase_id = ${purchaseId} order by t.installment_number`;
+const amounts = (r: { shares: { m: string; a: string }[] }) => Object.fromEntries(r.shares.map((s) => [s.m, Number(s.a)]));
+
+describe('createPurchase: lo básico', () => {
+  test('una compra común en efectivo se reparte como el hogar (partes iguales) y el centavo va al de menor id', async () => {
+    const [row] = await as(ANA, async (ctx) => rows(ctx.tx, (await create(ctx)).purchaseId));
+    expect(row).toMatchObject({ n: 1, amount: '1000', scope: 'common', visibility: 'open', paid_by: ANA_M, statement_id: null });
+    expect(amounts(row!)).toEqual({ [ANA_M!]: 334, [BETO_M!]: 333, [CARO_M!]: 333 });
+  });
+
+  test('devuelve la versión y el período donde cuenta', async () => {
+    const { created, cycle } = await as(ANA, async (ctx) => {
+      const created = await create(ctx);
+      const [cycle] = await ctx.tx`select starts_on::text as "startsOn", ends_on::text as "endsOn"
+                                    from public.billing_cycles where ${TODAY}::date between starts_on and ends_on`;
+      return { created, cycle };
+    });
+    expect(created.countsIn).toEqual(cycle);
+    expect(created.version).toBeGreaterThanOrEqual(1);
+  });
+
+  test('el concepto se guarda sin espacios de más; vacío queda sin concepto', async () => {
+    const got = await as(ANA, async (ctx) => {
+      const a = await create(ctx, { concept: '  Heladera ' });
+      const b = await create(ctx, { concept: '   ' });
+      return ctx.tx`select concept from public.transactions where purchase_id in (${a.purchaseId}, ${b.purchaseId}) order by concept nulls last`;
+    });
+    expect(got).toEqual([{ concept: 'Heladera' }, { concept: null }]);
+  });
+
+  test('quien carga puede ser otro que el que pagó: en efectivo, paidById; si no, quien carga', async () => {
+    const [mine, theirs] = await as(BETO, async (ctx) => {
+      const a = await create(ctx);
+      const b = await create(ctx, { paidById: CARO_M });
+      return [(await rows(ctx.tx, a.purchaseId))[0]!.paid_by, (await rows(ctx.tx, b.purchaseId))[0]!.paid_by];
+    });
+    expect([mine, theirs]).toEqual([BETO_M, CARO_M]);
+  });
+
+  test('con un medio que tiene pagador, paga ese; otro pagador es payer_invalid', async () => {
+    await as(BETO, async (ctx) => {
+      const ok = await create(ctx, { methodId: VISA, cardId: TARJETA });
+      expect((await rows(ctx.tx, ok.purchaseId))[0]).toMatchObject({ paid_by: ANA_M, card_id: TARJETA });
+      expect(await failure(create(ctx, { methodId: VISA, paidById: CARO_M }))).toEqual(rule('payer_invalid'));
+    });
+  });
+
+  test('el fondo común puede pagar', async () => {
+    const [row] = await as(ANA, async (ctx) => rows(ctx.tx, (await create(ctx, { paidById: FONDO_M })).purchaseId));
+    expect(row!.paid_by).toBe(FONDO_M);
+  });
+
+  test('sin hogar es no_household', async () => {
+    await as(NOBODY, async (ctx) => expect(await failure(create(ctx))).toEqual({ key: 'no_household' }));
+  });
+});
+
+describe('createPurchase: cuotas y períodos', () => {
+  test('100,00 en 3 cuotas con tarjeta: 33,33 + 33,33 + 33,34, un resumen y un período por cuota, en orden', async () => {
+    const got = await as(ANA, async (ctx) => {
+      const { purchaseId } = await create(ctx, { methodId: VISA, amount: { kind: 'total', minor: 10000 }, installments: { count: 3, first: 1 } });
+      const statements = await ctx.tx`select c.seq from public.card_statements s join public.billing_cycles c on c.id = s.cycle_id
+                                        where s.payment_method_id = ${VISA} order by c.seq`;
+      return { list: await rows(ctx.tx, purchaseId), statements };
+    });
+    expect(got.list.map((r) => r.amount)).toEqual(['3333', '3333', '3334']);
+    expect(got.list.map((r) => r.n)).toEqual([1, 2, 3]);
+    expect(got.list.map((r) => r.cycle_seq)).toEqual([0, 1, 2]);
+    expect(got.list.every((r) => r.statement_id !== null)).toBe(true);
+    expect(got.statements.map((s) => s.seq)).toEqual([0, 1, 2]);
+    expect(got.list.map((r) => Object.values(amounts(r)).reduce((a, b) => a + b, 0))).toEqual([3333, 3333, 3334]);
+  });
+
+  test('sin resúmenes, la cuota k cae en el período del primero más k', async () => {
+    const list = await as(ANA, async (ctx) =>
+      rows(ctx.tx, (await create(ctx, { methodId: DEBIT, amount: { kind: 'perInstallment', minor: 500 }, installments: { count: 3, first: 1 } })).purchaseId));
+    expect(list.map((r) => r.cycle_seq)).toEqual([0, 1, 2]);
+    expect(list.every((r) => r.statement_id === null)).toBe(true);
+  });
+
+  test('empezando por la mitad (cuota 2 de 3) solo se cargan la 2 y la 3', async () => {
+    const got = await as(ANA, async (ctx) => {
+      const { purchaseId } = await create(ctx, { methodId: DEBIT, amount: { kind: 'perInstallment', minor: 500 }, installments: { count: 3, first: 2 } });
+      const [p] = await ctx.tx`select first_installment, installment_count from public.purchases where id = ${purchaseId}`;
+      return { list: await rows(ctx.tx, purchaseId), p };
+    });
+    expect(got.list.map((r) => r.n)).toEqual([2, 3]);
+    expect(got.list.map((r) => r.cycle_seq)).toEqual([0, 1]);
+    expect(got.p).toEqual({ first_installment: 2, installment_count: 3 });
+  });
+
+  test('"mover al próximo resumen" desde el principio: la primera cuota cae un resumen después', async () => {
+    const list = await as(ANA, async (ctx) =>
+      rows(ctx.tx, (await create(ctx, { methodId: VISA, shiftStatement: true, installments: { count: 2, first: 1 } })).purchaseId));
+    expect(list.map((r) => r.cycle_seq)).toEqual([1, 2]);
+  });
+
+  test('un total menor que la cantidad de cuotas es amount_too_small y no escribe nada', async () => {
+    await as(ANA, async (ctx) => {
+      expect(await failure(create(ctx, { methodId: DEBIT, amount: { kind: 'total', minor: 5 }, installments: { count: 12, first: 1 } })))
+        .toEqual(rule('amount_too_small'));
+      const [n] = await ctx.tx`select count(*)::int as n from public.purchases`;
+      expect(n).toEqual({ n: 0 });
+    });
+  });
+
+  test('cuotas en un medio que no las permite es installments_not_allowed', async () => {
+    await as(ANA, async (ctx) => {
+      expect(await failure(create(ctx, { methodId: CASH, installments: { count: 2, first: 1 } }))).toEqual(rule('installments_not_allowed'));
+    });
+  });
+});
+
+describe('createPurchase: reenvío y fecha', () => {
+  test('reenviar el mismo id no duplica nada y devuelve lo mismo', async () => {
+    const got = await as(ANA, async (ctx) => {
+      const input = purchase({ methodId: VISA, installments: { count: 2, first: 1 } });
+      const first = await run(ctx, 'createPurchase', input);
+      const again = await run(ctx, 'createPurchase', input);
+      const [n] = await ctx.tx`select (select count(*) from public.purchases)::int as purchases,
+                                      (select count(*) from public.transactions)::int as transactions,
+                                      (select count(*) from public.transaction_shares)::int as shares`;
+      return { first, again, n };
+    });
+    expect(got.again).toEqual(got.first);
+    expect(got.n).toEqual({ purchases: 1, transactions: 2, shares: 6 });
+  });
+
+  test('el id de una compra de otro hogar es already_exists', async () => {
+    const id = crypto.randomUUID();
+    await asOwner(async (tx) => {
+      await tx`insert into public.purchases (id, household_id, payment_method_id, purchased_on, created_by_member_id)
+               values (${id}, '20000000-0000-0000-0000-000000000000', ${AJENO}, current_date, '2f000000-0000-0000-0000-000000000000')`;
+    });
+    await as(ANA, async (ctx) => expect(await failure(create(ctx, { id }))).toEqual({ key: 'already_exists' }));
+  });
+
+  test('mañana es future_date', async () => {
+    await as(ANA, async (ctx) => expect(await failure(create(ctx, { purchasedOn: addDays(TODAY, 1) }))).toEqual(rule('future_date')));
+  });
+
+  test('"hoy" es el de la zona del hogar: a la 01:00 UTC del día siguiente, en Buenos Aires todavía es hoy', async () => {
+    const lateInUtc = new Date(`${addDays(TODAY, 1)}T01:00:00Z`); // 22:00 del día de TODAY en Buenos Aires
+    await as(ANA, async (ctx) => {
+      expect(await failure(create(ctx, { purchasedOn: addDays(TODAY, 1) }))).toEqual(rule('future_date'));
+      expect((await create(ctx, { purchasedOn: TODAY })).purchaseId).toBeTruthy();
+    }, lateInUtc);
+  });
+});
+
+describe('createPurchase: personas y datos ajenos', () => {
+  test.each([
+    ['el fondo común', FONDO_M],
+    ['un miembro de otro hogar', '2f000000-0000-0000-0000-000000000000'],
+  ])('%s como participante es split_invalid', async (_name, memberId) => {
+    await as(ANA, async (ctx) => {
+      const split = { scope: 'partial', basis: 'equal', parts: [{ memberId: ANA_M, value: 1 }, { memberId, value: 1 }] };
+      expect(await failure(create(ctx, { split }))).toEqual(rule('split_invalid'));
+    });
+  });
+
+  test('alguien que ya salió es split_invalid, y común no lo cuenta', async () => {
+    await asOwner(async (tx) => {
+      await tx`update public.household_members set status = 'inactive', left_at = now(), split_weight = 0 where id = ${CARO_M!}`;
+    });
+    await as(ANA, async (ctx) => {
+      const split = { scope: 'partial', basis: 'equal', parts: [{ memberId: CARO_M, value: 1 }] };
+      expect(await failure(create(ctx, { split }))).toEqual(rule('split_invalid'));
+      const [row] = await rows(ctx.tx, (await create(ctx)).purchaseId);
+      expect(Object.keys(amounts(row!))).toEqual([ANA_M, BETO_M]);
+    });
+  });
+
+  test('un participante repetido es split_invalid', async () => {
+    await as(ANA, async (ctx) => {
+      const split = { scope: 'partial', basis: 'equal', parts: [{ memberId: ANA_M, value: 1 }, { memberId: ANA_M, value: 1 }] };
+      expect(await failure(create(ctx, { split }))).toEqual(rule('split_invalid'));
+    });
+  });
+
+  test('porcentajes que no suman 100 es split_total', async () => {
+    await as(ANA, async (ctx) => {
+      const split = { scope: 'partial', basis: 'percentage', parts: [{ memberId: ANA_M, value: 6000 }, { memberId: CARO_M, value: 3000 }] };
+      expect(await failure(create(ctx, { split }))).toEqual(rule('split_total'));
+    });
+  });
+
+  test('65/35 entre dos', async () => {
+    const [row] = await as(ANA, async (ctx) => {
+      const split = { scope: 'partial', basis: 'percentage', parts: [{ memberId: ANA_M, value: 6500 }, { memberId: CARO_M, value: 3500 }] };
+      return rows(ctx.tx, (await create(ctx, { amount: { kind: 'total', minor: 10000 }, split })).purchaseId);
+    });
+    expect(row).toMatchObject({ scope: 'partial', visibility: 'open' });
+    expect(amounts(row!)).toEqual({ [ANA_M!]: 6500, [CARO_M!]: 3500 });
+  });
+
+  test.each([
+    ['la categoría de otro hogar', { categoryId: AJENA }],
+    ['el medio de otro hogar', { methodId: AJENO }],
+    ['una tarjeta de otro medio', { methodId: VISA, cardId: TARJETA_DE_CASH }],
+    ['una compra que no existe en un medio inexistente', { methodId: crypto.randomUUID() }],
+  ])('%s es not_found', async (_name, change) => {
+    await as(ANA, async (ctx) => expect(await failure(create(ctx, change))).toEqual({ key: 'not_found' }));
+  });
+
+  test('una categoría archivada es archived', async () => {
+    await asOwner(async (tx) => { await tx`update public.categories set archived_at = now() where id = ${COMIDA}`; });
+    await as(ANA, async (ctx) => expect(await failure(create(ctx))).toEqual(rule('archived')));
+  });
+});
+
+describe('createPurchase: privacidad', () => {
+  const partial = { scope: 'partial', basis: 'equal', parts: [{ memberId: ANA_M, value: 1 }, { memberId: BETO_M, value: 1 }] };
+
+  test('un participante privado vuelve privada toda la compra: quien no participa no la ve', async () => {
+    const id = crypto.randomUUID();
+    await asMember(ANA, (ctx) => run(ctx, 'createPurchase', purchase({ id, split: partial })), { now: NOW, keep: true });
+    const seen = async (user: string) => as(user, async ({ tx }) => (await tx`select visibility::text as v from public.transactions where purchase_id = ${id}`).map((r) => r.v));
+    expect(await seen(ANA)).toEqual(['private']);
+    expect(await seen(BETO)).toEqual(['private']);
+    expect(await seen(CARO)).toEqual([]);
+    await as(CARO, async ({ tx }) => {
+      expect((await tx`select household_is_open from (select private.household_is_open() as household_is_open) x`)[0]!.household_is_open).toBe(false);
+    });
+  });
+
+  test('"personal" de Beto cargado por Ana: toda la plata es de Beto, privado, y queda Ana como autora', async () => {
+    const got = await as(ANA, async (ctx) => {
+      const { purchaseId } = await create(ctx, { split: { scope: 'personal', memberId: BETO_M } });
+      return { row: (await rows(ctx.tx, purchaseId))[0]!, by: (await ctx.tx`select created_by_member_id from public.purchases where id = ${purchaseId}`)[0] };
+    });
+    expect(got.row).toMatchObject({ scope: 'personal', visibility: 'private' });
+    expect(amounts(got.row)).toEqual({ [BETO_M!]: 1000 });
+    expect(got.by).toEqual({ created_by_member_id: ANA_M });
+  });
+
+  test('una compra de solo abiertos queda abierta aunque Beto no participe', async () => {
+    const [row] = await as(ANA, async (ctx) =>
+      rows(ctx.tx, (await create(ctx, { split: { scope: 'partial', basis: 'equal', parts: [{ memberId: ANA_M, value: 1 }, { memberId: CARO_M, value: 1 }] } })).purchaseId));
+    expect(row!.visibility).toBe('open');
+  });
+
+  test('la abuela sin usuario puede tener parte', async () => {
+    const [row] = await as(ANA, async (ctx) => rows(ctx.tx, (await create(ctx, { split: { scope: 'personal', memberId: ABUELA_M } })).purchaseId));
+    expect(amounts(row!)).toEqual({ [ABUELA_M!]: 1000 });
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Editar, borrar y mover
+// ---------------------------------------------------------------------------------------------
+const OTRA = 'cc000000-0000-0000-0000-000000000000';
+/** Una compra de Ana con tarjeta, en 3 cuotas de 100,00 en total, repartida entre los tres. */
+const threeInstallments = (ctx: Ctx, change: Record<string, unknown> = {}) =>
+  create(ctx, { methodId: VISA, amount: { kind: 'total', minor: 10000 }, installments: { count: 3, first: 1 }, ...change });
+const update = (ctx: Ctx, created: Created, input: Record<string, unknown>) =>
+  run(ctx, 'updatePurchase', { purchaseId: created.purchaseId, version: created.version, scope: 'all', installmentNumber: 1, ...input }) as Promise<{ version: number }>;
+const remove = (ctx: Ctx, created: Created, input: Record<string, unknown> = {}) =>
+  run(ctx, 'deletePurchase', { purchaseId: created.purchaseId, version: created.version, scope: 'all', installmentNumber: 1, ...input });
+const state = (tx: Tx, purchaseId: string) => tx<{
+  n: number; concept: string | null; category_id: string; amount: string; scope: string; deleted_by: string | null; deleted_at: Date | null;
+  updated_by: string | null; seq: number; shares: number;
+}[]>`
+  select t.installment_number as n, t.concept, t.category_id, t.amount_minor::text as amount, t.scope::text as scope,
+         t.deleted_by_member_id as deleted_by, t.deleted_at, t.updated_by_member_id as updated_by, c.seq,
+         (select count(*)::int from public.transaction_shares s where s.transaction_id = t.id) as shares
+    from public.transactions t join public.billing_cycles c on c.id = t.cycle_id where t.purchase_id = ${purchaseId} order by t.installment_number`;
+
+describe('updatePurchase', () => {
+  beforeEach(async () => {
+    await asOwner(async (tx) => { await tx`insert into public.categories (id, household_id, name) values (${OTRA}, ${HH}, 'Otra')`; });
+  });
+
+  test('"esta" cambia solo esa cuota, y deja quién y cuándo', async () => {
+    const got = await as(ANA, async (ctx) => {
+      const created = await threeInstallments(ctx);
+      const result = await update(ctx, created, { scope: 'this', installmentNumber: 2, changes: { concept: 'Segunda' } });
+      return { rows: await state(ctx.tx, created.purchaseId), result, created };
+    });
+    expect(got.rows.map((r) => r.concept)).toEqual([null, 'Segunda', null]);
+    expect(got.rows.map((r) => r.updated_by)).toEqual([null, ANA_M, null]);
+    expect(got.result.version).toBeGreaterThan(got.created.version);
+  });
+
+  test('"siguientes" incluye la actual: de la 2 en adelante', async () => {
+    const rows = await as(ANA, async (ctx) => {
+      const created = await threeInstallments(ctx);
+      await update(ctx, created, { scope: 'following', installmentNumber: 2, changes: { categoryId: OTRA } });
+      return state(ctx.tx, created.purchaseId);
+    });
+    expect(rows.map((r) => r.category_id === OTRA)).toEqual([false, true, true]);
+  });
+
+  test('"todas" con un monto total nuevo: la diferencia de centavos va a la última, y cada reparto suma', async () => {
+    const rows = await as(ANA, async (ctx) => {
+      const created = await threeInstallments(ctx);
+      await update(ctx, created, { changes: { amount: { kind: 'total', minor: 20000 } } });
+      const list = await rows_(ctx, created.purchaseId);
+      return list;
+    });
+    expect(rows.map((r) => r.amount)).toEqual(['6666', '6666', '6668']);
+    expect(rows.map((r) => Object.values(amounts(r)).reduce((a, b) => a + b, 0))).toEqual([6666, 6666, 6668]);
+  });
+
+  test('cambiar solo el monto mantiene el peso de cada uno', async () => {
+    const [row] = await as(ANA, async (ctx) => {
+      const created = await create(ctx); // 10,00 entre tres: 334 / 333 / 333
+      await update(ctx, created, { changes: { amount: { kind: 'total', minor: 3000 } } });
+      return rows(ctx.tx, created.purchaseId);
+    });
+    expect(amounts(row!)).toEqual({ [ANA_M!]: 1002, [BETO_M!]: 999, [CARO_M!]: 999 });
+  });
+
+  test('cambiar el reparto recalcula partes, alcance y visibilidad', async () => {
+    const [row] = await as(ANA, async (ctx) => {
+      const created = await create(ctx);
+      await update(ctx, created, { changes: { split: { scope: 'personal', memberId: BETO_M } } });
+      return rows(ctx.tx, created.purchaseId);
+    });
+    expect(row).toMatchObject({ scope: 'personal', visibility: 'private' });
+    expect(amounts(row!)).toEqual({ [BETO_M!]: 1000 });
+  });
+
+  test('un reparto inválido no cambia nada', async () => {
+    await as(ANA, async (ctx) => {
+      const created = await create(ctx);
+      const split = { scope: 'partial', basis: 'equal', parts: [{ memberId: FONDO_M, value: 1 }] };
+      expect(await failure(update(ctx, created, { changes: { split } }))).toEqual(rule('split_invalid'));
+    });
+  });
+
+  test('con una versión vieja es stale y no cambia nada', async () => {
+    await as(ANA, async (ctx) => {
+      const created = await threeInstallments(ctx);
+      await update(ctx, created, { changes: { concept: 'Uno' } });
+      expect(await failure(update(ctx, created, { changes: { concept: 'Dos' } }))).toEqual({ key: 'stale' });
+      expect((await state(ctx.tx, created.purchaseId)).map((r) => r.concept)).toEqual(['Uno', 'Uno', 'Uno']);
+    });
+  });
+
+  test('la categoría de otro hogar es not_found; una archivada, archived', async () => {
+    await asOwner(async (tx) => { await tx`update public.categories set archived_at = now() where id = ${OTRA}`; });
+    await as(ANA, async (ctx) => {
+      const created = await create(ctx);
+      expect(await failure(update(ctx, created, { changes: { categoryId: AJENA } }))).toEqual({ key: 'not_found' });
+      expect(await failure(update(ctx, created, { changes: { categoryId: OTRA } }))).toEqual(rule('archived'));
+    });
+  });
+
+  test('una cuota que no existe es not_found', async () => {
+    await as(ANA, async (ctx) => {
+      const created = await create(ctx);
+      expect(await failure(update(ctx, created, { scope: 'this', installmentNumber: 5, changes: { concept: 'x' } }))).toEqual({ key: 'not_found' });
+    });
+  });
+
+  test('permisos: otro miembro no; un administrador sí en lo común, no en lo personal de otro con usuario', async () => {
+    const common = await asMember(BETO, (ctx) => create(ctx), { now: NOW, keep: true });
+    const personal = await asMember(BETO, (ctx) => create(ctx, { split: { scope: 'personal', memberId: BETO_M } }), { now: NOW, keep: true });
+    await as(CARO, async (ctx) => expect(await failure(update(ctx, common, { changes: { concept: 'x' } }))).toEqual({ key: 'no_permission' }));
+    await as(ANA, async (ctx) => {
+      await update(ctx, common, { changes: { concept: 'del admin' } });
+      expect(await failure(update(ctx, personal, { changes: { concept: 'x' } }))).toEqual({ key: 'not_found' });
+    });
+    await as(BETO, async (ctx) => { await update(ctx, personal, { changes: { concept: 'mío' } }); });
+  });
+
+  test('una compra de otro hogar es not_found', async () => {
+    const created = await asMember(ANA, (ctx) => create(ctx), { now: NOW, keep: true });
+    await as('00000000-0000-0000-0000-0000000000f1', async (ctx) => expect(await failure(update(ctx, created, { changes: { concept: 'x' } }))).toEqual({ key: 'not_found' }));
+  });
+});
+
+const rows_ = (ctx: Ctx, purchaseId: string) => rows(ctx.tx, purchaseId);
+
+describe('deletePurchase', () => {
+  test.each([
+    ['this', 2, [false, true, false]],
+    ['following', 2, [false, true, true]],
+    ['all', 1, [true, true, true]],
+  ])('"%s" desde la cuota %i marca quién y cuándo, sin borrar filas ni partes', async (scope, from, deleted) => {
+    const rows = await as(ANA, async (ctx) => {
+      const created = await threeInstallments(ctx);
+      await remove(ctx, created, { scope, installmentNumber: from });
+      return state(ctx.tx, created.purchaseId);
+    });
+    expect(rows.map((r) => r.deleted_at !== null)).toEqual(deleted);
+    expect(rows.filter((r) => r.deleted_at !== null).every((r) => r.deleted_by === ANA_M && r.deleted_at!.getTime() === NOW.getTime())).toBe(true);
+    expect(rows.every((r) => r.shares === 3)).toBe(true);
+  });
+
+  test('borrar lo ya borrado (un reintento) no falla ni cambia nada', async () => {
+    await as(ANA, async (ctx) => {
+      const created = await threeInstallments(ctx);
+      await remove(ctx, created);
+      const before = await state(ctx.tx, created.purchaseId);
+      expect(await remove(ctx, created)).toBeNull();
+      expect(await state(ctx.tx, created.purchaseId)).toEqual(before);
+    });
+  });
+
+  test('con una versión vieja es stale', async () => {
+    await as(ANA, async (ctx) => {
+      const created = await threeInstallments(ctx);
+      await update(ctx, created, { changes: { concept: 'x' } });
+      expect(await failure(remove(ctx, created))).toEqual({ key: 'stale' });
+      expect((await state(ctx.tx, created.purchaseId)).every((r) => r.deleted_at === null)).toBe(true);
+    });
+  });
+
+  test('una cuota borrada ya no se puede editar', async () => {
+    await as(ANA, async (ctx) => {
+      const created = await threeInstallments(ctx);
+      const { version } = await update(ctx, created, { changes: { concept: 'a' } });
+      await run(ctx, 'deletePurchase', { purchaseId: created.purchaseId, version, scope: 'this', installmentNumber: 3 });
+      const [after] = await ctx.tx<{ version: number }[]>`select version from public.purchases where id = ${created.purchaseId}`;
+      const v2 = after!.version;
+      expect(await failure(run(ctx, 'updatePurchase', { purchaseId: created.purchaseId, version: v2, scope: 'this', installmentNumber: 3, changes: { concept: 'x' } })))
+        .toEqual({ key: 'not_found' });
+    });
+  });
+
+  test('permisos: otro miembro no puede borrar', async () => {
+    const common = await asMember(ANA, (ctx) => create(ctx), { now: NOW, keep: true });
+    await as(CARO, async (ctx) => expect(await failure(remove(ctx, common))).toEqual({ key: 'no_permission' }));
+    const hidden = await asMember(BETO, (ctx) => create(ctx, { split: { scope: 'personal', memberId: BETO_M } }), { now: NOW, keep: true });
+    await as(ANA, async (ctx) => expect(await failure(remove(ctx, hidden))).toEqual({ key: 'not_found' }));
+  });
+});
+
+describe('moveToNextStatement', () => {
+  const move = (ctx: Ctx, created: { purchaseId: string; version: number }, shifted: boolean) =>
+    run(ctx, 'moveToNextStatement', { purchaseId: created.purchaseId, version: created.version, shifted }) as Promise<{ version: number }>;
+
+  test('pasa cada cuota al resumen siguiente y la devuelve', async () => {
+    const got = await as(ANA, async (ctx) => {
+      const created = await create(ctx, { methodId: VISA, installments: { count: 2, first: 1 } });
+      const moved = await move(ctx, created, true);
+      const after = (await state(ctx.tx, created.purchaseId)).map((r) => r.seq);
+      const back = await move(ctx, { ...created, version: moved.version }, false);
+      return { after, back: (await state(ctx.tx, created.purchaseId)).map((r) => r.seq), moved, created, backVersion: back.version };
+    });
+    expect(got.after).toEqual([1, 2]);
+    expect(got.back).toEqual([0, 1]);
+    expect(got.moved.version).toBeGreaterThan(got.created.version);
+  });
+
+  test('lo mismo otra vez no cambia nada', async () => {
+    await as(ANA, async (ctx) => {
+      const created = await create(ctx, { methodId: VISA, shiftStatement: true });
+      expect((await move(ctx, created, true)).version).toBe(created.version);
+    });
+  });
+
+  test('en un medio sin resúmenes es method_mismatch', async () => {
+    await as(ANA, async (ctx) => expect(await failure(move(ctx, await create(ctx), true))).toEqual(rule('method_mismatch')));
+  });
+
+  test('con una versión vieja es stale; otro miembro no puede', async () => {
+    const created = await asMember(ANA, (ctx) => create(ctx, { methodId: VISA }), { now: NOW, keep: true });
+    await as(CARO, async (ctx) => expect(await failure(move(ctx, created, true))).toEqual({ key: 'no_permission' }));
+    await as(ANA, async (ctx) => expect(await failure(move(ctx, { ...created, version: created.version + 5 }, true))).toEqual({ key: 'stale' }));
+  });
+});

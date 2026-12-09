@@ -3,7 +3,7 @@
 import cases from '../../shared-cases/statements.json';
 import { addDays, type AnyDateRule, type DateRule } from '@/domain/dateRule';
 import {
-  firstDue, nextStatement, previousStatement, redateStatements, statementsToDate,
+  firstDue, nextStatement, previousStatement, redateStatements, statementsToDate, statementsToSeq,
   type PlacedStatement, type SavedStatement,
 } from '@/domain/statement';
 
@@ -104,4 +104,26 @@ describe('redateStatements (lo que hacía private.redate_statements)', () => {
     const saved = [s('a', 0, '2026-12-20', '2027-01-05')];
     expect(redateStatements(manual, manual, today, saved)).toEqual([{ id: 'a', closesOn: '2026-12-20', dueOn: '2026-12-30' }]);
   });
+});
+
+describe('statementsToSeq (el resumen de cada cuota, por orden y no por fecha)', () => {
+  const first: PlacedStatement = { seq: 5, closesOn: '2027-01-20', dueOn: '2027-02-05' };
+  const edges = { first, last: first };
+
+  test('uno que ya existe no crea nada', () => expect(statementsToSeq(day(20), day(5), edges, 5)).toEqual([]));
+  test('hacia adelante, uno por período en orden', () =>
+    expect(statementsToSeq(day(20), day(5), edges, 8)).toEqual([
+      { seq: 6, closesOn: '2027-02-20', dueOn: '2027-03-05' },
+      { seq: 7, closesOn: '2027-03-20', dueOn: '2027-04-05' },
+      { seq: 8, closesOn: '2027-04-20', dueOn: '2027-05-05' },
+    ]));
+  test('hacia atrás', () =>
+    expect(statementsToSeq(day(20), day(5), edges, 3)).toEqual([
+      { seq: 4, closesOn: '2026-12-20', dueOn: '2027-01-05' },
+      { seq: 3, closesOn: '2026-11-20', dueOn: '2026-12-05' },
+    ]));
+  test('con otro extremo ya creado, solo faltan los del medio', () =>
+    expect(statementsToSeq(day(20), day(5), { first, last: { seq: 6, closesOn: '2027-02-20', dueOn: '2027-03-05' } }, 7))
+      .toEqual([{ seq: 7, closesOn: '2027-03-20', dueOn: '2027-04-05' }]));
+  test('muy lejos es date_too_far', () => expect(() => statementsToSeq(day(20), day(5), edges, 5 + 241)).toThrow(tooFar));
 });

@@ -1,7 +1,7 @@
 -- Medios, tarjetas y resúmenes son de `api`: la base sube las versiones (ediciones a la vez), no
 -- deja escribirlas y cuida el límite del hogar. Quién puede con cada medio lo decide la operación.
 begin;
-select plan(14);
+select plan(16);
 select tests.seed_home();
 insert into public.payment_cards (id, household_id, payment_method_id, holder_member_id, label)
 values ('e1000000-0000-0000-0000-000000000000', '10000000-0000-0000-0000-000000000000', 'da000000-0000-0000-0000-000000000000',
@@ -43,6 +43,15 @@ select is((select count(*) from public.card_statements where id = '5a000000-0000
 
 -- Un resumen con consumos no se borra, aunque quien llama no vea el consumo.
 select ok(not private.statement_has_transactions('5a000000-0000-0000-0000-000000000000'), 'sin consumos');
+-- Con un consumo, sí; también si es privado y quien llama no lo ve.
+select tests.seed_balances();
+update public.transactions set statement_id = '5a000000-0000-0000-0000-000000000000' where visibility = 'private';
+select ok(private.statement_has_transactions('5a000000-0000-0000-0000-000000000000'), 'con consumos');
+select tests.as_api('00000000-0000-0000-0000-0000000000c1');
+select ok(private.statement_has_transactions('5a000000-0000-0000-0000-000000000000')
+      and not exists (select 1 from public.transactions where visibility = 'private'),
+  'aunque quien llama no vea ninguno (son privados de otro)');
+select tests.as_owner();
 select ok(has_function_privilege('hogarly_api', 'private.statement_has_transactions(uuid)', 'execute')
       and not has_function_privilege('authenticated', 'private.statement_has_transactions(uuid)', 'execute'),
   'lo pregunta solo la función');
