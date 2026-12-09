@@ -149,19 +149,23 @@ Hecha el 2026-12-04 con el APK autónomo de la rama `sacar-en-un-paso` en los do
 
 ## Fase 3b, entrega 1 (compras): cómo probarla
 
-El proyecto remoto se pausó el 2026-12-08 por una semana sin uso (plan gratuito). Hay que reactivarlo desde el panel ("Restore project"), comprobar que las migraciones 000011–000019 y la función `api` siguen ahí, aplicar `20261209000020_purchases.sql` (`npx supabase db push --remote`) y volver a subir `api` (`npx supabase functions deploy api --remote`). Después, un APK nuevo (comando de la sección de la fase 3a) o Expo.
+El proyecto remoto se pausó el 2026-12-08 por una semana sin uso (plan gratuito). Hay que reactivarlo desde el panel ("Restore project"), comprobar que las migraciones 000011–000019 y la función `api` siguen ahí, aplicar `20261209000020_purchases.sql` (`npx supabase db push --remote`) y volver a subir `api` (`npx supabase functions deploy api --remote`). Después, un APK nuevo (README → Compilar para Android). Ojo con el nombre del archivo: no repetir uno viejo de la carpeta de APK.
 
 | # | Qué hacer | Qué tiene que pasar | Resultado |
 |---|---|---|---|
-| 1 | A: tocar **+**, cargar 1.250,50 en efectivo como común y guardar | Dice "Guardado." y "Cuenta en …" con el período de hoy; en Gastos aparece | Pendiente |
-| 2 | A: cargar 100,00 en 3 cuotas con una tarjeta con resumen | Se ven 33,33 · 33,33 · 33,34 antes de guardar; en Gastos aparece la cuota 1/3 en este período y la 2/3 y 3/3 en los siguientes | Pendiente |
-| 3 | A: cargar "Algunas personas" con B (privado) | B lo ve; C, no, ni en Gastos ni en el detalle | Pendiente |
-| 4 | B: abrir un gasto común de A | No ve Editar ni Borrar (B no administra) | Pendiente |
-| 5 | A: editar el concepto de una compra en cuotas con "Esta y las siguientes" | Cambia solo de esa cuota en adelante | Pendiente |
-| 6 | A: borrar una cuota con "Solo esta cuota" | Desaparece de la lista; las otras quedan | Pendiente |
-| 7 | A: "Mover al próximo resumen" en una compra con tarjeta | Pasa al período siguiente; "Volver al resumen anterior" la devuelve | Pendiente |
-| 8 | A y B con el mismo gasto abierto; A lo cambia | B ve el cambio sin salir de la pantalla; si B estaba editando, ve "Alguien lo cambió mientras lo editabas" y no pierde lo escrito | Pendiente |
-| 9 | A: probar una fecha de mañana | No deja guardar | Pendiente |
-| 10 | Guardar un gasto | Tarda poco | Pendiente |
+| 1 | A: tocar **+**, cargar 1.250,50 en efectivo como común y guardar | Dice "Guardado." y "Cuenta en …" con el período de hoy; en Gastos aparece | Sí |
+| 2 | A: cargar 100,00 en 3 cuotas con una tarjeta con resumen | Se ven 33,33 · 33,33 · 33,34 antes de guardar; en Gastos aparece la cuota 1/3 en este período y la 2/3 y 3/3 en los siguientes | Sí |
+| 3 | A: cargar "Algunas personas" con B (privado) | B lo ve; C, no, ni en Gastos ni en el detalle | Sí |
+| 4 | B: abrir un gasto común de A | No ve Editar ni Borrar (B no administra) | Sí |
+| 5 | A: editar el concepto de una compra en cuotas con "Esta y las siguientes" | Cambia solo de esa cuota en adelante | Sí |
+| 6 | A: borrar una cuota con "Solo esta cuota" | Desaparece de la lista; las otras quedan | Sí |
+| 7 | A: "Mover al próximo resumen" en una compra con tarjeta | Pasa al período siguiente; "Volver al resumen anterior" la devuelve | Sí |
+| 8 | A y B con el mismo gasto abierto; A lo cambia | B ve el cambio sin salir de la pantalla; si B estaba editando, ve "Alguien lo cambió mientras lo editabas" y no pierde lo escrito | Sí |
+| 9 | A: probar una fecha de mañana | No deja guardar | Sí |
+| 10 | Guardar un gasto | Tarda poco | Sí |
+
+Hecha el 2026-12-09 con el APK `hogarly-fase-3b-entrega-1.apk` en los dos celulares, contra el remoto (000020 aplicada y `api` vuelta a subir; la prueba remota pasó). Salieron las 10.
+
+Observación: la fecha "Otra" se escribe a mano (DD/MM/AAAA), sin calendario. Un selector necesita una librería nativa (hay que recompilar): queda para la construcción visual.
 
 Sin señal (modo avión) no se prueba todavía: es la entrega 4.
