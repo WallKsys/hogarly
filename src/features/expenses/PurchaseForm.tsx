@@ -16,7 +16,8 @@ import { errorText } from '@/lib/api';
 import { newId } from '@/lib/newId';
 import { Button, Chips, ErrorText, Field, Help, InfoRow, LinkButton } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
-import { rowValue, SplitEditor, type SplitRow } from '@/ui/SplitEditor';
+import { SplitChoice } from '@/features/expenses/SplitChoice';
+import { rowValue, type SplitRow } from '@/ui/SplitEditor';
 import { useSave } from '@/ui/useSave';
 
 type DateChoice = 'today' | 'yesterday' | 'other';
@@ -26,11 +27,6 @@ const DATES = [
   { value: 'today', label: es.expenses.today },
   { value: 'yesterday', label: es.expenses.yesterday },
   { value: 'other', label: es.expenses.otherDate },
-] as const;
-const SCOPES = [
-  { value: 'common', label: es.expenses.common },
-  { value: 'partial', label: es.expenses.partial },
-  { value: 'personal', label: es.expenses.personal },
 ] as const;
 const KINDS = [
   { value: 'total', label: es.expenses.total },
@@ -188,18 +184,11 @@ export function PurchaseForm({ onDone }: { onDone: () => void }) {
       {method.payerId === null
         ? <Chips label={es.expenses.paidBy} options={household.members.map((m) => ({ value: m.id, label: m.name }))} value={paidById ?? me.id} onChange={setPaidById} />
         : <InfoRow label={es.expenses.paidByMethod(payerName)} />}
-      <Chips<Scope> label={es.expenses.split} options={SCOPES} value={scope} onChange={setUserScope} />
-      {scope === null && <Help>{es.expenses.chooseSplit}</Help>}
-      {scope === 'common' && <Help>{es.expenses.commonDetail}</Help>}
-      {scope === 'personal' && (
-        <Chips label={es.expenses.forWhom} options={persons.map((p) => ({ value: p.id, label: p.name }))} value={personal} onChange={setPersonalId} />
-      )}
-      {scope === 'partial' && (
-        <SplitEditor
-          basis={basis} rows={rows} onBasisChange={setBasis}
-          onRowChange={(rowId, change) => setRowStates((s) => ({ ...s, [rowId]: { ...s[rowId], ...change } }))}
-        />
-      )}
+      <SplitChoice
+        scope={scope} onScope={setUserScope} persons={persons} personalId={personal} onPersonal={setPersonalId}
+        basis={basis} onBasis={setBasis} rows={rows}
+        onRow={(rowId, change) => setRowStates((state) => ({ ...state, [rowId]: { ...state[rowId], ...change } }))}
+      />
       <ErrorText>{errorText(save.error)}</ErrorText>
       <Button label={es.expenses.save} disabled={!valid || save.isPending} onPress={submit} />
       <LinkButton label={es.expenses.cancel} onPress={onDone} />

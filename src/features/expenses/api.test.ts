@@ -40,7 +40,7 @@ test('las claves llevan el usuario', () => {
 test('fetchExpenses arma cada gasto con nombres, partes y la versión de su compra', async () => {
   const made = serve({
     transactions: { data: [tx()], error: null },
-    purchases: { data: [{ id: 'p1', version: 4 }], error: null },
+    purchases: { data: [{ id: 'p1', version: 4, statement_shift: 1 }], error: null },
     categories: { data: [{ id: 'c1', name: 'Hogar' }], error: null },
     payment_methods: { data: [{ id: 'm1', name: 'Visa' }], error: null },
   });
@@ -48,7 +48,7 @@ test('fetchExpenses arma cada gasto con nombres, partes y la versión de su comp
     id: 't1', purchaseId: 'p1', concept: 'Heladera', categoryId: 'c1', categoryName: 'Hogar', methodId: 'm1', methodName: 'Visa',
     amountMinor: 3333, purchasedOn: '2026-12-03', installmentNumber: 2, installmentCount: 3, scope: 'common', visibility: 'open',
     paidById: 'ana', createdById: 'beto', cycleId: 'cy1',
-    shares: [{ memberId: 'ana', amountMinor: 1667 }, { memberId: 'beto', amountMinor: 1666 }], version: 4,
+    shares: [{ memberId: 'ana', amountMinor: 1667 }, { memberId: 'beto', amountMinor: 1666 }], version: 4, shifted: true,
   }]);
   // Del período, sin borrados ni reintegros (los reintegros llegan en otra entrega), lo más nuevo primero.
   expect(made.transactions!.calls).toEqual(expect.arrayContaining([
@@ -66,7 +66,7 @@ test('sin gastos no pide nada más', async () => {
 test('fetchPurchase trae todas las cuotas de una compra, en orden', async () => {
   const made = serve({
     transactions: { data: [tx({ installment_number: 1 }), tx({ id: 't2' })], error: null },
-    purchases: { data: [{ id: 'p1', version: 2 }], error: null },
+    purchases: { data: [{ id: 'p1', version: 2, statement_shift: 0 }], error: null },
     categories: { data: [{ id: 'c1', name: 'Hogar' }], error: null },
     payment_methods: { data: [{ id: 'm1', name: 'Visa' }], error: null },
   });

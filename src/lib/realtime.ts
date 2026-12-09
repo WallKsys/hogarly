@@ -11,7 +11,7 @@ export const TABLE_QUERIES: Record<HouseholdTable, string[]> = {
   households: ['members', 'period-settings', 'settlement', 'invitations', 'household-summary', 'household-info'],
   household_members: ['members', 'my-profile', 'my-household', 'member-resources', 'household-summary'],
   household_invitations: ['invitations', 'my-invitations'],
-  billing_cycles: ['period-settings', 'household-summary', 'household-info'],
+  billing_cycles: ['period-settings', 'household-summary', 'household-info', 'cycles'],
   categories: ['categories'],
   payment_methods: ['payment-methods', 'member-resources', 'statements'],
   payment_cards: ['payment-methods', 'member-resources'],

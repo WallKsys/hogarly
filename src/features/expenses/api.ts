@@ -27,6 +27,8 @@ export type Expense = {
   cycleId: string;
   shares: { memberId: string; amountMinor: number }[];
   version: number;
+  /** La compra se movió al resumen siguiente (solo medios con resúmenes). */
+  shifted: boolean;
 };
 
 export const expensesKey = (userId: string | null, cycleId: string | null) => ['expenses', userId, cycleId] as const;
@@ -43,12 +45,12 @@ async function load(filter: (rows: ReturnType<ReturnType<typeof base>['select']>
   if (rows.length === 0) return [];
   const purchaseIds = [...new Set(rows.map((r) => r.purchase_id))];
   const [purchases, categories, methods] = await Promise.all([
-    supabase.from('purchases').select('id, version').in('id', purchaseIds),
+    supabase.from('purchases').select('id, version, statement_shift').in('id', purchaseIds),
     supabase.from('categories').select('id, name'),
     supabase.from('payment_methods').select('id, name'),
   ]);
   for (const r of [purchases, categories, methods]) if (r.error) throw r.error;
-  const version = new Map(purchases.data!.map((p) => [p.id, p.version]));
+  const purchase = new Map(purchases.data!.map((p) => [p.id, p]));
   const category = new Map(categories.data!.map((c) => [c.id, c.name]));
   const method = new Map(methods.data!.map((m) => [m.id, m.name]));
   return rows.map((r) => ({
@@ -69,7 +71,8 @@ async function load(filter: (rows: ReturnType<ReturnType<typeof base>['select']>
     createdById: r.created_by_member_id,
     cycleId: r.cycle_id,
     shares: r.transaction_shares.map((s) => ({ memberId: s.member_id, amountMinor: s.amount_minor })),
-    version: version.get(r.purchase_id) ?? 1,
+    version: purchase.get(r.purchase_id)?.version ?? 1,
+    shifted: (purchase.get(r.purchase_id)?.statement_shift ?? 0) === 1,
   }));
 }
 
@@ -117,4 +120,15 @@ export async function fetchHouseholdInfo(): Promise<HouseholdInfo> {
     today: period.today,
     period: { startsOn: period.startsOn, endsOn: period.endsOn },
   };
+}
+
+export type Cycle = { id: string; seq: number; startsOn: LocalDate; endsOn: LocalDate };
+
+export const cyclesKey = (userId: string | null) => ['cycles', userId] as const;
+
+/** Los períodos que existen, del más viejo al más nuevo. */
+export async function fetchCycles(): Promise<Cycle[]> {
+  const { data, error } = await supabase.from('billing_cycles').select('id, seq, starts_on, ends_on').order('seq');
+  if (error) throw error;
+  return data.map((c) => ({ id: c.id, seq: c.seq, startsOn: c.starts_on, endsOn: c.ends_on }));
 }
