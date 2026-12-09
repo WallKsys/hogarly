@@ -135,7 +135,8 @@ test('3. Tres roommates: una privada y cada una paga con su medio', async () => 
   const comun = await buy(5, debito);
   expect(await seenBy(5, entreDos)).toEqual([{ payer: m5, visibility: 'private', shares: { [m5]: 5000, [m7]: 5000 } }]);
   expect(await seenBy(6, entreDos)).toEqual([]);
-  expect((await seenBy(6, comun))[0]!.shares).toEqual(expect.objectContaining({ [await memberOf(6)]: 3333 }));
+  // 100,00 entre tres: el centavo va a quien tenga el menor id, y los ids de esta prueba son al azar.
+  expect(Object.values((await seenBy(6, comun))[0]!.shares as Record<string, number>).sort()).toEqual([3333, 3333, 3334]);
 });
 
 test('4. Familia con cuenta conjunta: el fondo paga la tarjeta y el hijo sin conexión tiene responsable', async () => {
