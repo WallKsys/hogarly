@@ -691,6 +691,18 @@ describe('createRefund: vinculado', () => {
 });
 
 describe('reintegros: editar y borrar', () => {
+  test('un reintegro vinculado no cambia categoría ni reparto (se copian de la compra)', async () => {
+    await as(ANA, async (ctx) => {
+      const bought = await create(ctx);
+      const back = await refund(ctx, refundInput({ refundOf: bought.purchaseId }));
+      expect(await failure(update(ctx, back, { changes: { categoryId: COMIDA } }))).toEqual(rule('refund_invalid'));
+      expect(await failure(update(ctx, back, { changes: { split: { scope: 'personal', memberId: BETO_M } } }))).toEqual(rule('refund_invalid'));
+      // Concepto y monto sí.
+      await update(ctx, back, { changes: { concept: 'Nota', amount: { kind: 'total', minor: 500 } } });
+      expect((await refundRows(ctx.tx, back.purchaseId))[0]).toMatchObject({ amount: '-500', scope: 'common' });
+    });
+  });
+
   const live = (tx: Tx, purchaseId: string) => tx<{ id: string; deleted: boolean }[]>`
     select purchase_id as id, deleted_at is not null as deleted from public.transactions where purchase_id = ${purchaseId}`;
 

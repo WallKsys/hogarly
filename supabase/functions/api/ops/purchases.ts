@@ -211,6 +211,8 @@ export async function createRefund(ctx: Ctx, input: In<'createRefund'>): Promise
   let visibility: 'open' | 'private';
   let shares: { memberId: string; amountMinor: number }[];
   if (input.refundOf !== undefined) {
+    // Se bloquea la compra (como hace borrarla) para no vincular un reintegro a una que se está borrando.
+    await tx`select 1 from public.purchases where id = ${input.refundOf} for share`;
     // Lo que ve quien llama: una compra que no ve (privada, de otro hogar) es como si no existiera.
     const original = await tx<{ categoryId: string; scope: Scope; visibility: 'open' | 'private'; isRefund: boolean; deleted: boolean }[]>`
       select category_id as "categoryId", scope::text as scope, visibility::text as visibility, is_refund as "isRefund",
@@ -258,7 +260,7 @@ export async function createRefund(ctx: Ctx, input: In<'createRefund'>): Promise
 // Editar, borrar y mover. Las tres bloquean la compra y comparan la versión que se abrió.
 // ---------------------------------------------------------------------------------------------
 type Opened = { id: string; methodId: string; purchasedOn: LocalDate; first: number; shift: number; version: number };
-type Installment = { id: string; n: number; scope: Scope; createdBy: string; amount: number; deleted: boolean; isRefund: boolean };
+type Installment = { id: string; n: number; scope: Scope; createdBy: string; amount: number; deleted: boolean; isRefund: boolean; refundOf: string | null };
 
 /** La compra de mi hogar, bloqueada, con todas sus cuotas (también las borradas). Que no la vea es `not_found`. */
 async function openPurchase(tx: Tx, purchaseId: string): Promise<{ purchase: Opened; installments: Installment[] }> {
@@ -269,7 +271,7 @@ async function openPurchase(tx: Tx, purchaseId: string): Promise<{ purchase: Ope
   if (!purchase) throw new DomainError('not_found');
   const installments = await tx<Installment[]>`
     select id, installment_number as n, scope::text as scope, created_by_member_id as "createdBy", amount_minor::float8 as amount,
-           deleted_at is not null as deleted, is_refund as "isRefund"
+           deleted_at is not null as deleted, is_refund as "isRefund", refund_of_purchase_id as "refundOf"
       from public.transactions where purchase_id = ${purchaseId} order by installment_number`;
   return { purchase, installments };
 }
@@ -307,6 +309,8 @@ export async function updatePurchase(ctx: Ctx, input: In<'updatePurchase'>): Pro
   mustEdit(await householdMembers(tx, caller.householdId), caller.memberId, live);
 
   const { changes } = input;
+  // Un reintegro vinculado copia la categoría y el reparto de su compra: no se cambian por separado.
+  if (live.some((i) => i.refundOf !== null) && (changes.categoryId !== undefined || changes.split !== undefined)) throw rule('refund_invalid');
   if (changes.categoryId !== undefined) {
     const [category] = await tx<{ archived: boolean }[]>`
       select archived_at is not null as archived from public.categories where id = ${changes.categoryId} and household_id = ${caller.householdId}`;

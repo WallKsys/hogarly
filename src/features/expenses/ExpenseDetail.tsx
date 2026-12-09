@@ -69,6 +69,8 @@ export function ExpenseDetail({ purchaseId, onDone }: { purchaseId: string; onDo
   // La compra se queda sin cuotas: ahí se pregunta qué hacer con sus reintegros.
   const wholePurchase = chosen === 'all' || expenses.length === 1 || (chosen === 'following' && selected.installmentNumber === first.installmentNumber);
   const askRefunds = wholePurchase && !first.isRefund && refundList.length > 0;
+  // Sin saber si hay reintegros no se confirma: se perdería la pregunta.
+  const refundsKnown = first.isRefund || !wholePurchase || !refunds.isPending;
   const confirm = (refundsChoice?: 'keep' | 'delete') => remove.mutate({
     purchaseId, version: selected.version, scope: chosen, installmentNumber: selected.installmentNumber, ...(refundsChoice && { refunds: refundsChoice }),
   });
@@ -88,7 +90,7 @@ export function ExpenseDetail({ purchaseId, onDone }: { purchaseId: string; onDo
             <Button label={es.expenses.deleteWithRefunds} disabled={remove.isPending} onPress={() => confirm('delete')} />
             <Button label={es.expenses.keepRefunds} disabled={remove.isPending} onPress={() => confirm('keep')} />
           </>
-        ) : <Button label={es.expenses.confirmDelete} disabled={remove.isPending} onPress={() => confirm()} />}
+        ) : <Button label={es.expenses.confirmDelete} disabled={remove.isPending || !refundsKnown} onPress={() => confirm()} />}
         <LinkButton label={es.expenses.cancel} onPress={() => setMode('view')} />
       </>
     );

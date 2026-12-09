@@ -262,6 +262,32 @@ describe('reintegros', () => {
     await waitFor(() => expect(deletePurchase).toHaveBeenCalledWith({ purchaseId: 'p1', version: 4, scope: 'this', installmentNumber: 2 }));
   });
 
+  test('no deja confirmar el borrado hasta saber si la compra tiene reintegros', async () => {
+    jest.mocked(fetchPurchase).mockResolvedValue([single()]);
+    jest.mocked(fetchRefundsOf).mockReturnValue(new Promise(() => {}));
+    await openDetail('p2');
+    await press(es.expenses.delete);
+    expect(await screen.findByRole('button', { name: es.expenses.confirmDelete })).toBeDisabled();
+    expect(deletePurchase).not.toHaveBeenCalled();
+  });
+
+  test('un reintegro vinculado se edita sin categoría ni reparto', async () => {
+    jest.mocked(fetchPurchase).mockResolvedValue([refundRow()]);
+    await openDetail('p9');
+    await press(es.expenses.edit);
+    expect(await screen.findByLabelText(es.expenses.concept)).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: 'Casa' })).toBeNull();
+    expect(screen.queryByRole('button', { name: es.expenses.changeSplit })).toBeNull();
+  });
+
+  test('un reintegro sin vincular sí cambia categoría y reparto', async () => {
+    jest.mocked(fetchPurchase).mockResolvedValue([refundRow({ refundOfId: null })]);
+    await openDetail('p9');
+    await press(es.expenses.edit);
+    expect(await screen.findByRole('radio', { name: 'Casa' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: es.expenses.changeSplit })).toBeTruthy();
+  });
+
   test('editar un reintegro muestra el monto en positivo, sin cuotas, y manda el nuevo en positivo', async () => {
     jest.mocked(fetchPurchase).mockResolvedValue([refundRow({ amountMinor: -1000 })]);
     await openDetail('p9');
