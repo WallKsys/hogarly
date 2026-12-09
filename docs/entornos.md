@@ -169,3 +169,21 @@ Hecha el 2026-12-09 con el APK `hogarly-fase-3b-entrega-1.apk` en los dos celula
 Observación: la fecha "Otra" se escribe a mano (DD/MM/AAAA), sin calendario. Un selector necesita una librería nativa (hay que recompilar): queda para la construcción visual.
 
 Sin señal (modo avión) no se prueba todavía: es la entrega 4.
+
+## Fase 3b, entrega 2 (reintegros): cómo probarla
+
+No hay migración nueva: solo subir `api` (`npx supabase functions deploy api --remote --yes`) y un APK nuevo. Si el proyecto remoto está pausado, reactivarlo antes ("Restore project" en el panel). Al copiar el APK a `~/Downloads/hogarly-apk/`, usar un nombre que no exista ya (una vez se instaló uno viejo con el mismo nombre).
+
+| # | Qué hacer | Qué tiene que pasar | Resultado |
+|---|---|---|---|
+| 1 | A: **+** → "Reintegro", 10,00 en efectivo, sin compra original, categoría y común | "Guardado." y "Cuenta en …"; en Gastos aparece con monto negativo y la etiqueta "Reintegro" | Pendiente |
+| 2 | A: abrir una compra común → "Registrar reintegro", 40,00 | No pide categoría ni reparto ("Copia la categoría y el reparto de la compra."); en el detalle de la compra aparece en "Reintegros" con el total reintegrado | Pendiente |
+| 3 | A: **+** → "Reintegro" y buscar una compra de hace más de 20 cargas por su concepto o categoría | Aparece en la lista aunque sea vieja; elegirla y guardar la vincula | Pendiente |
+| 4 | Reintegro de una compra en cuotas con partes desiguales (por ejemplo 70/30) | El reintegro se reparte 70/30 (partes negativas) | Pendiente |
+| 5 | Reintegrar más de lo que costó la compra | Avisa "Con este reintegro superás lo que costó la compra." y deja guardar | Pendiente |
+| 6 | Compra privada (A con B) y su reintegro | B lo ve; C no, ni en Gastos ni buscándolo | Pendiente |
+| 7 | A: editar el monto de un reintegro | Se escribe en positivo, se ve negativo y las partes siguen proporcionales | Pendiente |
+| 8 | A: borrar una compra con reintegros y elegir "Sí, borrarlos también"; en otra, "No, dejarlos" | En el primer caso desaparecen todos; en el segundo queda el reintegro, ahora sin compra visible | Pendiente |
+| 9 | Reintegro con una fecha de un período anterior | Avisa que cambian sus totales; cuenta en el período de su fecha | Pendiente |
+| 10 | Los dos celulares con la compra abierta; A registra un reintegro | B lo ve aparecer sin salir de la pantalla | Pendiente |
+| 11 | Fecha de mañana | No deja guardar | Pendiente |
