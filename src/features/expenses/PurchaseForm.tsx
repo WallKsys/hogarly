@@ -1,33 +1,20 @@
-import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { addDays, parseDate, type LocalDate } from '@/domain/dateRule';
-import { proposeParticipants, type Scope } from '@/domain/expenseSplit';
-import { amountFits, formatAmount, installmentAmounts, parseAmount } from '@/domain/purchase';
-import { checkSplit, type SplitBasis } from '@/domain/split';
 import type { Input, Output } from '@/domain/api';
-import { useSession } from '@/features/auth/SessionProvider';
-import { createPurchase, fetchHouseholdInfo, householdInfoKey } from '@/features/expenses/api';
-import { categoriesKey, fetchCategories } from '@/features/household/categories';
-import { useMembers } from '@/features/members/useMembers';
-import { fetchMethods, methodsKey } from '@/features/payment-methods/api';
+import { amountFits, formatAmount, installmentAmounts, parseAmount } from '@/domain/purchase';
+import { createPurchase } from '@/features/expenses/api';
+import { DateFields, useDateChoice } from '@/features/expenses/DateChoice';
+import { RefundForm } from '@/features/expenses/RefundForm';
+import { Saved } from '@/features/expenses/Saved';
+import { SplitChoice } from '@/features/expenses/SplitChoice';
+import { useFormData, type FormData } from '@/features/expenses/useFormData';
+import { useSplitChoice } from '@/features/expenses/useSplitChoice';
 import { es } from '@/i18n/es';
-import { formatDate } from '@/i18n/format';
 import { errorText } from '@/lib/api';
 import { newId } from '@/lib/newId';
 import { Button, Chips, ErrorText, Field, Help, InfoRow, LinkButton } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
-import { SplitChoice } from '@/features/expenses/SplitChoice';
-import { rowValue, type SplitRow } from '@/ui/SplitEditor';
 import { useSave } from '@/ui/useSave';
 
-type DateChoice = 'today' | 'yesterday' | 'other';
-type RowState = Partial<Pick<SplitRow, 'participates' | 'percentText'>>;
-
-const DATES = [
-  { value: 'today', label: es.expenses.today },
-  { value: 'yesterday', label: es.expenses.yesterday },
-  { value: 'other', label: es.expenses.otherDate },
-] as const;
 const KINDS = [
   { value: 'total', label: es.expenses.total },
   { value: 'perInstallment', label: es.expenses.perInstallment },
@@ -35,67 +22,53 @@ const KINDS = [
 
 const wholeNumber = (text: string): number | null => (/^\d{1,3}$/.test(text.trim()) ? Number(text) : null);
 
-export function PurchaseForm({ onDone }: { onDone: () => void }) {
-  const { userId } = useSession();
-  const { query: membersQuery, me } = useMembers();
-  const methodsQuery = useQuery({ queryKey: methodsKey(userId), queryFn: fetchMethods });
-  const categoriesQuery = useQuery({ queryKey: categoriesKey(userId), queryFn: fetchCategories });
-  const infoQuery = useQuery({ queryKey: householdInfoKey(userId), queryFn: fetchHouseholdInfo });
+/** Cargar un gasto nuevo o un reintegro. `refundOf` abre directo un reintegro de esa compra. */
+export function PurchaseForm({ onDone, refundOf }: { onDone: () => void; refundOf?: string }) {
+  const [mode, setMode] = useState<'purchase' | 'refund'>(refundOf ? 'refund' : 'purchase');
+  return (
+    <>
+      {!refundOf && (
+        <Chips
+          label={es.expenses.kind}
+          options={[{ value: 'purchase', label: es.expenses.add }, { value: 'refund', label: es.expenses.refund }]}
+          value={mode}
+          onChange={setMode}
+        />
+      )}
+      {mode === 'refund' ? <RefundForm onDone={onDone} {...(refundOf && { refundOf })} /> : <NewPurchase onDone={onDone} />}
+    </>
+  );
+}
 
+function NewPurchase({ onDone }: { onDone: () => void }) {
+  const data = useFormData();
+  return data.ready ? <PurchaseFields data={data} onDone={onDone} /> : <QueryStatus query={data.pending} />;
+}
+
+function PurchaseFields({ data, onDone }: { data: FormData; onDone: () => void }) {
+  const { household, methods, categories, info, me } = data;
   const [id] = useState(newId);
   const [amountText, setAmountText] = useState('');
   const [concept, setConcept] = useState('');
   const [methodId, setMethodId] = useState<string | null>(null);
   const [cardId, setCardId] = useState<string | null>(null);
   const [categoryId, setCategoryId] = useState<string | null>(null);
-  const [dateChoice, setDateChoice] = useState<DateChoice>('today');
-  const [dateText, setDateText] = useState('');
   const [countText, setCountText] = useState('1');
   const [kind, setKind] = useState<'total' | 'perInstallment'>('total');
   const [firstText, setFirstText] = useState('1');
   const [paidById, setPaidById] = useState<string | null>(null);
-  const [userScope, setUserScope] = useState<Scope | null>(null);
-  const [personalId, setPersonalId] = useState<string | null>(null);
-  const [basis, setBasis] = useState<SplitBasis>('equal');
-  const [rowStates, setRowStates] = useState<Record<string, RowState>>({});
   const [result, setResult] = useState<Output<'createPurchase'> | null>(null);
   const save = useSave((input: Input<'createPurchase'>) => createPurchase(input), setResult);
 
-  const household = membersQuery.data;
-  const methods = methodsQuery.data;
-  const categories = categoriesQuery.data;
-  const info = infoQuery.data;
-  if (!household || !methods || !categories || !info || !me || methods.length === 0 || categories.length === 0) {
-    const pending = [membersQuery, methodsQuery, categoriesQuery, infoQuery].find((q) => !q.data) ?? membersQuery;
-    return <QueryStatus query={pending} />;
-  }
-
-  if (result) {
-    return (
-      <>
-        <InfoRow label={es.expenses.saved} />
-        <Help>{es.expenses.countsIn(formatDate(result.countsIn.startsOn), formatDate(result.countsIn.endsOn))}</Help>
-        <Button label={es.expenses.done} onPress={onDone} />
-      </>
-    );
-  }
-
-  const exponent = info.exponent;
   const method = methods.find((m) => m.id === methodId) ?? methods[0]!;
   const card = method.cards.find((c) => c.id === cardId) ?? null;
   const category = categories.find((c) => c.id === categoryId) ?? categories[0]!;
+  const split = useSplitChoice({ household, me, method, card });
+  const date = useDateChoice(info);
   const persons = household.members.filter((m) => m.kind === 'person');
+  if (result) return <Saved countsIn={result.countsIn} onDone={onDone} />;
 
-  // Lo que propone el medio (o la tarjeta); siempre se puede cambiar.
-  const mode = card?.splitMode ?? method.splitMode;
-  const proposal = proposeParticipants({
-    mode, assignedId: card?.splitMode ? card.assignedId : method.assignedId, cardHolderId: card?.holderId ?? null, creatorId: me.id,
-    household: { basis: household.basis, members: persons.map((p) => ({ id: p.id, weight: p.weight })) },
-  });
-  const proposedScope: Scope | null = mode === 'household_rule' ? 'common' : proposal ? 'personal' : null;
-  const scope = userScope ?? proposedScope;
-  const personal = personalId ?? (mode !== 'household_rule' && proposal ? proposal[0]!.memberId : null);
-
+  const exponent = info.exponent;
   const amountMinor = parseAmount(amountText, exponent);
   const count = method.installments ? wholeNumber(countText) : 1;
   const countOk = count !== null && count >= 1 && count <= 120;
@@ -103,40 +76,26 @@ export function PurchaseForm({ onDone }: { onDone: () => void }) {
   const firstOk = first !== null && countOk && first >= 1 && first <= count;
   const installments = countOk && count > 1;
 
-  const date: LocalDate | null = dateChoice === 'today' ? info.today : dateChoice === 'yesterday' ? addDays(info.today, -1) : parseDate(dateText);
-  const dateError = dateChoice !== 'other' || dateText === '' ? undefined
-    : date === null ? es.expenses.invalidDate : date > info.today ? es.expenses.futureDate : undefined;
-  const dateOk = date !== null && date <= info.today;
-
-  const rows: SplitRow[] = persons.map((p) => ({
-    id: p.id, label: p.name, participates: rowStates[p.id]?.participates ?? true, percentText: rowStates[p.id]?.percentText ?? '',
-  }));
-  const values = rows.map((r) => rowValue(basis, r));
-  const partialOk = values.every((v) => v !== null) && checkSplit(basis, values as number[]).ok;
-  const splitOk = scope === 'common' || (scope === 'personal' && personal !== null) || (scope === 'partial' && partialOk);
-
   const fits = amountMinor === null || !countOk || amountFits({ kind: installments ? kind : 'total', minor: amountMinor }, count);
-  const valid = amountMinor !== null && countOk && firstOk && fits && dateOk && splitOk;
+  const valid = amountMinor !== null && countOk && firstOk && fits && date.ok && split.ok;
   const preview = amountMinor !== null && installments
     ? installmentAmounts({ kind, minor: amountMinor }, count)
     : null;
 
   function submit() {
-    if (!valid || amountMinor === null || date === null || scope === null) return;
-    const split: Input<'createPurchase'>['split'] = scope === 'common' ? { scope }
-      : scope === 'personal' ? { scope, memberId: personal! }
-      : { scope, basis, parts: rows.map((r, i) => ({ memberId: r.id, value: values[i]! })) };
+    const chosen = split.split();
+    if (!valid || amountMinor === null || date.date === null || chosen === null) return;
     save.mutate({
       id,
-      purchasedOn: date,
+      purchasedOn: date.date,
       methodId: method.id,
       ...(card && { cardId: card.id }),
       categoryId: category.id,
       ...(concept.trim() && { concept: concept.trim() }),
-      ...(method.payerId === null && { paidById: paidById ?? me!.id }),
+      ...(method.payerId === null && { paidById: paidById ?? me.id }),
       amount: { kind: installments ? kind : 'total', minor: amountMinor },
       ...(installments && { installments: { count, first: first! } }),
-      split,
+      split: chosen,
     });
   }
 
@@ -158,9 +117,7 @@ export function PurchaseForm({ onDone }: { onDone: () => void }) {
         />
       )}
       <Chips label={es.expenses.category} options={categories.map((c) => ({ value: c.id, label: c.name }))} value={category.id} onChange={setCategoryId} />
-      <Chips<DateChoice> label={es.expenses.date} options={DATES} value={dateChoice} onChange={setDateChoice} />
-      {dateChoice === 'other' && <Field label={es.expenses.dateText} value={dateText} onChangeText={setDateText} error={dateError} />}
-      {dateOk && date < info.period.startsOn && <Help>{es.expenses.pastPeriod}</Help>}
+      <DateFields state={date} />
       {method.installments && (
         <>
           <Field
@@ -186,11 +143,7 @@ export function PurchaseForm({ onDone }: { onDone: () => void }) {
       {method.payerId === null
         ? <Chips label={es.expenses.paidBy} options={household.members.map((m) => ({ value: m.id, label: m.name }))} value={paidById ?? me.id} onChange={setPaidById} />
         : <InfoRow label={es.expenses.paidByMethod(payerName)} />}
-      <SplitChoice
-        scope={scope} onScope={setUserScope} persons={persons} personalId={personal} onPersonal={setPersonalId}
-        basis={basis} onBasis={setBasis} rows={rows}
-        onRow={(rowId, change) => setRowStates((state) => ({ ...state, [rowId]: { ...state[rowId], ...change } }))}
-      />
+      <SplitChoice {...split.props} />
       <ErrorText>{errorText(save.error)}</ErrorText>
       <Button label={es.expenses.save} disabled={!valid || save.isPending} onPress={submit} />
       <LinkButton label={es.expenses.cancel} onPress={onDone} />
