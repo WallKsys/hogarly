@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Input } from '@/domain/api';
 import type { Scope } from '@/domain/expenseSplit';
-import { formatAmount, parseAmount } from '@/domain/purchase';
+import { amountFits, formatAmount, parseAmount } from '@/domain/purchase';
 import { checkSplit, type SplitBasis } from '@/domain/split';
 import { updatePurchase, type Expense, type HouseholdInfo } from '@/features/expenses/api';
 import { scopeChoices, type EditScope } from '@/features/expenses/scopes';
@@ -76,7 +76,8 @@ export function EditPurchase({ expenses, selected, household, info, onClose }: {
         : { scope: splitScope, basis, parts: rows.map((r, i) => ({ memberId: r.id, value: values[i]! })) },
     }),
   };
-  const valid = Object.keys(changes).length > 0 && (!amountChanged || amountMinor !== null) && (!changeSplit || splitOk);
+  const fits = !amountChanged || amountMinor === null || amountFits({ kind: reached > 1 ? kind : 'total', minor: amountMinor }, reached);
+  const valid = Object.keys(changes).length > 0 && (!amountChanged || amountMinor !== null) && fits && (!changeSplit || splitOk);
   const stale = save.error instanceof ApiError && save.error.key === 'stale';
 
   return (
@@ -94,6 +95,7 @@ export function EditPurchase({ expenses, selected, household, info, onClose }: {
         label={es.expenses.amount} value={amountText} onChangeText={setAmountText} keyboardType="decimal-pad"
         error={amountMinor === null ? es.expenses.amountInvalid : undefined}
       />
+      {!fits && <ErrorText>{es.errors.reasons.amount_too_small}</ErrorText>}
       {reached > 1 && amountChanged && <Chips label={es.expenses.amountIs} options={KINDS} value={kind} onChange={setKind} />}
       {changeSplit ? (
         <SplitChoice

@@ -157,6 +157,15 @@ describe('createPurchase: cuotas y períodos', () => {
     expect(list.map((r) => r.cycle_seq)).toEqual([1, 2]);
   });
 
+  test('un total menor que la cantidad de cuotas es amount_too_small y no escribe nada', async () => {
+    await as(ANA, async (ctx) => {
+      expect(await failure(create(ctx, { methodId: DEBIT, amount: { kind: 'total', minor: 5 }, installments: { count: 12, first: 1 } })))
+        .toEqual(rule('amount_too_small'));
+      const [n] = await ctx.tx`select count(*)::int as n from public.purchases`;
+      expect(n).toEqual({ n: 0 });
+    });
+  });
+
   test('cuotas en un medio que no las permite es installments_not_allowed', async () => {
     await as(ANA, async (ctx) => {
       expect(await failure(create(ctx, { methodId: CASH, installments: { count: 2, first: 1 } }))).toEqual(rule('installments_not_allowed'));

@@ -7,7 +7,7 @@ import type { contract } from '@/domain/api/index.ts';
 import type { LocalDate } from '@/domain/dateRule.ts';
 import { DomainError } from '@/domain/errors.ts';
 import { splitByWeights, splitMoney, visibilityFor, type Part, type Scope } from '@/domain/expenseSplit.ts';
-import { installmentAmounts, installmentNumbers, installmentSeq } from '@/domain/purchase.ts';
+import { amountFits, installmentAmounts, installmentNumbers, installmentSeq } from '@/domain/purchase.ts';
 import { canEditExpense } from '@/domain/permissions.ts';
 import { fromWeight, type SplitBasis } from '@/domain/split.ts';
 import type { AnyDateRule } from '@/domain/dateRule.ts';
@@ -112,6 +112,9 @@ export async function createPurchase(ctx: Ctx, input: In<'createPurchase'>): Pro
   const caller = await me(tx);
   const { householdId, memberId } = caller;
 
+  // Dos envíos a la vez con el mismo id (el reintento llega antes que la respuesta) esperan uno al otro:
+  // el segundo encuentra lo guardado en vez de chocar con la clave primaria.
+  await tx`select pg_advisory_xact_lock(hashtextextended(${input.id}, 0))`;
   // Un reintento (se perdió la respuesta): lo que ya se guardó, tal cual.
   const saved = await savedResult(tx, input.id);
   if (saved) return saved;
@@ -135,6 +138,7 @@ export async function createPurchase(ctx: Ctx, input: In<'createPurchase'>): Pro
   const count = input.installments?.count ?? 1;
   const first = input.installments?.first ?? 1;
   if (count > 1 && !method.installments) throw rule('installments_not_allowed');
+  if (!amountFits(input.amount, count)) throw rule('amount_too_small');
 
   const all = await householdMembers(tx, householdId);
   if (method.payerId !== null && input.paidById !== undefined && input.paidById !== method.payerId) throw rule('payer_invalid');
@@ -233,6 +237,7 @@ export async function updatePurchase(ctx: Ctx, input: In<'updatePurchase'>): Pro
     if (category.archived) throw rule('archived');
   }
   const plan = changes.split ? await planSplit(tx, caller.householdId, changes.split) : null;
+  if (changes.amount && !amountFits(changes.amount, live.length)) throw rule('amount_too_small');
   const newAmounts = changes.amount ? installmentAmounts(changes.amount, live.length) : null;
 
   for (const [index, installment] of live.entries()) {

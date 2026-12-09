@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { addDays, parseDate, type LocalDate } from '@/domain/dateRule';
 import { proposeParticipants, type Scope } from '@/domain/expenseSplit';
-import { formatAmount, installmentAmounts, parseAmount } from '@/domain/purchase';
+import { amountFits, formatAmount, installmentAmounts, parseAmount } from '@/domain/purchase';
 import { checkSplit, type SplitBasis } from '@/domain/split';
 import type { Input, Output } from '@/domain/api';
 import { useSession } from '@/features/auth/SessionProvider';
@@ -115,7 +115,8 @@ export function PurchaseForm({ onDone }: { onDone: () => void }) {
   const partialOk = values.every((v) => v !== null) && checkSplit(basis, values as number[]).ok;
   const splitOk = scope === 'common' || (scope === 'personal' && personal !== null) || (scope === 'partial' && partialOk);
 
-  const valid = amountMinor !== null && countOk && firstOk && dateOk && splitOk;
+  const fits = amountMinor === null || !countOk || amountFits({ kind: installments ? kind : 'total', minor: amountMinor }, count);
+  const valid = amountMinor !== null && countOk && firstOk && fits && dateOk && splitOk;
   const preview = amountMinor !== null && installments
     ? installmentAmounts({ kind, minor: amountMinor }, count)
     : null;
@@ -173,7 +174,8 @@ export function PurchaseForm({ onDone }: { onDone: () => void }) {
                 error={firstOk ? undefined : es.expenses.installmentsInvalid} />
             </>
           )}
-          {preview && (
+          {!fits && <ErrorText>{es.errors.reasons.amount_too_small}</ErrorText>}
+          {preview && fits && (
             <Help>
               {es.expenses.preview(preview.length, (preview.length <= 6 ? preview.map((a) => formatAmount(a, exponent)).join(' · ')
                 : `${formatAmount(preview[0]!, exponent)} … ${formatAmount(preview.at(-1)!, exponent)}`))}

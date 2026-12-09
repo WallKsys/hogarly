@@ -1,4 +1,4 @@
-import { formatAmount, installmentAmounts, installmentNumbers, installmentSeq, parseAmount } from '@/domain/purchase';
+import { amountFits, formatAmount, installmentAmounts, installmentNumbers, installmentSeq, parseAmount } from '@/domain/purchase';
 
 test.each([
   ['1.250,50', 2, 125050], ['1250.5', 2, 125050], ['1250,5', 2, 125050], ['1250', 2, 125000], ['1 250,50', 2, 125050],
@@ -42,4 +42,14 @@ test('installmentSeq: la cuota k cae en el período del primero más k, no en la
   expect(installmentSeq(40, 5, 5)).toBe(40);
   expect(installmentSeq(40, 5, 7)).toBe(42);
   expect(installmentSeq(40, 1, 12)).toBe(51);
+});
+
+describe('amountFits', () => {
+  test('un total tiene que alcanzar para al menos un centavo por cuota', () => {
+    expect(amountFits({ kind: 'total', minor: 5 }, 12)).toBe(false);
+    expect(amountFits({ kind: 'total', minor: 12 }, 12)).toBe(true);
+  });
+  test('lo que vale cada cuota siempre alcanza', () => {
+    expect(amountFits({ kind: 'perInstallment', minor: 1 }, 12)).toBe(true);
+  });
 });

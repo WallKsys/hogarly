@@ -67,6 +67,7 @@ export const es = {
       split_invalid: 'El reparto no es válido: elegí personas activas del hogar, sin repetir.',
       payer_invalid: 'Esa persona no puede pagar con este medio.',
       method_mismatch: 'Este medio no tiene resúmenes.',
+      amount_too_small: 'El total no alcanza para un centavo por cuota.',
     },
   },
   expenses: {

@@ -51,6 +51,11 @@ export function installmentAmounts(amount: AmountInput, count: number): number[]
   return Array.from({ length: count }, (_, i) => (i === count - 1 ? amount.minor - base * (count - 1) : base));
 }
 
+/** Un total repartido en cuotas deja al menos un centavo en cada una (la base no admite montos en cero). */
+export function amountFits(amount: AmountInput, count: number): boolean {
+  return amount.kind === 'perInstallment' || amount.minor >= count;
+}
+
 /** Las cuotas que se cargan, de la inicial a la última (se puede empezar por la mitad). */
 export function installmentNumbers(count: number, first: number): number[] {
   return Array.from({ length: count - first + 1 }, (_, i) => first + i);

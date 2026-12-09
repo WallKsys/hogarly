@@ -13,7 +13,7 @@ export type RuleReason = 'integrity' | 'date_too_far'
   // Medios y resúmenes
   | 'archived' | 'crossed_statement' | 'needs_payer' | 'first_closing_missing'
   // Compras
-  | 'future_date' | 'installments_not_allowed' | 'split_invalid' | 'payer_invalid' | 'method_mismatch';
+  | 'future_date' | 'installments_not_allowed' | 'split_invalid' | 'payer_invalid' | 'method_mismatch' | 'amount_too_small';
 
 export class DomainError extends Error {
   constructor(readonly key: ErrorKey, readonly data?: { reason?: RuleReason } & Record<string, unknown>) {
