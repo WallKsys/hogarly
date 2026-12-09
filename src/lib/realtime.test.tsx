@@ -155,15 +155,21 @@ test('un aviso de transactions o de sus partes relee los gastos, no las categorÃ
   await open('h1');
   const expenses = watch('expenses');
   const detail = watch('expense');
+  const refunds = watch('refunds');
+  const linkable = watch('linkable');
   const categories = watch('categories');
   await act(async () => {});
   categories.mockClear();
   for (const table of ['purchases', 'transactions', 'transaction_shares']) {
     expenses.mockClear();
     detail.mockClear();
+    refunds.mockClear();
+    linkable.mockClear();
     await act(async () => { notify({ table }); await jest.advanceTimersByTimeAsync(300); });
     expect(expenses).toHaveBeenCalledTimes(1);
     expect(detail).toHaveBeenCalledTimes(1);
+    expect(refunds).toHaveBeenCalledTimes(1);
+    expect(linkable).toHaveBeenCalledTimes(1);
   }
   expect(categories).not.toHaveBeenCalled();
 });

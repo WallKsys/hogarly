@@ -37,7 +37,7 @@ const cuota = (n: number, over: Partial<Expense> = {}): Expense => ({
   id: `t${n}`, purchaseId: 'p1', concept: 'Heladera', categoryId: 'casa', categoryName: 'Casa', methodId: 'visa', methodName: 'Visa',
   amountMinor: 3333, purchasedOn: '2026-12-03', installmentNumber: n, installmentCount: 3, scope: 'common', visibility: 'open',
   paidById: 'ana', createdById: 'ana', cycleId: 'cy1', shares: [{ memberId: 'ana', amountMinor: 1667 }, { memberId: 'beto', amountMinor: 1666 }],
-  version: 4, shifted: false, ...over,
+  version: 4, shifted: false, isRefund: false, refundOfId: null, ...over,
 });
 const single = (over: Partial<Expense> = {}) => cuota(1, { installmentCount: 1, amountMinor: 1000, methodId: 'cash', methodName: 'Efectivo', ...over });
 

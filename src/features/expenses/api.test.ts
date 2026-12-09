@@ -1,7 +1,8 @@
 import { callApi } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 import {
-  createPurchase, deletePurchase, expenseKey, expensesKey, fetchExpenses, fetchPurchase, moveToNextStatement, updatePurchase,
+  createPurchase, createRefund, deletePurchase, expenseKey, expensesKey, fetchExpenses, fetchLinkable, fetchPurchase, fetchRefundsOf,
+  linkableKey, moveToNextStatement, refundsKey, updatePurchase,
 } from '@/features/expenses/api';
 
 jest.mock('@/lib/supabase', () => ({ supabase: { from: jest.fn() } }));
@@ -13,14 +14,14 @@ function query(result: { data: unknown; error: unknown }) {
   const q: Record<string, unknown> = {
     then: (ok: (r: unknown) => unknown, bad: (e: unknown) => unknown) => Promise.resolve(result).then(ok, bad),
   };
-  for (const name of ['select', 'eq', 'is', 'in', 'order']) q[name] = (...args: unknown[]) => { calls.push([name, args]); return q; };
+  for (const name of ['select', 'eq', 'is', 'in', 'order', 'or', 'ilike', 'limit']) q[name] = (...args: unknown[]) => { calls.push([name, args]); return q; };
   return { q, calls };
 }
 
 const tx = (over: Record<string, unknown> = {}) => ({
   id: 't1', purchase_id: 'p1', concept: 'Heladera', category_id: 'c1', payment_method_id: 'm1', amount_minor: 3333,
   purchased_on: '2026-12-03', installment_number: 2, installment_count: 3, scope: 'common', visibility: 'open',
-  paid_by_member_id: 'ana', created_by_member_id: 'beto', cycle_id: 'cy1',
+  paid_by_member_id: 'ana', created_by_member_id: 'beto', cycle_id: 'cy1', is_refund: false, refund_of_purchase_id: null,
   transaction_shares: [{ member_id: 'ana', amount_minor: 1667 }, { member_id: 'beto', amount_minor: 1666 }], ...over,
 });
 
@@ -49,11 +50,11 @@ test('fetchExpenses arma cada gasto con nombres, partes y la versión de su comp
     amountMinor: 3333, purchasedOn: '2026-12-03', installmentNumber: 2, installmentCount: 3, scope: 'common', visibility: 'open',
     paidById: 'ana', createdById: 'beto', cycleId: 'cy1',
     shares: [{ memberId: 'ana', amountMinor: 1667 }, { memberId: 'beto', amountMinor: 1666 }], version: 4, shifted: true,
+    isRefund: false, refundOfId: null,
   }]);
-  // Del período, sin borrados ni reintegros (los reintegros llegan en otra entrega), lo más nuevo primero.
-  expect(made.transactions!.calls).toEqual(expect.arrayContaining([
-    ['eq', ['cycle_id', 'cy1']], ['is', ['deleted_at', null]], ['eq', ['is_refund', false]],
-  ]));
+  // Del período, sin borrados, lo más nuevo primero. Los reintegros también están (con monto negativo).
+  expect(made.transactions!.calls).toEqual(expect.arrayContaining([['eq', ['cycle_id', 'cy1']], ['is', ['deleted_at', null]]]));
+  expect(made.transactions!.calls.some(([, args]) => args[0] === 'is_refund')).toBe(false);
   expect(made.transactions!.calls.filter(([name]) => name === 'order').map(([, args]) => args[0])).toEqual(['purchased_on', 'created_at']);
 });
 
@@ -93,4 +94,77 @@ test('crear, editar, borrar y mover pasan por api con la entrada tal cual', asyn
   await moveToNextStatement({ purchaseId: 'p1', version: 3, shifted: true });
   expect(jest.mocked(callApi).mock.calls.map(([op]) => op)).toEqual(['createPurchase', 'updatePurchase', 'deletePurchase', 'moveToNextStatement']);
   expect(jest.mocked(callApi).mock.calls[0]![1]).toBe(input);
+});
+
+test('las claves de reintegros y de la búsqueda llevan el usuario', () => {
+  expect(refundsKey('u1', 'p1')).toEqual(['refunds', 'u1', 'p1']);
+  expect(linkableKey('u1', 'verd')).toEqual(['linkable', 'u1', 'verd']);
+});
+
+const refundTx = (over: Record<string, unknown> = {}) => tx({
+  id: 'r1', purchase_id: 'p9', amount_minor: -500, is_refund: true, refund_of_purchase_id: 'p1', installment_number: 1, installment_count: 1,
+  transaction_shares: [{ member_id: 'ana', amount_minor: -500 }], ...over,
+});
+const tables = (rows: unknown[]) => ({
+  transactions: { data: rows, error: null },
+  purchases: { data: [{ id: 'p1', version: 2, statement_shift: 0 }, { id: 'p9', version: 1, statement_shift: 0 }], error: null },
+  categories: { data: [{ id: 'c1', name: 'Hogar' }], error: null },
+  payment_methods: { data: [{ id: 'm1', name: 'Visa' }], error: null },
+});
+
+test('un reintegro se lee con su signo y de qué compra es', async () => {
+  serve(tables([refundTx()]));
+  const [row] = await fetchExpenses('cy1');
+  expect(row).toMatchObject({ id: 'r1', amountMinor: -500, isRefund: true, refundOfId: 'p1' });
+});
+
+test('fetchRefundsOf trae los reintegros vivos de una compra', async () => {
+  const made = serve(tables([refundTx()]));
+  expect((await fetchRefundsOf('p1')).map((e) => e.id)).toEqual(['r1']);
+  expect(made.transactions!.calls).toEqual(expect.arrayContaining([['eq', ['refund_of_purchase_id', 'p1']], ['is', ['deleted_at', null]]]));
+});
+
+describe('fetchLinkable', () => {
+  test('sin texto: las compras más recientes, sin reintegros ni borradas, una fila por compra y 20 como mucho', async () => {
+    const rows = Array.from({ length: 25 }, (_, i) => tx({ id: `t${i}`, purchase_id: `p${i}`, installment_number: 1 }));
+    rows.splice(1, 0, tx({ id: 'dup', purchase_id: 'p0', installment_number: 2 }));
+    const made = serve(tables(rows));
+    const list = await fetchLinkable('');
+    expect(list).toHaveLength(20);
+    expect(new Set(list.map((e) => e.purchaseId)).size).toBe(20);
+    expect(list[0]!.id).toBe('t0');
+    expect(made.transactions!.calls).toEqual(expect.arrayContaining([['eq', ['is_refund', false]], ['is', ['deleted_at', null]]]));
+    expect(made.transactions!.calls.filter(([name]) => name === 'or')).toEqual([]);
+  });
+
+  test('con texto: por concepto o por el nombre de la categoría, de cualquier fecha', async () => {
+    jest.mocked(supabase.from).mockImplementation(((table: string) => {
+      const result = table === 'categories' ? { data: [{ id: 'c1', name: 'Verdulería' }], error: null } : tables([tx()])[table as 'transactions']!;
+      return (made[table] = query(result)).q;
+    }) as never);
+    const made: Record<string, ReturnType<typeof query>> = {};
+    const list = await fetchLinkable('  verd ');
+    expect(list.map((e) => e.id)).toEqual(['t1']);
+    const or = made.transactions!.calls.find(([name]) => name === 'or')![1][0] as string;
+    expect(or).toBe('concept.ilike."%verd%",category_id.in.(c1)');
+    expect(made.transactions!.calls.some(([name, args]) => name === 'ilike' || (name === 'gte' && args))).toBe(false);
+  });
+
+  test('un texto con comodines o comas no rompe el filtro', async () => {
+    const made: Record<string, ReturnType<typeof query>> = {};
+    jest.mocked(supabase.from).mockImplementation(((table: string) => {
+      const result = table === 'categories' ? { data: [], error: null } : tables([])[table as 'transactions']!;
+      return (made[table] = query(result)).q;
+    }) as never);
+    await fetchLinkable('50%_off, "x"');
+    const or = made.transactions!.calls.find(([name]) => name === 'or')![1][0] as string;
+    expect(or).toBe('concept.ilike."%50\\\\%\\\\_off, \\"x\\"%"');
+  });
+});
+
+test('createRefund pasa por api con la entrada tal cual', async () => {
+  jest.mocked(callApi).mockResolvedValue(null as never);
+  const input = { id: 'r1', purchasedOn: '2026-12-03', methodId: 'm1', amount: 500, refundOf: 'p1' } as const;
+  await createRefund(input);
+  expect(jest.mocked(callApi).mock.calls[0]).toEqual(['createRefund', input]);
 });
