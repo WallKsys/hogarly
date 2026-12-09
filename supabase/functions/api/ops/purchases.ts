@@ -177,6 +177,11 @@ export async function createPurchase(ctx: Ctx, input: In<'createPurchase'>): Pro
 }
 
 
+/** Reintegros (entrega 2). */
+export async function createRefund(_ctx: Ctx, _input: In<'createRefund'>): Promise<Out<'createRefund'>> {
+  throw new DomainError('not_found');
+}
+
 // ---------------------------------------------------------------------------------------------
 // Editar, borrar y mover. Las tres bloquean la compra y comparan la versión que se abrió.
 // ---------------------------------------------------------------------------------------------

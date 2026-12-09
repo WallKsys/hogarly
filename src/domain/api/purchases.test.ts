@@ -57,3 +57,27 @@ test('deletePurchase y moveToNextStatement llevan la versión que se abrió', ()
   expect(contract.moveToNextStatement.input.safeParse({ purchaseId: id(1), version: 1, shifted: true }).success).toBe(true);
   expect(contract.moveToNextStatement.input.safeParse({ purchaseId: id(1), version: 1 }).success).toBe(false);
 });
+
+describe('createRefund', () => {
+  const linked = { id: id(1), purchasedOn: '2026-12-03', methodId: id(2), amount: 6000, refundOf: id(7) };
+  const loose = { id: id(1), purchasedOn: '2026-12-03', methodId: id(2), amount: 6000, categoryId: id(3), split: { scope: 'common' } };
+  const refund = (base: Record<string, unknown>, change: Record<string, unknown> = {}) =>
+    contract.createRefund.input.safeParse({ ...base, ...change });
+
+  test('vinculado: sin categoría ni reparto', () => expect(refund(linked).success).toBe(true));
+  test('sin vincular: con categoría y reparto', () => expect(refund(loose).success).toBe(true));
+  test('vinculado con categoría no vale', () => expect(refund(linked, { categoryId: id(3) }).success).toBe(false));
+  test('vinculado con reparto no vale', () => expect(refund(linked, { split: { scope: 'common' } }).success).toBe(false));
+  test('sin vincular sin categoría no vale', () => expect(refund({ ...loose, categoryId: undefined }).success).toBe(false));
+  test('sin vincular sin reparto no vale', () => expect(refund({ ...loose, split: undefined }).success).toBe(false));
+  test.each([0, -5, 10.5])('el monto %s no vale (va positivo y entero)', (amount) => expect(refund(linked, { amount }).success).toBe(false));
+  test('no lleva cuotas', () => expect(refund(linked, { installments: { count: 2, first: 1 } }).success).toBe(false));
+});
+
+describe('deletePurchase con reintegros', () => {
+  const del = (change: Record<string, unknown> = {}) =>
+    contract.deletePurchase.input.safeParse({ purchaseId: id(1), version: 1, scope: 'all', installmentNumber: 1, ...change });
+  test.each(['keep', 'delete'])('refunds: %s', (refunds) => expect(del({ refunds }).success).toBe(true));
+  test('otro valor no vale', () => expect(del({ refunds: 'todos' }).success).toBe(false));
+  test('es opcional', () => expect(del().success).toBe(true));
+});

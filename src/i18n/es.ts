@@ -68,6 +68,7 @@ export const es = {
       payer_invalid: 'Esa persona no puede pagar con este medio.',
       method_mismatch: 'Este medio no tiene resúmenes.',
       amount_too_small: 'El total no alcanza para un centavo por cuota.',
+      refund_invalid: 'Ese reintegro no se puede vincular a esa compra.',
     },
   },
   expenses: {

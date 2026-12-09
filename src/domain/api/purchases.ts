@@ -67,9 +67,41 @@ export const purchases = {
     }),
     output: z.strictObject({ version }),
   },
-  /** Borrado lógico, con la hora del servidor. Borrar lo ya borrado no falla. */
+  /**
+   * Un reintegro. Con `refundOf` copia categoría, reparto y visibilidad de esa compra (no se mandan);
+   * sin ella, se piden como en una compra. El monto va positivo: `api` lo guarda negativo. Cuenta en
+   * el período de su fecha. `paidById` es quien lo recibió.
+   */
+  createRefund: {
+    input: z.strictObject({
+      id: z.guid(),
+      purchasedOn: localDate,
+      methodId: z.guid(),
+      cardId: z.guid().nullable().optional(),
+      concept: concept.optional(),
+      paidById: z.guid().optional(),
+      amount: z.int().positive(),
+      refundOf: z.guid().optional(),
+      categoryId: z.guid().optional(),
+      split: split.optional(),
+    }).refine((v) => (v.refundOf
+      ? v.categoryId === undefined && v.split === undefined
+      : v.categoryId !== undefined && v.split !== undefined)),
+    output: z.strictObject({
+      purchaseId: z.guid(),
+      version,
+      countsIn: z.strictObject({ startsOn: localDate, endsOn: localDate }),
+    }),
+  },
+  /**
+   * Borrado lógico, con la hora del servidor. Borrar lo ya borrado no falla. `refunds: 'delete'`:
+   * si la compra se queda sin cuotas, borra también sus reintegros (los que quien llama puede editar).
+   */
   deletePurchase: {
-    input: z.strictObject({ purchaseId: z.guid(), version, scope: alcance, installmentNumber: z.int().min(1) }),
+    input: z.strictObject({
+      purchaseId: z.guid(), version, scope: alcance, installmentNumber: z.int().min(1),
+      refunds: z.enum(['keep', 'delete']).optional(),
+    }),
     output: z.null(),
   },
   /** Solo medios con resúmenes: pasa cada cuota al resumen siguiente (o la devuelve). */
