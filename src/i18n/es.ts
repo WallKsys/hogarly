@@ -62,6 +62,11 @@ export const es = {
       successor_invalid: 'Esa persona no puede administrar el hogar.',
       needs_admin: 'Antes tiene que haber otro administrador.',
       archived: 'Está archivado.',
+      future_date: 'La fecha no puede ser futura.',
+      installments_not_allowed: 'Este medio no permite cuotas.',
+      split_invalid: 'El reparto no es válido: elegí personas activas del hogar, sin repetir.',
+      payer_invalid: 'Esa persona no puede pagar con este medio.',
+      method_mismatch: 'Este medio no tiene resúmenes.',
     },
   },
   split: {

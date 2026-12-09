@@ -62,6 +62,26 @@ export function statementsToDate(
 }
 
 /**
+ * Los que faltan, en el orden en que se crean, para que exista el del período número `seq`: hacia
+ * adelante desde el último o hacia atrás desde el primero. Es lo que usa cada cuota de una compra:
+ * va en el resumen del período del primero más k, no en el de la fecha más k meses.
+ */
+export function statementsToSeq(
+  closing: AnyDateRule, due: AnyDateRule, edges: { first: PlacedStatement; last: PlacedStatement }, seq: number,
+): PlacedStatement[] {
+  const created: PlacedStatement[] = [];
+  let { first, last } = edges;
+  while (last.seq < seq || first.seq > seq) {
+    if (created.length === MAX_NEW) throw new DomainError('rule', { reason: 'date_too_far' });
+    const next: PlacedStatement = last.seq < seq
+      ? (last = { seq: last.seq + 1, ...nextStatement(closing, due, last.closesOn, last.dueOn) })
+      : (first = { seq: first.seq - 1, ...previousStatement(closing, due, first.closesOn, first.dueOn) });
+    created.push(next);
+  }
+  return created;
+}
+
+/**
  * Los estimados que todavía no cerraron y vienen después del último confirmado, con las reglas de
  * ahora: cada uno sigue al anterior, sin cambiar de período. El primero sin anterior cierra en la
  * próxima fecha de la regla (a mano, conserva la suya). Devuelve solo los que cambian.
