@@ -1,5 +1,5 @@
 import { DomainError } from '@/domain/errors';
-import { proposeParticipants, splitMoney, visibilityFor } from '@/domain/expenseSplit';
+import { proposeParticipants, splitByWeights, splitMoney, visibilityFor } from '@/domain/expenseSplit';
 
 const equal = (...ids: string[]) => ids.map((memberId) => ({ memberId, value: 1 }));
 
@@ -116,5 +116,19 @@ describe('proposeParticipants (los hogares de prueba)', () => {
   test('una sola persona', () => {
     const household = { basis: 'equal' as const, members: [{ id: 'ana', weight: 1 }] };
     expect(proposeParticipants({ ...base, mode: 'household_rule', household })).toEqual([{ memberId: 'ana', value: 1 }]);
+  });
+});
+
+describe('splitByWeights (cambiar el monto sin tocar quiénes participan ni cuánto pesa cada uno)', () => {
+  test('en proporción a lo que ya tenía cada uno', () => {
+    expect(splitByWeights(3000, [{ memberId: 'a', weight: 334 }, { memberId: 'b', weight: 333 }, { memberId: 'c', weight: 333 }]))
+      .toEqual([{ memberId: 'a', amountMinor: 1002 }, { memberId: 'b', amountMinor: 999 }, { memberId: 'c', amountMinor: 999 }]);
+  });
+  test('los centavos que sobran, por mayor resto y, si empatan, por id', () => {
+    const parts = splitByWeights(100, [{ memberId: 'b', weight: 1 }, { memberId: 'a', weight: 1 }, { memberId: 'c', weight: 1 }]);
+    expect(parts).toEqual([{ memberId: 'b', amountMinor: 33 }, { memberId: 'a', amountMinor: 34 }, { memberId: 'c', amountMinor: 33 }]);
+  });
+  test('sin pesos es split_total', () => {
+    expect(() => splitByWeights(100, [{ memberId: 'a', weight: 0 }])).toThrow(DomainError);
   });
 });

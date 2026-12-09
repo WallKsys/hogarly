@@ -17,17 +17,22 @@ const WHOLE = 10_000;
  */
 export function splitMoney(amountMinor: number, basis: SplitBasis, parts: Part[]): { memberId: string; amountMinor: number }[] {
   const active = parts.filter((p) => p.value > 0);
-  const weights = active.map((p) => BigInt(basis === 'equal' ? 1 : p.value));
-  const total = weights.reduce((sum, w) => sum + w, 0n);
-  const sums = basis === 'equal' ? active.length > 0 : total === BigInt(WHOLE);
+  const sums = basis === 'equal' ? active.length > 0 : active.reduce((sum, p) => sum + p.value, 0) === WHOLE;
   if (!sums) throw new DomainError('rule', { reason: 'split_total' });
+  return splitByWeights(amountMinor, active.map((p) => ({ memberId: p.memberId, weight: basis === 'equal' ? 1 : p.value })));
+}
 
+/**
+ * Reparte `amountMinor` en proporción a pesos cualesquiera (por ejemplo, lo que ya tenía cada uno
+ * cuando solo cambia el monto). Mismo redondeo que `splitMoney`; sin ningún peso, `split_total`.
+ */
+export function splitByWeights(amountMinor: number, weights: { memberId: string; weight: number }[]): { memberId: string; amountMinor: number }[] {
+  const active = weights.filter((w) => w.weight > 0);
+  if (active.length === 0) throw new DomainError('rule', { reason: 'split_total' });
+  const big = active.map((w) => BigInt(w.weight));
+  const total = big.reduce((sum, w) => sum + w, 0n);
   const abs = BigInt(Math.abs(amountMinor));
-  const shares = active.map((p, i) => ({
-    memberId: p.memberId,
-    base: (abs * weights[i]!) / total,
-    remainder: (abs * weights[i]!) % total,
-  }));
+  const shares = active.map((w, i) => ({ memberId: w.memberId, base: (abs * big[i]!) / total, remainder: (abs * big[i]!) % total }));
   let missing = Number(abs - shares.reduce((sum, s) => sum + s.base, 0n));
   const sign = amountMinor < 0 ? -1 : 1;
   const extra = new Set<string>();

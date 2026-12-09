@@ -6,15 +6,16 @@ import type { z } from 'zod';
 import type { contract } from '@/domain/api/index.ts';
 import type { LocalDate } from '@/domain/dateRule.ts';
 import { DomainError } from '@/domain/errors.ts';
-import { splitMoney, visibilityFor, type Part, type Scope } from '@/domain/expenseSplit.ts';
+import { splitByWeights, splitMoney, visibilityFor, type Part, type Scope } from '@/domain/expenseSplit.ts';
 import { installmentAmounts, installmentNumbers, installmentSeq } from '@/domain/purchase.ts';
+import { canEditExpense } from '@/domain/permissions.ts';
 import { fromWeight, type SplitBasis } from '@/domain/split.ts';
 import type { AnyDateRule } from '@/domain/dateRule.ts';
 import type { Ctx } from '../db.ts';
 import { rule } from './access.ts';
 import { ensureCycleForDate, ensureCycleForSeq } from './cycles.ts';
 import { me } from './me.ts';
-import { householdMembers } from './members.ts';
+import { householdMembers, type Row } from './members.ts';
 import { ensureStatement, ensureStatementForSeq, householdToday } from './statements.ts';
 
 type Tx = Ctx['tx'];
@@ -171,7 +172,131 @@ export async function createPurchase(ctx: Ctx, input: In<'createPurchase'>): Pro
   return (await savedResult(tx, input.id))!;
 }
 
-const pending = (): never => { throw new DomainError('bad_input'); };
-export const updatePurchase = (_ctx: Ctx, _input: unknown): Promise<never> => Promise.resolve(pending());
-export const deletePurchase = (_ctx: Ctx, _input: unknown): Promise<never> => Promise.resolve(pending());
-export const moveToNextStatement = (_ctx: Ctx, _input: unknown): Promise<never> => Promise.resolve(pending());
+
+// ---------------------------------------------------------------------------------------------
+// Editar, borrar y mover. Las tres bloquean la compra y comparan la versión que se abrió.
+// ---------------------------------------------------------------------------------------------
+type Opened = { id: string; methodId: string; purchasedOn: LocalDate; first: number; shift: number; version: number };
+type Installment = { id: string; n: number; scope: Scope; createdBy: string; amount: number; deleted: boolean };
+
+/** La compra de mi hogar, bloqueada, con todas sus cuotas (también las borradas). Que no la vea es `not_found`. */
+async function openPurchase(tx: Tx, purchaseId: string): Promise<{ purchase: Opened; installments: Installment[] }> {
+  const [purchase] = await tx<Opened[]>`
+    select id, payment_method_id as "methodId", purchased_on::text as "purchasedOn", first_installment as first,
+           statement_shift as shift, version
+      from public.purchases where id = ${purchaseId} for update`;
+  if (!purchase) throw new DomainError('not_found');
+  const installments = await tx<Installment[]>`
+    select id, installment_number as n, scope::text as scope, created_by_member_id as "createdBy", amount_minor::float8 as amount,
+           deleted_at is not null as deleted
+      from public.transactions where purchase_id = ${purchaseId} order by installment_number`;
+  return { purchase, installments };
+}
+
+/** Las cuotas que alcanza `scope`: esa, esa y las siguientes, o todas. */
+const reached = (installments: Installment[], scope: 'this' | 'following' | 'all', number: number): Installment[] =>
+  installments.filter((i) => (scope === 'this' ? i.n === number : scope === 'following' ? i.n >= number : true));
+
+/** Quien llama puede editar cada cuota (src/domain/permissions.ts). */
+function mustEdit(all: Row[], callerId: string, installments: Installment[]): void {
+  const caller = all.find((m) => m.id === callerId)!;
+  for (const i of installments) {
+    const author = all.find((m) => m.id === i.createdBy);
+    if (!author || !canEditExpense(caller, author, i.scope)) throw new DomainError('no_permission');
+  }
+}
+
+const versionOf = async (tx: Tx, purchaseId: string): Promise<number> =>
+  (await tx<{ version: number }[]>`select version from public.purchases where id = ${purchaseId}`)[0]!.version;
+
+async function writeShares(tx: Tx, householdId: string, transactionId: string, shares: { memberId: string; amountMinor: number }[]): Promise<void> {
+  await tx`delete from public.transaction_shares where transaction_id = ${transactionId}`;
+  await tx`insert into public.transaction_shares ${tx(shares.map((s) => ({
+    transaction_id: transactionId, household_id: householdId, member_id: s.memberId, amount_minor: s.amountMinor,
+  })))}`;
+}
+
+export async function updatePurchase(ctx: Ctx, input: In<'updatePurchase'>): Promise<Out<'updatePurchase'>> {
+  const { tx, now } = ctx;
+  const caller = await me(tx);
+  const { purchase, installments } = await openPurchase(tx, input.purchaseId);
+  const live = reached(installments, input.scope, input.installmentNumber).filter((i) => !i.deleted);
+  if (live.length === 0) throw new DomainError('not_found');
+  if (purchase.version !== input.version) throw new DomainError('stale');
+  mustEdit(await householdMembers(tx, caller.householdId), caller.memberId, live);
+
+  const { changes } = input;
+  if (changes.categoryId !== undefined) {
+    const [category] = await tx<{ archived: boolean }[]>`
+      select archived_at is not null as archived from public.categories where id = ${changes.categoryId} and household_id = ${caller.householdId}`;
+    if (!category) throw new DomainError('not_found');
+    if (category.archived) throw rule('archived');
+  }
+  const plan = changes.split ? await planSplit(tx, caller.householdId, changes.split) : null;
+  const newAmounts = changes.amount ? installmentAmounts(changes.amount, live.length) : null;
+
+  for (const [index, installment] of live.entries()) {
+    const amount = newAmounts?.[index] ?? installment.amount;
+    let shares: { memberId: string; amountMinor: number }[] | null = null;
+    if (plan) shares = splitMoney(amount, plan.basis, plan.parts);
+    else if (newAmounts) {
+      // Solo cambia el monto: cada uno conserva su peso.
+      const own = await tx<{ memberId: string; amount: number }[]>`
+        select member_id as "memberId", amount_minor::float8 as amount from public.transaction_shares where transaction_id = ${installment.id}`;
+      shares = splitByWeights(amount, own.map((s) => ({ memberId: s.memberId, weight: Math.abs(s.amount) })));
+    }
+    const columns = {
+      ...(changes.concept !== undefined && { concept: changes.concept?.length ? changes.concept : null }),
+      ...(changes.categoryId !== undefined && { category_id: changes.categoryId }),
+      ...(newAmounts && { amount_minor: amount }),
+      ...(plan && { scope: plan.scope, visibility: plan.visibility }),
+      updated_by_member_id: caller.memberId,
+      updated_at: now,
+    };
+    await tx`update public.transactions set ${tx(columns)} where id = ${installment.id}`;
+    if (shares) await writeShares(tx, caller.householdId, installment.id, shares);
+  }
+  return { version: await versionOf(tx, input.purchaseId) };
+}
+
+/**
+ * Borrado lógico con la hora del servidor. Si lo que alcanza ya estaba borrado (un reintento, aunque
+ * la versión ya cambió por el primer borrado), no hace nada y no falla.
+ */
+export async function deletePurchase(ctx: Ctx, input: In<'deletePurchase'>): Promise<null> {
+  const { tx, now } = ctx;
+  const caller = await me(tx);
+  const { purchase, installments } = await openPurchase(tx, input.purchaseId);
+  const set = reached(installments, input.scope, input.installmentNumber);
+  if (set.length === 0) throw new DomainError('not_found');
+  const live = set.filter((i) => !i.deleted);
+  if (live.length === 0) return null;
+  if (purchase.version !== input.version) throw new DomainError('stale');
+  mustEdit(await householdMembers(tx, caller.householdId), caller.memberId, live);
+  await tx`update public.transactions set deleted_by_member_id = ${caller.memberId}, deleted_at = ${now}
+            where id = any(${live.map((i) => i.id)}::uuid[])`;
+  return null;
+}
+
+/** Solo medios con resúmenes: pasa cada cuota al resumen siguiente al que le toca (o la devuelve). */
+export async function moveToNextStatement(ctx: Ctx, input: In<'moveToNextStatement'>): Promise<Out<'moveToNextStatement'>> {
+  const { tx } = ctx;
+  const caller = await me(tx);
+  const { purchase, installments } = await openPurchase(tx, input.purchaseId);
+  const [method] = await tx<{ closing: AnyDateRule | null }[]>`select closing_rule as closing from public.payment_methods where id = ${purchase.methodId}`;
+  if (method!.closing === null) throw rule('method_mismatch');
+  if (purchase.version !== input.version) throw new DomainError('stale');
+  const live = installments.filter((i) => !i.deleted);
+  mustEdit(await householdMembers(tx, caller.householdId), caller.memberId, live);
+  if (purchase.shift === (input.shifted ? 1 : 0) || live.length === 0) return { version: purchase.version };
+
+  await tx`update public.purchases set statement_shift = ${input.shifted ? 1 : 0} where id = ${purchase.id}`;
+  const placed = await placeInstallments(ctx, caller.householdId, { id: purchase.methodId, closing: method!.closing }, {
+    purchasedOn: purchase.purchasedOn, first: purchase.first, numbers: live.map((i) => i.n), shifted: input.shifted,
+  });
+  for (const p of placed) {
+    await tx`update public.transactions set cycle_id = ${p.cycleId}, statement_id = ${p.statementId}
+              where purchase_id = ${purchase.id} and installment_number = ${p.number}`;
+  }
+  return { version: await versionOf(tx, purchase.id) };
+}

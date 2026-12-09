@@ -298,3 +298,220 @@ describe('createPurchase: privacidad', () => {
     expect(amounts(row!)).toEqual({ [ABUELA_M!]: 1000 });
   });
 });
+
+// ---------------------------------------------------------------------------------------------
+// Editar, borrar y mover
+// ---------------------------------------------------------------------------------------------
+const OTRA = 'cc000000-0000-0000-0000-000000000000';
+/** Una compra de Ana con tarjeta, en 3 cuotas de 100,00 en total, repartida entre los tres. */
+const threeInstallments = (ctx: Ctx, change: Record<string, unknown> = {}) =>
+  create(ctx, { methodId: VISA, amount: { kind: 'total', minor: 10000 }, installments: { count: 3, first: 1 }, ...change });
+const update = (ctx: Ctx, created: Created, input: Record<string, unknown>) =>
+  run(ctx, 'updatePurchase', { purchaseId: created.purchaseId, version: created.version, scope: 'all', installmentNumber: 1, ...input }) as Promise<{ version: number }>;
+const remove = (ctx: Ctx, created: Created, input: Record<string, unknown> = {}) =>
+  run(ctx, 'deletePurchase', { purchaseId: created.purchaseId, version: created.version, scope: 'all', installmentNumber: 1, ...input });
+const state = (tx: Tx, purchaseId: string) => tx<{
+  n: number; concept: string | null; category_id: string; amount: string; scope: string; deleted_by: string | null; deleted_at: Date | null;
+  updated_by: string | null; seq: number; shares: number;
+}[]>`
+  select t.installment_number as n, t.concept, t.category_id, t.amount_minor::text as amount, t.scope::text as scope,
+         t.deleted_by_member_id as deleted_by, t.deleted_at, t.updated_by_member_id as updated_by, c.seq,
+         (select count(*)::int from public.transaction_shares s where s.transaction_id = t.id) as shares
+    from public.transactions t join public.billing_cycles c on c.id = t.cycle_id where t.purchase_id = ${purchaseId} order by t.installment_number`;
+
+describe('updatePurchase', () => {
+  beforeEach(async () => {
+    await asOwner(async (tx) => { await tx`insert into public.categories (id, household_id, name) values (${OTRA}, ${HH}, 'Otra')`; });
+  });
+
+  test('"esta" cambia solo esa cuota, y deja quién y cuándo', async () => {
+    const got = await as(ANA, async (ctx) => {
+      const created = await threeInstallments(ctx);
+      const result = await update(ctx, created, { scope: 'this', installmentNumber: 2, changes: { concept: 'Segunda' } });
+      return { rows: await state(ctx.tx, created.purchaseId), result, created };
+    });
+    expect(got.rows.map((r) => r.concept)).toEqual([null, 'Segunda', null]);
+    expect(got.rows.map((r) => r.updated_by)).toEqual([null, ANA_M, null]);
+    expect(got.result.version).toBeGreaterThan(got.created.version);
+  });
+
+  test('"siguientes" incluye la actual: de la 2 en adelante', async () => {
+    const rows = await as(ANA, async (ctx) => {
+      const created = await threeInstallments(ctx);
+      await update(ctx, created, { scope: 'following', installmentNumber: 2, changes: { categoryId: OTRA } });
+      return state(ctx.tx, created.purchaseId);
+    });
+    expect(rows.map((r) => r.category_id === OTRA)).toEqual([false, true, true]);
+  });
+
+  test('"todas" con un monto total nuevo: la diferencia de centavos va a la última, y cada reparto suma', async () => {
+    const rows = await as(ANA, async (ctx) => {
+      const created = await threeInstallments(ctx);
+      await update(ctx, created, { changes: { amount: { kind: 'total', minor: 20000 } } });
+      const list = await rows_(ctx, created.purchaseId);
+      return list;
+    });
+    expect(rows.map((r) => r.amount)).toEqual(['6666', '6666', '6668']);
+    expect(rows.map((r) => Object.values(amounts(r)).reduce((a, b) => a + b, 0))).toEqual([6666, 6666, 6668]);
+  });
+
+  test('cambiar solo el monto mantiene el peso de cada uno', async () => {
+    const [row] = await as(ANA, async (ctx) => {
+      const created = await create(ctx); // 10,00 entre tres: 334 / 333 / 333
+      await update(ctx, created, { changes: { amount: { kind: 'total', minor: 3000 } } });
+      return rows(ctx.tx, created.purchaseId);
+    });
+    expect(amounts(row!)).toEqual({ [ANA_M!]: 1002, [BETO_M!]: 999, [CARO_M!]: 999 });
+  });
+
+  test('cambiar el reparto recalcula partes, alcance y visibilidad', async () => {
+    const [row] = await as(ANA, async (ctx) => {
+      const created = await create(ctx);
+      await update(ctx, created, { changes: { split: { scope: 'personal', memberId: BETO_M } } });
+      return rows(ctx.tx, created.purchaseId);
+    });
+    expect(row).toMatchObject({ scope: 'personal', visibility: 'private' });
+    expect(amounts(row!)).toEqual({ [BETO_M!]: 1000 });
+  });
+
+  test('un reparto inválido no cambia nada', async () => {
+    await as(ANA, async (ctx) => {
+      const created = await create(ctx);
+      const split = { scope: 'partial', basis: 'equal', parts: [{ memberId: FONDO_M, value: 1 }] };
+      expect(await failure(update(ctx, created, { changes: { split } }))).toEqual(rule('split_invalid'));
+    });
+  });
+
+  test('con una versión vieja es stale y no cambia nada', async () => {
+    await as(ANA, async (ctx) => {
+      const created = await threeInstallments(ctx);
+      await update(ctx, created, { changes: { concept: 'Uno' } });
+      expect(await failure(update(ctx, created, { changes: { concept: 'Dos' } }))).toEqual({ key: 'stale' });
+      expect((await state(ctx.tx, created.purchaseId)).map((r) => r.concept)).toEqual(['Uno', 'Uno', 'Uno']);
+    });
+  });
+
+  test('la categoría de otro hogar es not_found; una archivada, archived', async () => {
+    await asOwner(async (tx) => { await tx`update public.categories set archived_at = now() where id = ${OTRA}`; });
+    await as(ANA, async (ctx) => {
+      const created = await create(ctx);
+      expect(await failure(update(ctx, created, { changes: { categoryId: AJENA } }))).toEqual({ key: 'not_found' });
+      expect(await failure(update(ctx, created, { changes: { categoryId: OTRA } }))).toEqual(rule('archived'));
+    });
+  });
+
+  test('una cuota que no existe es not_found', async () => {
+    await as(ANA, async (ctx) => {
+      const created = await create(ctx);
+      expect(await failure(update(ctx, created, { scope: 'this', installmentNumber: 5, changes: { concept: 'x' } }))).toEqual({ key: 'not_found' });
+    });
+  });
+
+  test('permisos: otro miembro no; un administrador sí en lo común, no en lo personal de otro con usuario', async () => {
+    const common = await asMember(BETO, (ctx) => create(ctx), { now: NOW, keep: true });
+    const personal = await asMember(BETO, (ctx) => create(ctx, { split: { scope: 'personal', memberId: BETO_M } }), { now: NOW, keep: true });
+    await as(CARO, async (ctx) => expect(await failure(update(ctx, common, { changes: { concept: 'x' } }))).toEqual({ key: 'no_permission' }));
+    await as(ANA, async (ctx) => {
+      await update(ctx, common, { changes: { concept: 'del admin' } });
+      expect(await failure(update(ctx, personal, { changes: { concept: 'x' } }))).toEqual({ key: 'not_found' });
+    });
+    await as(BETO, async (ctx) => { await update(ctx, personal, { changes: { concept: 'mío' } }); });
+  });
+
+  test('una compra de otro hogar es not_found', async () => {
+    const created = await asMember(ANA, (ctx) => create(ctx), { now: NOW, keep: true });
+    await as('00000000-0000-0000-0000-0000000000f1', async (ctx) => expect(await failure(update(ctx, created, { changes: { concept: 'x' } }))).toEqual({ key: 'not_found' }));
+  });
+});
+
+const rows_ = (ctx: Ctx, purchaseId: string) => rows(ctx.tx, purchaseId);
+
+describe('deletePurchase', () => {
+  test.each([
+    ['this', 2, [false, true, false]],
+    ['following', 2, [false, true, true]],
+    ['all', 1, [true, true, true]],
+  ])('"%s" desde la cuota %i marca quién y cuándo, sin borrar filas ni partes', async (scope, from, deleted) => {
+    const rows = await as(ANA, async (ctx) => {
+      const created = await threeInstallments(ctx);
+      await remove(ctx, created, { scope, installmentNumber: from });
+      return state(ctx.tx, created.purchaseId);
+    });
+    expect(rows.map((r) => r.deleted_at !== null)).toEqual(deleted);
+    expect(rows.filter((r) => r.deleted_at !== null).every((r) => r.deleted_by === ANA_M && r.deleted_at!.getTime() === NOW.getTime())).toBe(true);
+    expect(rows.every((r) => r.shares === 3)).toBe(true);
+  });
+
+  test('borrar lo ya borrado (un reintento) no falla ni cambia nada', async () => {
+    await as(ANA, async (ctx) => {
+      const created = await threeInstallments(ctx);
+      await remove(ctx, created);
+      const before = await state(ctx.tx, created.purchaseId);
+      expect(await remove(ctx, created)).toBeNull();
+      expect(await state(ctx.tx, created.purchaseId)).toEqual(before);
+    });
+  });
+
+  test('con una versión vieja es stale', async () => {
+    await as(ANA, async (ctx) => {
+      const created = await threeInstallments(ctx);
+      await update(ctx, created, { changes: { concept: 'x' } });
+      expect(await failure(remove(ctx, created))).toEqual({ key: 'stale' });
+      expect((await state(ctx.tx, created.purchaseId)).every((r) => r.deleted_at === null)).toBe(true);
+    });
+  });
+
+  test('una cuota borrada ya no se puede editar', async () => {
+    await as(ANA, async (ctx) => {
+      const created = await threeInstallments(ctx);
+      const { version } = await update(ctx, created, { changes: { concept: 'a' } });
+      await run(ctx, 'deletePurchase', { purchaseId: created.purchaseId, version, scope: 'this', installmentNumber: 3 });
+      const [after] = await ctx.tx<{ version: number }[]>`select version from public.purchases where id = ${created.purchaseId}`;
+      const v2 = after!.version;
+      expect(await failure(run(ctx, 'updatePurchase', { purchaseId: created.purchaseId, version: v2, scope: 'this', installmentNumber: 3, changes: { concept: 'x' } })))
+        .toEqual({ key: 'not_found' });
+    });
+  });
+
+  test('permisos: otro miembro no puede borrar', async () => {
+    const common = await asMember(ANA, (ctx) => create(ctx), { now: NOW, keep: true });
+    await as(CARO, async (ctx) => expect(await failure(remove(ctx, common))).toEqual({ key: 'no_permission' }));
+    const hidden = await asMember(BETO, (ctx) => create(ctx, { split: { scope: 'personal', memberId: BETO_M } }), { now: NOW, keep: true });
+    await as(ANA, async (ctx) => expect(await failure(remove(ctx, hidden))).toEqual({ key: 'not_found' }));
+  });
+});
+
+describe('moveToNextStatement', () => {
+  const move = (ctx: Ctx, created: { purchaseId: string; version: number }, shifted: boolean) =>
+    run(ctx, 'moveToNextStatement', { purchaseId: created.purchaseId, version: created.version, shifted }) as Promise<{ version: number }>;
+
+  test('pasa cada cuota al resumen siguiente y la devuelve', async () => {
+    const got = await as(ANA, async (ctx) => {
+      const created = await create(ctx, { methodId: VISA, installments: { count: 2, first: 1 } });
+      const moved = await move(ctx, created, true);
+      const after = (await state(ctx.tx, created.purchaseId)).map((r) => r.seq);
+      const back = await move(ctx, { ...created, version: moved.version }, false);
+      return { after, back: (await state(ctx.tx, created.purchaseId)).map((r) => r.seq), moved, created, backVersion: back.version };
+    });
+    expect(got.after).toEqual([1, 2]);
+    expect(got.back).toEqual([0, 1]);
+    expect(got.moved.version).toBeGreaterThan(got.created.version);
+  });
+
+  test('lo mismo otra vez no cambia nada', async () => {
+    await as(ANA, async (ctx) => {
+      const created = await create(ctx, { methodId: VISA, shiftStatement: true });
+      expect((await move(ctx, created, true)).version).toBe(created.version);
+    });
+  });
+
+  test('en un medio sin resúmenes es method_mismatch', async () => {
+    await as(ANA, async (ctx) => expect(await failure(move(ctx, await create(ctx), true))).toEqual(rule('method_mismatch')));
+  });
+
+  test('con una versión vieja es stale; otro miembro no puede', async () => {
+    const created = await asMember(ANA, (ctx) => create(ctx, { methodId: VISA }), { now: NOW, keep: true });
+    await as(CARO, async (ctx) => expect(await failure(move(ctx, created, true))).toEqual({ key: 'no_permission' }));
+    await as(ANA, async (ctx) => expect(await failure(move(ctx, { ...created, version: created.version + 5 }, true))).toEqual({ key: 'stale' }));
+  });
+});
