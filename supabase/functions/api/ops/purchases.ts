@@ -177,9 +177,81 @@ export async function createPurchase(ctx: Ctx, input: In<'createPurchase'>): Pro
 }
 
 
-/** Reintegros (entrega 2). */
-export async function createRefund(_ctx: Ctx, _input: In<'createRefund'>): Promise<Out<'createRefund'>> {
-  throw new DomainError('not_found');
+/**
+ * Un reintegro: una compra de una sola cuota, con monto y partes negativos. Vinculado a otra compra,
+ * copia su categoría, alcance y visibilidad, y reparte con el peso de cada persona en toda la compra
+ * (las cuotas que siguen vivas). Sin vincular, se arma como una compra. Cuenta en el período de su fecha.
+ */
+export async function createRefund(ctx: Ctx, input: In<'createRefund'>): Promise<Out<'createRefund'>> {
+  const { tx } = ctx;
+  const { householdId, memberId } = await me(tx);
+
+  await tx`select pg_advisory_xact_lock(hashtextextended(${input.id}, 0))`;
+  const saved = await savedResult(tx, input.id);
+  if (saved) return saved;
+
+  const today = await householdToday(ctx, householdId);
+  if (input.purchasedOn > today) throw rule('future_date');
+
+  const method = await methodOf(tx, householdId, input.methodId);
+  if (method.archived) throw rule('archived');
+  if (input.cardId) {
+    const [card] = await tx<{ archived: boolean }[]>`
+      select archived_at is not null as archived from public.payment_cards where id = ${input.cardId} and payment_method_id = ${method.id}`;
+    if (!card) throw new DomainError('not_found');
+    if (card.archived) throw rule('archived');
+  }
+  const all = await householdMembers(tx, householdId);
+  if (method.payerId !== null && input.paidById !== undefined && input.paidById !== method.payerId) throw rule('payer_invalid');
+  const paidById = method.payerId ?? input.paidById ?? memberId;
+  if (!all.some((m) => m.id === paidById && m.active)) throw rule('payer_invalid');
+
+  let categoryId: string;
+  let scope: Scope;
+  let visibility: 'open' | 'private';
+  let shares: { memberId: string; amountMinor: number }[];
+  if (input.refundOf !== undefined) {
+    // Lo que ve quien llama: una compra que no ve (privada, de otro hogar) es como si no existiera.
+    const original = await tx<{ categoryId: string; scope: Scope; visibility: 'open' | 'private'; isRefund: boolean; deleted: boolean }[]>`
+      select category_id as "categoryId", scope::text as scope, visibility::text as visibility, is_refund as "isRefund",
+             deleted_at is not null as deleted
+        from public.transactions where purchase_id = ${input.refundOf}`;
+    const live = original.filter((o) => !o.deleted);
+    if (live.length === 0) throw new DomainError('not_found');
+    if (original.some((o) => o.isRefund)) throw rule('refund_invalid');
+    const weights = await tx<{ memberId: string; weight: number }[]>`
+      select s.member_id as "memberId", sum(abs(s.amount_minor))::float8 as weight
+        from public.transaction_shares s join public.transactions t on t.id = s.transaction_id
+       where t.purchase_id = ${input.refundOf} and t.deleted_at is null
+       group by s.member_id`;
+    ({ categoryId, scope, visibility } = live[0]!);
+    shares = splitByWeights(-input.amount, weights);
+  } else {
+    const [category] = await tx<{ archived: boolean }[]>`
+      select archived_at is not null as archived from public.categories where id = ${input.categoryId!} and household_id = ${householdId}`;
+    if (!category) throw new DomainError('not_found');
+    if (category.archived) throw rule('archived');
+    const plan = await planSplit(tx, householdId, input.split!);
+    categoryId = input.categoryId!;
+    ({ scope, visibility } = plan);
+    shares = splitMoney(-input.amount, plan.basis, plan.parts);
+  }
+
+  const [placed] = await placeInstallments(ctx, householdId, method, { purchasedOn: input.purchasedOn, first: 1, numbers: [1], shifted: false });
+  await tx`insert into public.purchases (id, household_id, payment_method_id, purchased_on, first_installment, installment_count,
+                                          statement_shift, created_by_member_id)
+           values (${input.id}, ${householdId}, ${method.id}, ${input.purchasedOn}, 1, 1, 0, ${memberId})`;
+  await tx`
+    insert into public.transactions (household_id, purchase_id, cycle_id, statement_id, category_id, payment_method_id, card_id,
+      paid_by_member_id, concept, purchased_on, amount_minor, is_refund, refund_of_purchase_id, installment_number, installment_count,
+      scope, visibility, created_by_member_id)
+    values (${householdId}, ${input.id}, ${placed!.cycleId}, ${placed!.statementId}, ${categoryId}, ${method.id}, ${input.cardId ?? null},
+      ${paidById}, ${input.concept?.length ? input.concept : null}, ${input.purchasedOn}, ${-input.amount}, true, ${input.refundOf ?? null}, 1, 1,
+      ${scope}, ${visibility}, ${memberId})`;
+  // Sin `returning`: la política de lectura de un gasto privado no ve la fila de la misma sentencia.
+  const [created] = await tx<{ id: string }[]>`select id from public.transactions where purchase_id = ${input.id}`;
+  await writeShares(tx, householdId, created!.id, shares);
+  return (await savedResult(tx, input.id))!;
 }
 
 // ---------------------------------------------------------------------------------------------
