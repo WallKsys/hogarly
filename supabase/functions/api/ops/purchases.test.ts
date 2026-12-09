@@ -689,3 +689,89 @@ describe('createRefund: vinculado', () => {
     });
   });
 });
+
+describe('reintegros: editar y borrar', () => {
+  const live = (tx: Tx, purchaseId: string) => tx<{ id: string; deleted: boolean }[]>`
+    select purchase_id as id, deleted_at is not null as deleted from public.transactions where purchase_id = ${purchaseId}`;
+
+  test('editar el monto de un reintegro lo deja negativo, con las partes negativas y su peso', async () => {
+    const [row] = await as(ANA, async (ctx) => {
+      const back = await refund(ctx, looseRefund({ amount: 1000 }));
+      await update(ctx, back, { changes: { amount: { kind: 'total', minor: 2000 } } });
+      return refundRows(ctx.tx, back.purchaseId);
+    });
+    expect(row).toMatchObject({ amount: '-2000', is_refund: true });
+    expect(amounts(row!)).toEqual({ [ANA_M!]: -668, [BETO_M!]: -666, [CARO_M!]: -666 }); // conserva el peso 334/333/333
+    expect(sum(row!)).toBe(-2000);
+  });
+
+  test('editar el reparto de un reintegro deja partes negativas', async () => {
+    const [row] = await as(ANA, async (ctx) => {
+      const back = await refund(ctx, looseRefund({ amount: 900 }));
+      await update(ctx, back, { changes: { split: { scope: 'personal', memberId: BETO_M } } });
+      return refundRows(ctx.tx, back.purchaseId);
+    });
+    expect(row).toMatchObject({ amount: '-900', scope: 'personal', visibility: 'private' });
+    expect(amounts(row!)).toEqual({ [BETO_M!]: -900 });
+  });
+
+  const withRefunds = async (ctx: Ctx, change: Record<string, unknown> = {}) => {
+    const bought = await create(ctx, change);
+    const a = await refund(ctx, refundInput({ refundOf: bought.purchaseId, amount: 300 }));
+    const b = await refund(ctx, refundInput({ refundOf: bought.purchaseId, amount: 200 }));
+    return { bought, a, b };
+  };
+
+  test('con refunds "delete" y la compra entera, se borran también sus reintegros', async () => {
+    const got = await as(ANA, async (ctx) => {
+      const { bought, a, b } = await withRefunds(ctx);
+      await remove(ctx, bought, { refunds: 'delete' });
+      return Promise.all([bought, a, b].map(async (p) => (await live(ctx.tx, p.purchaseId)).every((x) => x.deleted)));
+    });
+    expect(got).toEqual([true, true, true]);
+  });
+
+  test.each([[undefined], ['keep']])('con refunds %s solo se borra la compra', async (refunds) => {
+    const got = await as(ANA, async (ctx) => {
+      const { bought, a, b } = await withRefunds(ctx);
+      await remove(ctx, bought, refunds === undefined ? {} : { refunds });
+      return Promise.all([bought, a, b].map(async (p) => (await live(ctx.tx, p.purchaseId)).every((x) => x.deleted)));
+    });
+    expect(got).toEqual([true, false, false]);
+  });
+
+  test('si la compra sigue con cuotas vivas no toca los reintegros', async () => {
+    const got = await as(ANA, async (ctx) => {
+      const bought = await threeInstallments(ctx);
+      const back = await refund(ctx, refundInput({ refundOf: bought.purchaseId, amount: 300 }));
+      await remove(ctx, bought, { scope: 'this', installmentNumber: 2, refunds: 'delete' });
+      return (await live(ctx.tx, back.purchaseId)).every((x) => x.deleted);
+    });
+    expect(got).toBe(false);
+  });
+
+  test('borra solo los reintegros que quien llama puede editar', async () => {
+    const keep = { now: NOW, keep: true };
+    const bought = await asMember(BETO, (ctx) => create(ctx), keep);
+    const mine = await asMember(BETO, (ctx) => refund(ctx, refundInput({ refundOf: bought.purchaseId, amount: 300 })), keep);
+    const caros = await asMember(CARO, (ctx) => refund(ctx, refundInput({ refundOf: bought.purchaseId, amount: 200 })), keep);
+    // Beto no es administrador: no puede con el reintegro de Caro, pero sí con el suyo y con su compra.
+    await asMember(BETO, (ctx) => remove(ctx, bought, { refunds: 'delete' }), keep);
+    await as(ANA, async ({ tx }) => {
+      expect((await live(tx, bought.purchaseId)).every((x) => x.deleted)).toBe(true);
+      expect((await live(tx, mine.purchaseId)).every((x) => x.deleted)).toBe(true);
+      expect((await live(tx, caros.purchaseId)).every((x) => x.deleted)).toBe(false);
+    });
+  });
+
+  test('no borra un reintegro privado que quien llama no ve', async () => {
+    const keep = { now: NOW, keep: true };
+    const bought = await asMember(ANA, (ctx) => create(ctx), keep);
+    // Un reintegro personal de Caro, privado, que después se vincula a la compra (así lo vería solo Caro).
+    const secret = await asMember(CARO, (ctx) => refund(ctx, looseRefund({ split: { scope: 'personal', memberId: CARO_M } })), keep);
+    await asOwner(async (tx) => { await tx`update public.transactions set refund_of_purchase_id = ${bought.purchaseId} where purchase_id = ${secret.purchaseId}`; });
+    await as(ANA, (ctx) => remove(ctx, bought, { refunds: 'delete' }));
+    const [row] = await asOwner(async (tx) => tx`select deleted_at is not null as deleted from public.transactions where purchase_id = ${secret.purchaseId}`);
+    expect(row).toEqual({ deleted: false });
+  });
+});
