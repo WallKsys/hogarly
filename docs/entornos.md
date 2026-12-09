@@ -3,7 +3,7 @@
 | Entorno | Para qué | Datos |
 |---|---|---|
 | Local (`npm run db:start`) | Desarrollo y pruebas | Se borran con `npm run db:reset` |
-| Remoto de prueba (Supabase, `hogarly`, São Paulo) | Celulares reales | Migraciones de las fases 1 y 2 aplicadas el 2026-12-02 y las de la fase 3a y de sacar en un paso (000019) el 2026-12-04, con la función `api`; hogares de prueba |
+| Remoto de prueba (Supabase, `hogarly`, São Paulo) | Celulares reales | Migraciones de las fases 1 y 2 aplicadas el 2026-12-02 y las de la fase 3a y de sacar en un paso (000019) el 2026-12-04, con la función `api`; hogares de prueba. La 000020 (compras, fase 3b entrega 1) **todavía no está aplicada**: el proyecto se pausó el 2026-12-08 y se reactiva para la prueba en el celular |
 
 ## Qué ofrece el plan gratuito
 
@@ -146,3 +146,22 @@ Hecha el 2026-12-04 con el APK autónomo de la rama `sacar-en-un-paso` en los do
 | 6 | Guardar un miembro sin cambios | Vuelve sin error | Sí |
 | 7 | B sale por su cuenta teniendo parte | Ve cómo queda sin poder cambiarlo, sale y su parte queda repartida | Sí |
 
+
+## Fase 3b, entrega 1 (compras): cómo probarla
+
+El proyecto remoto se pausó el 2026-12-08 por una semana sin uso (plan gratuito). Hay que reactivarlo desde el panel ("Restore project"), comprobar que las migraciones 000011–000019 y la función `api` siguen ahí, aplicar `20261209000020_purchases.sql` (`npx supabase db push --remote`) y volver a subir `api` (`npx supabase functions deploy api --remote`). Después, un APK nuevo (comando de la sección de la fase 3a) o Expo.
+
+| # | Qué hacer | Qué tiene que pasar | Resultado |
+|---|---|---|---|
+| 1 | A: tocar **+**, cargar 1.250,50 en efectivo como común y guardar | Dice "Guardado." y "Cuenta en …" con el período de hoy; en Gastos aparece | Pendiente |
+| 2 | A: cargar 100,00 en 3 cuotas con una tarjeta con resumen | Se ven 33,33 · 33,33 · 33,34 antes de guardar; en Gastos aparece la cuota 1/3 en este período y la 2/3 y 3/3 en los siguientes | Pendiente |
+| 3 | A: cargar "Algunas personas" con B (privado) | B lo ve; C, no, ni en Gastos ni en el detalle | Pendiente |
+| 4 | B: abrir un gasto común de A | No ve Editar ni Borrar (B no administra) | Pendiente |
+| 5 | A: editar el concepto de una compra en cuotas con "Esta y las siguientes" | Cambia solo de esa cuota en adelante | Pendiente |
+| 6 | A: borrar una cuota con "Solo esta cuota" | Desaparece de la lista; las otras quedan | Pendiente |
+| 7 | A: "Mover al próximo resumen" en una compra con tarjeta | Pasa al período siguiente; "Volver al resumen anterior" la devuelve | Pendiente |
+| 8 | A y B con el mismo gasto abierto; A lo cambia | B ve el cambio sin salir de la pantalla; si B estaba editando, ve "Alguien lo cambió mientras lo editabas" y no pierde lo escrito | Pendiente |
+| 9 | A: probar una fecha de mañana | No deja guardar | Pendiente |
+| 10 | Guardar un gasto | Tarda poco | Pendiente |
+
+Sin señal (modo avión) no se prueba todavía: es la entrega 4.
