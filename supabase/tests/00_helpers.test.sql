@@ -91,10 +91,10 @@ declare
   hh constant uuid := '10000000-0000-0000-0000-000000000000';
 begin
   insert into public.purchases (id, household_id, payment_method_id, purchased_on, created_by_member_id)
-  values (p, hh, ('da' || z)::uuid, current_date, (creator || z)::uuid);
+  values (p, hh, ('da' || z)::uuid, private.household_today(hh), (creator || z)::uuid);
   insert into public.transactions (household_id, purchase_id, cycle_id, category_id, payment_method_id,
     paid_by_member_id, purchased_on, amount_minor, is_refund, scope, visibility, created_by_member_id)
-  values (hh, p, (cyc || z)::uuid, (cat || z)::uuid, ('da' || z)::uuid, (payer || z)::uuid, current_date,
+  values (hh, p, (cyc || z)::uuid, (cat || z)::uuid, ('da' || z)::uuid, (payer || z)::uuid, private.household_today(hh),
     amt, amt < 0, sc::public.split_scope, vis::public.visibility, (creator || z)::uuid)
   returning id into t;
   for k, v in select * from jsonb_each_text(shares) loop
