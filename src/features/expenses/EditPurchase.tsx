@@ -40,7 +40,8 @@ export function EditPurchase({ expenses, selected, household, info, onClose }: {
   const opened = useOpenedVersion(selected.version);
   const choices = scopeChoices(selected.installmentNumber, selected.installmentCount);
   const [scope, setScope] = useState<EditScope>(choices[0]!);
-  const initialAmount = formatAmount(selected.amountMinor, info.exponent);
+  // Un reintegro se guarda negativo, pero se escribe (y se manda) en positivo.
+  const initialAmount = formatAmount(Math.abs(selected.amountMinor), info.exponent);
   const [concept, setConcept] = useState(selected.concept ?? '');
   const [categoryId, setCategoryId] = useState(selected.categoryId);
   const [amountText, setAmountText] = useState(initialAmount);

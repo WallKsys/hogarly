@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { canEditExpense } from '@/domain/permissions';
+import { refundExceeds } from '@/domain/refund';
 import { useSession } from '@/features/auth/SessionProvider';
 import {
-  deletePurchase, expenseKey, fetchHouseholdInfo, fetchPurchase, householdInfoKey, moveToNextStatement,
+  deletePurchase, expenseKey, fetchHouseholdInfo, fetchPurchase, fetchRefundsOf, householdInfoKey, moveToNextStatement, refundsKey,
 } from '@/features/expenses/api';
 import { EditPurchase } from '@/features/expenses/EditPurchase';
 import { scopeChoices, type EditScope } from '@/features/expenses/scopes';
@@ -12,7 +14,7 @@ import { fetchMethods, methodsKey } from '@/features/payment-methods/api';
 import { es } from '@/i18n/es';
 import { formatDate, formatMoney } from '@/i18n/format';
 import { errorText } from '@/lib/api';
-import { Button, Chips, ErrorText, Help, InfoRow, LinkButton } from '@/ui/controls';
+import { Button, Chips, ErrorText, Help, InfoRow, Label, LinkButton } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
 
@@ -21,9 +23,13 @@ const scopeOptions = (choices: EditScope[]) => choices.map((value) => ({ value, 
 
 /** Una compra con sus cuotas: quién la cargó, cómo se reparte, y editarla, borrarla o moverla de resumen. */
 export function ExpenseDetail({ purchaseId, onDone }: { purchaseId: string; onDone: () => void }) {
+  const router = useRouter();
   const { userId } = useSession();
   const { query: membersQuery, me } = useMembers();
   const list = useQuery({ queryKey: expenseKey(userId, purchaseId), queryFn: () => fetchPurchase(purchaseId) });
+  const refunds = useQuery({ queryKey: refundsKey(userId, purchaseId), queryFn: () => fetchRefundsOf(purchaseId) });
+  const refundOfId = list.data?.[0]?.refundOfId ?? null;
+  const original = useQuery({ queryKey: expenseKey(userId, refundOfId), queryFn: () => fetchPurchase(refundOfId!), enabled: refundOfId !== null });
   const methods = useQuery({ queryKey: methodsKey(userId), queryFn: fetchMethods });
   const info = useQuery({ queryKey: householdInfoKey(userId), queryFn: fetchHouseholdInfo });
   const [mode, setMode] = useState<'view' | 'edit' | 'delete'>('view');
@@ -49,6 +55,9 @@ export function ExpenseDetail({ purchaseId, onDone }: { purchaseId: string; onDo
   const first = expenses[0]!;
   const nameOf = (id: string) => household.members.find((m) => m.id === id)?.name ?? '';
   const money = (minor: number) => formatMoney(minor, info.data.currencyCode, info.data.exponent);
+  const refundList = refunds.data ?? [];
+  const refundedMinor = refundList.reduce((sum, e) => sum + e.amountMinor, 0);
+  const cost = expenses.reduce((sum, e) => sum + e.amountMinor, 0);
   const hasStatements = methods.data.find((m) => m.id === first.methodId)?.hasStatements ?? false;
 
   // Quien llama puede si puede con cada cuota; quien cargó y ya salió no está en la lista: decide el servidor.
@@ -57,6 +66,12 @@ export function ExpenseDetail({ purchaseId, onDone }: { purchaseId: string; onDo
 
   const choices = scopeChoices(selected.installmentNumber, selected.installmentCount);
   const chosen = scope && choices.includes(scope) ? scope : choices[0]!;
+  // La compra se queda sin cuotas: ahí se pregunta qué hacer con sus reintegros.
+  const wholePurchase = chosen === 'all' || expenses.length === 1 || (chosen === 'following' && selected.installmentNumber === first.installmentNumber);
+  const askRefunds = wholePurchase && !first.isRefund && refundList.length > 0;
+  const confirm = (refundsChoice?: 'keep' | 'delete') => remove.mutate({
+    purchaseId, version: selected.version, scope: chosen, installmentNumber: selected.installmentNumber, ...(refundsChoice && { refunds: refundsChoice }),
+  });
 
   if (mode === 'edit') {
     return <EditPurchase expenses={expenses} selected={selected} household={household} info={info.data} onClose={() => setMode('view')} />;
@@ -67,10 +82,13 @@ export function ExpenseDetail({ purchaseId, onDone }: { purchaseId: string; onDo
         <Help>{es.expenses.confirmDelete}</Help>
         {choices.length > 1 && <Chips label={es.expenses.scope} options={scopeOptions(choices)} value={chosen} onChange={setScope} />}
         <ErrorText>{errorText(remove.error)}</ErrorText>
-        <Button
-          label={es.expenses.confirmDelete} disabled={remove.isPending}
-          onPress={() => remove.mutate({ purchaseId, version: selected.version, scope: chosen, installmentNumber: selected.installmentNumber })}
-        />
+        {askRefunds ? (
+          <>
+            <Help>{es.expenses.deleteRefundsQuestion(refundList.length)}</Help>
+            <Button label={es.expenses.deleteWithRefunds} disabled={remove.isPending} onPress={() => confirm('delete')} />
+            <Button label={es.expenses.keepRefunds} disabled={remove.isPending} onPress={() => confirm('keep')} />
+          </>
+        ) : <Button label={es.expenses.confirmDelete} disabled={remove.isPending} onPress={() => confirm()} />}
         <LinkButton label={es.expenses.cancel} onPress={() => setMode('view')} />
       </>
     );
@@ -78,6 +96,9 @@ export function ExpenseDetail({ purchaseId, onDone }: { purchaseId: string; onDo
   return (
     <>
       <InfoRow label={first.concept ?? first.categoryName} detail={`${first.categoryName} · ${first.methodName}`} />
+      {first.isRefund && refundOfId !== null && (original.data?.length
+        ? <LinkButton label={es.expenses.refundOf(original.data[0]!.concept ?? original.data[0]!.categoryName)} onPress={() => router.push(`/gasto/${refundOfId}`)} />
+        : original.data ? <Help>{es.expenses.refundOfHidden}</Help> : null)}
       <InfoRow label={es.expenses.createdBy(nameOf(first.createdById))} detail={`${es.expenses.paidBy}: ${nameOf(first.paidById)} · ${formatDate(first.purchasedOn)}${first.visibility === 'private' ? ` · ${es.expenses.private}` : ''}`} />
       {expenses.length > 1 && (
         <Chips
@@ -88,6 +109,15 @@ export function ExpenseDetail({ purchaseId, onDone }: { purchaseId: string; onDo
         />
       )}
       <InfoRow label={money(selected.amountMinor)} detail={selected.shares.map((s) => `${nameOf(s.memberId)} ${money(s.amountMinor)}`).join(' · ')} />
+      {!first.isRefund && refundList.length > 0 && (
+        <>
+          <Label>{es.expenses.refunds}</Label>
+          {refundList.map((e) => <InfoRow key={e.id} label={e.concept ?? e.categoryName} detail={`${money(e.amountMinor)} · ${formatDate(e.purchasedOn)}`} />)}
+          <Help>{es.expenses.refundedTotal(money(refundedMinor))}</Help>
+          {refundExceeds(cost, refundList.map((e) => -e.amountMinor), 0) && <Help>{es.expenses.refundsExceed}</Help>}
+        </>
+      )}
+      {!first.isRefund && <LinkButton label={es.expenses.registerRefund} onPress={() => router.push(`/carga?refundOf=${purchaseId}`)} />}
       {canEdit && (
         <>
           <Button label={es.expenses.edit} onPress={() => setMode('edit')} />

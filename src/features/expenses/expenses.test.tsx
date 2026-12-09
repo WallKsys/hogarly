@@ -4,7 +4,7 @@ import Gastos from '../../../app/(tabs)/gastos';
 import type { Member } from '@/domain/permissions';
 import { useSession } from '@/features/auth/SessionProvider';
 import {
-  deletePurchase, fetchCycles, fetchExpenses, fetchHouseholdInfo, fetchPurchase, moveToNextStatement, updatePurchase, type Expense,
+  deletePurchase, fetchCycles, fetchExpenses, fetchHouseholdInfo, fetchPurchase, fetchRefundsOf, moveToNextStatement, updatePurchase, type Expense,
 } from '@/features/expenses/api';
 import { fetchCategories } from '@/features/household/categories';
 import { fetchMembers } from '@/features/members/api';
@@ -20,7 +20,7 @@ jest.mock('@/features/household/categories', () => ({ ...jest.requireActual('@/f
 jest.mock('@/features/payment-methods/api', () => ({ ...jest.requireActual('@/features/payment-methods/api'), fetchMethods: jest.fn() }));
 jest.mock('@/features/expenses/api', () => ({
   ...jest.requireActual('@/features/expenses/api'),
-  fetchExpenses: jest.fn(), fetchPurchase: jest.fn(), fetchCycles: jest.fn(), fetchHouseholdInfo: jest.fn(),
+  fetchExpenses: jest.fn(), fetchPurchase: jest.fn(), fetchRefundsOf: jest.fn(), fetchCycles: jest.fn(), fetchHouseholdInfo: jest.fn(),
   updatePurchase: jest.fn(), deletePurchase: jest.fn(), moveToNextStatement: jest.fn(),
 }));
 
@@ -40,6 +40,11 @@ const cuota = (n: number, over: Partial<Expense> = {}): Expense => ({
   version: 4, shifted: false, isRefund: false, refundOfId: null, ...over,
 });
 const single = (over: Partial<Expense> = {}) => cuota(1, { installmentCount: 1, amountMinor: 1000, methodId: 'cash', methodName: 'Efectivo', ...over });
+
+const refundRow = (over: Partial<Expense> = {}): Expense => single({
+  id: 'r1', purchaseId: 'p9', concept: 'Devolución', amountMinor: -500, isRefund: true, refundOfId: 'p1', installmentCount: 1,
+  shares: [{ memberId: 'ana', amountMinor: -250 }, { memberId: 'beto', amountMinor: -250 }], ...over,
+});
 
 const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
 const choose = async (name: string) => fireEvent.press(await screen.findByRole('radio', { name }));
@@ -61,6 +66,7 @@ beforeEach(() => {
   ]);
   jest.mocked(fetchExpenses).mockResolvedValue([cuota(2), single({ id: 'secreto', purchaseId: 'p2', concept: 'Regalo', visibility: 'private', createdById: 'beto' })]);
   jest.mocked(fetchPurchase).mockResolvedValue([cuota(1), cuota(2), cuota(3)]);
+  jest.mocked(fetchRefundsOf).mockResolvedValue([]);
   jest.mocked(deletePurchase).mockResolvedValue(null);
   jest.mocked(updatePurchase).mockResolvedValue({ version: 5 });
   jest.mocked(moveToNextStatement).mockResolvedValue({ version: 5 });
@@ -185,6 +191,88 @@ describe('el detalle', () => {
     jest.mocked(fetchPurchase).mockResolvedValue([]);
     await openDetail();
     expect(await screen.findByText(es.expenses.gone)).toBeTruthy();
+  });
+});
+
+describe('reintegros', () => {
+  test('la lista muestra un reintegro con monto negativo y su etiqueta', async () => {
+    jest.mocked(fetchExpenses).mockResolvedValue([refundRow()]);
+    await renderScreen(Gastos);
+    expect(await screen.findByText('Devolución')).toBeTruthy();
+    expect(screen.getByText(/ARS -5,00/)).toBeTruthy();
+    expect(screen.getByText(new RegExp(es.expenses.refund))).toBeTruthy();
+  });
+
+  test('el detalle de una compra lista sus reintegros con el total reintegrado', async () => {
+    jest.mocked(fetchRefundsOf).mockResolvedValue([refundRow(), refundRow({ id: 'r2', purchaseId: 'p10', concept: 'Otra', amountMinor: -300 })]);
+    await openDetail();
+    expect(await screen.findByText(es.expenses.refunds)).toBeTruthy();
+    expect(screen.getByText(/Devolución/)).toBeTruthy();
+    expect(screen.getByText(es.expenses.refundedTotal('ARS -8,00'))).toBeTruthy();
+    expect(screen.queryByText(es.expenses.refundsExceed)).toBeNull();
+  });
+
+  test('avisa si los reintegros superan lo que costó la compra', async () => {
+    jest.mocked(fetchRefundsOf).mockResolvedValue([refundRow({ amountMinor: -10000 })]);
+    await openDetail();
+    expect(await screen.findByText(es.expenses.refundsExceed)).toBeTruthy();
+  });
+
+  test('en el detalle de un reintegro no se ofrece registrar otro', async () => {
+    jest.mocked(fetchPurchase).mockImplementation(async (id) => (id === 'p9' ? [refundRow()] : [cuota(1), cuota(2), cuota(3)]));
+    await openDetail('p9');
+    expect(await screen.findByText(es.expenses.edit)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: es.expenses.registerRefund })).toBeNull();
+    expect(screen.getByText(/ARS -5,00/)).toBeTruthy();
+  });
+
+  test('un reintegro de una compra que no se ve dice que es de una compra que no ves', async () => {
+    jest.mocked(fetchPurchase).mockImplementation(async (id) => (id === 'p9' ? [refundRow()] : []));
+    await openDetail('p9');
+    expect(await screen.findByText(es.expenses.refundOfHidden)).toBeTruthy();
+  });
+
+  test('borrar la compra entera con reintegros pregunta y manda refunds "delete"', async () => {
+    jest.mocked(fetchPurchase).mockResolvedValue([single()]);
+    jest.mocked(fetchRefundsOf).mockResolvedValue([refundRow(), refundRow({ id: 'r2', purchaseId: 'p10' })]);
+    await openDetail('p2');
+    await press(es.expenses.delete);
+    expect(await screen.findByText(es.expenses.deleteRefundsQuestion(2))).toBeTruthy();
+    await press(es.expenses.deleteWithRefunds);
+    await waitFor(() => expect(deletePurchase).toHaveBeenCalledWith({ purchaseId: 'p2', version: 4, scope: 'all', installmentNumber: 1, refunds: 'delete' }));
+  });
+
+  test('o dejarlos: manda refunds "keep"', async () => {
+    jest.mocked(fetchPurchase).mockResolvedValue([single()]);
+    jest.mocked(fetchRefundsOf).mockResolvedValue([refundRow()]);
+    await openDetail('p2');
+    await press(es.expenses.delete);
+    await press(es.expenses.keepRefunds);
+    await waitFor(() => expect(deletePurchase).toHaveBeenCalledWith({ purchaseId: 'p2', version: 4, scope: 'all', installmentNumber: 1, refunds: 'keep' }));
+  });
+
+  test('borrar una sola cuota no pregunta por los reintegros', async () => {
+    jest.mocked(fetchRefundsOf).mockResolvedValue([refundRow()]);
+    await openDetail();
+    await choose('2/3');
+    await press(es.expenses.delete);
+    await choose(es.expenses.scopeThis);
+    expect(screen.queryByText(es.expenses.deleteRefundsQuestion(1))).toBeNull();
+    await press(es.expenses.confirmDelete);
+    await waitFor(() => expect(deletePurchase).toHaveBeenCalledWith({ purchaseId: 'p1', version: 4, scope: 'this', installmentNumber: 2 }));
+  });
+
+  test('editar un reintegro muestra el monto en positivo, sin cuotas, y manda el nuevo en positivo', async () => {
+    jest.mocked(fetchPurchase).mockResolvedValue([refundRow({ amountMinor: -1000 })]);
+    await openDetail('p9');
+    await press(es.expenses.edit);
+    expect((await screen.findByLabelText(es.expenses.amount)).props.value).toBe('10,00');
+    expect(screen.queryByRole('radio', { name: es.expenses.perInstallment })).toBeNull();
+    fireEvent.changeText(screen.getByLabelText(es.expenses.amount), '12');
+    await press(es.expenses.save);
+    await waitFor(() => expect(updatePurchase).toHaveBeenCalledWith({
+      purchaseId: 'p9', version: 4, scope: 'all', installmentNumber: 1, changes: { amount: { kind: 'total', minor: 1200 } },
+    }));
   });
 });
 
