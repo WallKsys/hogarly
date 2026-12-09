@@ -150,3 +150,20 @@ test('un error del canal deja constancia sin tirar', async () => {
   expect(warn).toHaveBeenCalledTimes(2);
   warn.mockRestore();
 });
+
+test('un aviso de transactions o de sus partes relee los gastos, no las categorías', async () => {
+  await open('h1');
+  const expenses = watch('expenses');
+  const detail = watch('expense');
+  const categories = watch('categories');
+  await act(async () => {});
+  categories.mockClear();
+  for (const table of ['purchases', 'transactions', 'transaction_shares']) {
+    expenses.mockClear();
+    detail.mockClear();
+    await act(async () => { notify({ table }); await jest.advanceTimersByTimeAsync(300); });
+    expect(expenses).toHaveBeenCalledTimes(1);
+    expect(detail).toHaveBeenCalledTimes(1);
+  }
+  expect(categories).not.toHaveBeenCalled();
+});

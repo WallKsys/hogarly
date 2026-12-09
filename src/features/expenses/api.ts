@@ -1,0 +1,95 @@
+import type { Input } from '@/domain/api';
+import { callApi } from '@/lib/api';
+import type { Database } from '@/lib/database.types';
+import { supabase } from '@/lib/supabase';
+
+export type Scope = Database['public']['Enums']['split_scope'];
+export type Visibility = Database['public']['Enums']['visibility'];
+
+/** Una cuota (una compra de un pago es una sola). `version` es la de su compra, para mandarla al editar. */
+export type Expense = {
+  id: string;
+  purchaseId: string;
+  concept: string | null;
+  categoryId: string;
+  categoryName: string;
+  methodId: string;
+  methodName: string;
+  amountMinor: number;
+  purchasedOn: string;
+  installmentNumber: number;
+  installmentCount: number;
+  scope: Scope;
+  visibility: Visibility;
+  paidById: string;
+  createdById: string;
+  cycleId: string;
+  shares: { memberId: string; amountMinor: number }[];
+  version: number;
+};
+
+export const expensesKey = (userId: string | null, cycleId: string | null) => ['expenses', userId, cycleId] as const;
+export const expenseKey = (userId: string | null, purchaseId: string | null) => ['expense', userId, purchaseId] as const;
+
+const COLUMNS = 'id, purchase_id, concept, category_id, payment_method_id, amount_minor, purchased_on, installment_number, '
+  + 'installment_count, scope, visibility, paid_by_member_id, created_by_member_id, cycle_id, transaction_shares(member_id, amount_minor)';
+
+/** Lo que ve quien llama (RLS decide qué gastos): sin borrados ni reintegros, con nombres y versión de la compra. */
+async function load(filter: (rows: ReturnType<ReturnType<typeof base>['select']>) => PromiseLike<{ data: unknown[] | null; error: unknown }>): Promise<Expense[]> {
+  const found = await filter(base().select(COLUMNS));
+  if (found.error) throw found.error;
+  const rows = (found.data ?? []) as ExpenseRow[];
+  if (rows.length === 0) return [];
+  const purchaseIds = [...new Set(rows.map((r) => r.purchase_id))];
+  const [purchases, categories, methods] = await Promise.all([
+    supabase.from('purchases').select('id, version').in('id', purchaseIds),
+    supabase.from('categories').select('id, name'),
+    supabase.from('payment_methods').select('id, name'),
+  ]);
+  for (const r of [purchases, categories, methods]) if (r.error) throw r.error;
+  const version = new Map(purchases.data!.map((p) => [p.id, p.version]));
+  const category = new Map(categories.data!.map((c) => [c.id, c.name]));
+  const method = new Map(methods.data!.map((m) => [m.id, m.name]));
+  return rows.map((r) => ({
+    id: r.id,
+    purchaseId: r.purchase_id,
+    concept: r.concept,
+    categoryId: r.category_id,
+    categoryName: category.get(r.category_id) ?? '',
+    methodId: r.payment_method_id,
+    methodName: method.get(r.payment_method_id) ?? '',
+    amountMinor: r.amount_minor,
+    purchasedOn: r.purchased_on,
+    installmentNumber: r.installment_number,
+    installmentCount: r.installment_count,
+    scope: r.scope,
+    visibility: r.visibility,
+    paidById: r.paid_by_member_id,
+    createdById: r.created_by_member_id,
+    cycleId: r.cycle_id,
+    shares: r.transaction_shares.map((s) => ({ memberId: s.member_id, amountMinor: s.amount_minor })),
+    version: version.get(r.purchase_id) ?? 1,
+  }));
+}
+
+type ExpenseRow = {
+  id: string; purchase_id: string; concept: string | null; category_id: string; payment_method_id: string; amount_minor: number;
+  purchased_on: string; installment_number: number; installment_count: number; scope: Scope; visibility: Visibility;
+  paid_by_member_id: string; created_by_member_id: string; cycle_id: string; transaction_shares: { member_id: string; amount_minor: number }[];
+};
+
+const base = () => supabase.from('transactions');
+
+/** Los gastos de un período, lo más nuevo primero. */
+export const fetchExpenses = (cycleId: string): Promise<Expense[]> =>
+  load((q) => q.eq('cycle_id', cycleId).is('deleted_at', null).eq('is_refund', false)
+    .order('purchased_on', { ascending: false }).order('created_at', { ascending: false }));
+
+/** Todas las cuotas de una compra, en orden. */
+export const fetchPurchase = (purchaseId: string): Promise<Expense[]> =>
+  load((q) => q.eq('purchase_id', purchaseId).is('deleted_at', null).order('installment_number'));
+
+export const createPurchase = (input: Input<'createPurchase'>) => callApi('createPurchase', input);
+export const updatePurchase = (input: Input<'updatePurchase'>) => callApi('updatePurchase', input);
+export const deletePurchase = (input: Input<'deletePurchase'>) => callApi('deletePurchase', input);
+export const moveToNextStatement = (input: Input<'moveToNextStatement'>) => callApi('moveToNextStatement', input);
