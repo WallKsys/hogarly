@@ -107,11 +107,11 @@ describe('Fijos: para confirmar', () => {
     expect(screen.getByText(es.recurring.nothingToConfirm)).toBeTruthy();
   });
 
-  test('un miembro común no puede saltear el fijo de otro, pero sí abrir su confirmación', async () => {
+  test('un miembro común no confirma ni saltea el fijo de otro', async () => {
     asMe('u3');
     await openFijos();
     await screen.findAllByText(/Alquiler/);
-    expect(screen.getByRole('button', { name: es.recurring.confirm })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: es.recurring.confirm })).toBeNull();
     expect(screen.queryByRole('button', { name: es.recurring.skip })).toBeNull();
   });
 });

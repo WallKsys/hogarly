@@ -1,0 +1,71 @@
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import type { Input, Output } from '@/domain/api';
+import { canEditExpense } from '@/domain/permissions';
+import { formatAmount, parseAmount } from '@/domain/purchase';
+import { useSession } from '@/features/auth/SessionProvider';
+import { fetchHouseholdInfo, householdInfoKey } from '@/features/expenses/api';
+import { Saved } from '@/features/expenses/Saved';
+import { useMembers } from '@/features/members/useMembers';
+import { confirmOccurrence, fetchOccurrence, fetchRecurring, occurrenceKey, recurringKey } from '@/features/recurring/api';
+import { es } from '@/i18n/es';
+import { formatDate } from '@/i18n/format';
+import { errorText } from '@/lib/api';
+import { Button, Chips, ErrorText, Field, Help, InfoRow, LinkButton, YES_NO } from '@/ui/controls';
+import { QueryStatus } from '@/ui/QueryStatus';
+import { useSave } from '@/ui/useSave';
+
+/** Confirmar la ocurrencia de un fijo: con la estimación o con otro monto, y si cambia la estimación futura. */
+export function ConfirmOccurrence({ occurrenceId, onDone }: { occurrenceId: string; onDone: () => void }) {
+  const { userId } = useSession();
+  const occurrence = useQuery({ queryKey: occurrenceKey(userId, occurrenceId), queryFn: () => fetchOccurrence(occurrenceId) });
+  const recurring = useQuery({ queryKey: recurringKey(userId), queryFn: fetchRecurring });
+  const info = useQuery({ queryKey: householdInfoKey(userId), queryFn: fetchHouseholdInfo });
+  const { query: members, me } = useMembers();
+  const [amountText, setAmountText] = useState<string | null>(null);
+  const [updateEstimate, setUpdateEstimate] = useState(false);
+  const [result, setResult] = useState<Output<'confirmOccurrence'> | null>(null);
+  const save = useSave((input: Input<'confirmOccurrence'>) => confirmOccurrence(input), setResult);
+
+  if (!recurring.data || !info.data || !members.data || occurrence.data === undefined) {
+    return <QueryStatus query={[occurrence, recurring, info, members].find((q) => q.data === undefined) ?? occurrence} />;
+  }
+  if (result) return <Saved countsIn={result.countsIn} onDone={onDone} />;
+  const found = occurrence.data;
+  const fijo = found ? recurring.data.find((r) => r.id === found.recurringId) : undefined;
+  if (!found || !fijo) return <Help>{es.recurring.gone}</Help>;
+  if (found.status !== 'pending') return <Help>{es.errors.reasons.occurrence_done}</Help>;
+
+  const author = members.data.members.find((m) => m.id === fijo.createdById);
+  const canEdit = me !== undefined && (author ? canEditExpense(me, author, fijo.scope) : me.role === 'admin');
+  const estimate = formatAmount(found.estimatedMinor, info.data.exponent);
+  const text = amountText ?? estimate;
+  const amountMinor = parseAmount(text, info.data.exponent);
+  const changed = amountMinor !== null && amountMinor !== found.estimatedMinor;
+
+  return (
+    <>
+      <InfoRow label={fijo.concept} detail={`${es.recurring.expected} ${formatDate(found.expectedOn)}`} />
+      <Field
+        label={es.recurring.amountThisTime} value={text} onChangeText={setAmountText} keyboardType="decimal-pad"
+        error={amountMinor === null ? es.expenses.amountInvalid : undefined}
+      />
+      {changed && (
+        <>
+          <Help>{es.recurring.updateEstimate}</Help>
+          <Chips label={es.recurring.estimated} options={YES_NO} value={updateEstimate ? 'on' : 'off'} onChange={(value) => setUpdateEstimate(value === 'on')} />
+        </>
+      )}
+      <ErrorText>{errorText(save.error)}</ErrorText>
+      {canEdit && (
+        <Button
+          label={es.recurring.confirmNow} disabled={amountMinor === null || save.isPending}
+          onPress={() => amountMinor !== null && save.mutate({
+            occurrenceId, ...(changed && { amount: amountMinor, ...(updateEstimate && { updateEstimate: true }) }),
+          })}
+        />
+      )}
+      <LinkButton label={es.expenses.cancel} onPress={onDone} />
+    </>
+  );
+}

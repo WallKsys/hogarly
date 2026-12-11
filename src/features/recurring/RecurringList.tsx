@@ -87,9 +87,10 @@ export function RecurringList() {
 }
 
 function PendingActions({ occurrence, fijo, canSkip, asking, busy, onConfirm, onAsk, onCancel, onSkip }: {
-  occurrence: Occurrence; fijo: Recurring; canSkip: boolean; asking: boolean; busy: boolean;
+  occurrence: Occurrence; fijo: Recurring; /** Quien puede editar el fijo puede confirmarlo o saltearlo. */ canSkip: boolean; asking: boolean; busy: boolean;
   onConfirm: () => void; onAsk: () => void; onCancel: () => void; onSkip: () => void;
 }) {
+  if (!canSkip) return null;
   if (asking) {
     return (
       <>
@@ -102,7 +103,7 @@ function PendingActions({ occurrence, fijo, canSkip, asking, busy, onConfirm, on
   return (
     <>
       <Button label={es.recurring.confirm} onPress={onConfirm} />
-      {canSkip && <LinkButton label={es.recurring.skip} onPress={onAsk} />}
+      <LinkButton label={es.recurring.skip} onPress={onAsk} />
     </>
   );
 }

@@ -1,7 +1,7 @@
 import { callApi } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 import {
-  confirmOccurrence, fetchOccurrences, fetchRecurring, occurrencesKey, recurringKey, saveRecurring, skipOccurrence, syncRecurring,
+  confirmOccurrence, fetchOccurrence, fetchOccurrences, fetchRecurring, occurrencesKey, recurringKey, saveRecurring, skipOccurrence, syncRecurring,
 } from '@/features/recurring/api';
 
 jest.mock('@/lib/supabase', () => ({ supabase: { from: jest.fn() } }));
@@ -68,4 +68,15 @@ test('las llamadas van a su operación', async () => {
   await skipOccurrence({ occurrenceId: 'o1' });
   await syncRecurring();
   expect(jest.mocked(callApi).mock.calls.map(([op]) => op)).toEqual(['saveRecurring', 'confirmOccurrence', 'skipOccurrence', 'syncRecurring']);
+});
+
+test('fetchOccurrence devuelve esa ocurrencia o null', async () => {
+  const one = { id: 'o1', recurring_id: 'r1', cycle_id: 'cy1', expected_on: '2026-12-10', estimated_minor: 100000, status: 'confirmed', transaction_id: 't1' };
+  const made = serve({ recurring_occurrences: { data: [one], error: null } });
+  expect(await fetchOccurrence('o1')).toEqual({
+    id: 'o1', recurringId: 'r1', cycleId: 'cy1', expectedOn: '2026-12-10', estimatedMinor: 100000, status: 'confirmed', transactionId: 't1',
+  });
+  expect(made.recurring_occurrences!.calls).toEqual(expect.arrayContaining([['eq', ['id', 'o1']]]));
+  serve({ recurring_occurrences: { data: [], error: null } });
+  expect(await fetchOccurrence('x')).toBeNull();
 });

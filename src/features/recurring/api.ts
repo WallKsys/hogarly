@@ -43,6 +43,7 @@ export type Occurrence = {
 };
 
 export const recurringKey = (userId: string | null) => ['recurring', userId] as const;
+export const occurrenceKey = (userId: string | null, id: string | null) => ['occurrences', userId, 'one', id] as const;
 export const occurrencesKey = (userId: string | null, cycleId: string | null) => ['occurrences', userId, cycleId] as const;
 
 const COLUMNS = 'id, concept, category_id, payment_method_id, card_id, paid_by_member_id, created_by_member_id, estimated_minor, date_rule, '
@@ -87,16 +88,29 @@ type RecurringRow = {
   ends_on: string | null; version: number; recurring_shares: { member_id: string; weight: number }[];
 };
 
+const OCCURRENCE_COLUMNS = 'id, recurring_id, cycle_id, expected_on, estimated_minor, status, transaction_id';
+type OccurrenceRow = {
+  id: string; recurring_id: string; cycle_id: string; expected_on: string; estimated_minor: number;
+  status: Occurrence['status']; transaction_id: string | null;
+};
+const occurrenceOf = (o: OccurrenceRow): Occurrence => ({
+  id: o.id, recurringId: o.recurring_id, cycleId: o.cycle_id, expectedOn: o.expected_on, estimatedMinor: o.estimated_minor,
+  status: o.status, transactionId: o.transaction_id,
+});
+
 /** Las ocurrencias de un período, por fecha esperada. */
 export async function fetchOccurrences(cycleId: string): Promise<Occurrence[]> {
-  const { data, error } = await supabase.from('recurring_occurrences')
-    .select('id, recurring_id, cycle_id, expected_on, estimated_minor, status, transaction_id')
+  const { data, error } = await supabase.from('recurring_occurrences').select(OCCURRENCE_COLUMNS)
     .eq('cycle_id', cycleId).order('expected_on', { ascending: true });
   if (error) throw error;
-  return data.map((o) => ({
-    id: o.id, recurringId: o.recurring_id, cycleId: o.cycle_id, expectedOn: o.expected_on, estimatedMinor: o.estimated_minor,
-    status: o.status, transactionId: o.transaction_id,
-  }));
+  return data.map(occurrenceOf);
+}
+
+/** Una ocurrencia, o `null` si no existe o quien llama no la ve. */
+export async function fetchOccurrence(id: string): Promise<Occurrence | null> {
+  const { data, error } = await supabase.from('recurring_occurrences').select(OCCURRENCE_COLUMNS).eq('id', id);
+  if (error) throw error;
+  return data[0] ? occurrenceOf(data[0]) : null;
 }
 
 export const saveRecurring = (input: Input<'saveRecurring'>) => callApi('saveRecurring', input);
