@@ -62,7 +62,7 @@ export async function planSplit(tx: Tx, householdId: string, split: Split): Prom
   return { scope: split.scope, basis, parts, visibility };
 }
 
-async function methodOf(tx: Tx, householdId: string, id: string): Promise<Method> {
+export async function methodOf(tx: Tx, householdId: string, id: string): Promise<Method> {
   const [row] = await tx<Method[]>`
     select id, payer_member_id as "payerId", allows_installments as installments, closing_rule as closing, archived_at is not null as archived
       from public.payment_methods where id = ${id} and household_id = ${householdId}`;
