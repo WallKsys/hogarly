@@ -27,8 +27,8 @@ const beto: Member = { ...ana, id: 'beto', name: 'Beto', userId: 'u2', role: 'me
 const caro: Member = { ...ana, id: 'caro', name: 'Caro', userId: 'u3', role: 'member' };
 
 const alquiler: Recurring = {
-  id: 'r1', concept: 'Alquiler', categoryId: 'casa', categoryName: 'Casa', methodId: 'cash', methodName: 'Efectivo', paidById: 'ana',
-  createdById: 'ana', estimatedMinor: 100000, dateRule: { kind: 'day_of_month', day: 10 }, autoConfirm: false, scope: 'common',
+  id: 'r1', concept: 'Alquiler', categoryId: 'casa', categoryName: 'Casa', methodId: 'cash', methodName: 'Efectivo', cardId: null, paidById: 'ana',
+  createdById: 'ana', estimatedMinor: 100000, dateRule: { kind: 'day_of_month', day: 10 }, autoConfirm: false, splitBasis: null, scope: 'common',
   visibility: 'open', startsOn: '2026-11-01', endsOn: null, version: 1, shares: [],
 };
 const internet: Recurring = {

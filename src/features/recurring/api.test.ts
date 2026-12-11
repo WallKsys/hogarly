@@ -1,7 +1,7 @@
 import { callApi } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 import {
-  confirmOccurrence, fetchOccurrences, fetchRecurring, fetchRecurringById, occurrencesKey, recurringKey, saveRecurring, skipOccurrence, syncRecurring,
+  confirmOccurrence, fetchOccurrences, fetchRecurring, occurrencesKey, recurringKey, saveRecurring, skipOccurrence, syncRecurring,
 } from '@/features/recurring/api';
 
 jest.mock('@/lib/supabase', () => ({ supabase: { from: jest.fn() } }));
@@ -22,7 +22,7 @@ function serve(tables: Record<string, { data: unknown; error: unknown }>) {
 }
 
 const row = (over: Record<string, unknown> = {}) => ({
-  id: 'r1', concept: 'Alquiler', category_id: 'c1', payment_method_id: 'm1', paid_by_member_id: 'ana', created_by_member_id: 'beto',
+  id: 'r1', concept: 'Alquiler', category_id: 'c1', payment_method_id: 'm1', card_id: 'k1', split_basis: 'percentage', paid_by_member_id: 'ana', created_by_member_id: 'beto',
   estimated_minor: 100000, date_rule: { kind: 'day_of_month', day: 10 }, auto_confirm: true, scope: 'partial', visibility: 'private',
   starts_on: '2026-12-01', ends_on: null, version: 3, recurring_shares: [{ member_id: 'ana', weight: 70 }, { member_id: 'beto', weight: 30 }], ...over,
 });
@@ -41,17 +41,10 @@ test('las claves llevan el usuario', () => {
 test('fetchRecurring arma cada fijo con nombres, partes y versión', async () => {
   serve({ recurring_expenses: { data: [row()], error: null }, ...lookups });
   expect(await fetchRecurring()).toEqual([{
-    id: 'r1', concept: 'Alquiler', categoryId: 'c1', categoryName: 'Hogar', methodId: 'm1', methodName: 'Visa', paidById: 'ana', createdById: 'beto',
-    estimatedMinor: 100000, dateRule: { kind: 'day_of_month', day: 10 }, autoConfirm: true, scope: 'partial', visibility: 'private',
+    id: 'r1', concept: 'Alquiler', categoryId: 'c1', categoryName: 'Hogar', methodId: 'm1', methodName: 'Visa', cardId: 'k1', paidById: 'ana', createdById: 'beto',
+    estimatedMinor: 100000, dateRule: { kind: 'day_of_month', day: 10 }, autoConfirm: true, splitBasis: 'percentage', scope: 'partial', visibility: 'private',
     startsOn: '2026-12-01', endsOn: null, version: 3, shares: [{ memberId: 'ana', weight: 70 }, { memberId: 'beto', weight: 30 }],
   }]);
-});
-
-test('fetchRecurringById devuelve ese fijo o null si no se ve', async () => {
-  serve({ recurring_expenses: { data: [row()], error: null }, ...lookups });
-  expect((await fetchRecurringById('r1'))?.id).toBe('r1');
-  serve({ recurring_expenses: { data: [], error: null }, ...lookups });
-  expect(await fetchRecurringById('x')).toBeNull();
 });
 
 test('fetchOccurrences pide las del período, por fecha esperada', async () => {

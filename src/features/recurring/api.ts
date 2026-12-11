@@ -15,11 +15,14 @@ export type Recurring = {
   categoryName: string;
   methodId: string;
   methodName: string;
+  cardId: string | null;
   paidById: string;
   createdById: string;
   estimatedMinor: number;
   dateRule: DateRule;
   autoConfirm: boolean;
+  /** `null`: sigue la regla vigente del hogar (sin partes propias). */
+  splitBasis: 'equal' | 'percentage' | null;
   scope: Scope;
   visibility: Visibility;
   startsOn: LocalDate;
@@ -42,8 +45,8 @@ export type Occurrence = {
 export const recurringKey = (userId: string | null) => ['recurring', userId] as const;
 export const occurrencesKey = (userId: string | null, cycleId: string | null) => ['occurrences', userId, cycleId] as const;
 
-const COLUMNS = 'id, concept, category_id, payment_method_id, paid_by_member_id, created_by_member_id, estimated_minor, date_rule, '
-  + 'auto_confirm, scope, visibility, starts_on, ends_on, version, recurring_shares(member_id, weight)';
+const COLUMNS = 'id, concept, category_id, payment_method_id, card_id, paid_by_member_id, created_by_member_id, estimated_minor, date_rule, '
+  + 'auto_confirm, split_basis, scope, visibility, starts_on, ends_on, version, recurring_shares(member_id, weight)';
 
 /** Los fijos que ve quien llama (la RLS decide), con nombres, del más viejo al más nuevo. */
 export async function fetchRecurring(): Promise<Recurring[]> {
@@ -62,11 +65,13 @@ export async function fetchRecurring(): Promise<Recurring[]> {
     categoryName: category.get(r.category_id) ?? '',
     methodId: r.payment_method_id,
     methodName: method.get(r.payment_method_id) ?? '',
+    cardId: r.card_id,
     paidById: r.paid_by_member_id,
     createdById: r.created_by_member_id,
     estimatedMinor: r.estimated_minor,
     dateRule: r.date_rule,
     autoConfirm: r.auto_confirm,
+    splitBasis: r.split_basis,
     scope: r.scope,
     visibility: r.visibility,
     startsOn: r.starts_on,
@@ -77,15 +82,10 @@ export async function fetchRecurring(): Promise<Recurring[]> {
 }
 
 type RecurringRow = {
-  id: string; concept: string; category_id: string; payment_method_id: string; paid_by_member_id: string; created_by_member_id: string;
-  estimated_minor: number; date_rule: DateRule; auto_confirm: boolean; scope: Scope; visibility: Visibility; starts_on: string;
+  id: string; concept: string; category_id: string; payment_method_id: string; card_id: string | null; paid_by_member_id: string; created_by_member_id: string;
+  estimated_minor: number; date_rule: DateRule; auto_confirm: boolean; split_basis: 'equal' | 'percentage' | null; scope: Scope; visibility: Visibility; starts_on: string;
   ends_on: string | null; version: number; recurring_shares: { member_id: string; weight: number }[];
 };
-
-/** Un fijo, o `null` si no existe o quien llama no lo ve. */
-export async function fetchRecurringById(id: string): Promise<Recurring | null> {
-  return (await fetchRecurring()).find((r) => r.id === id) ?? null;
-}
 
 /** Las ocurrencias de un período, por fecha esperada. */
 export async function fetchOccurrences(cycleId: string): Promise<Occurrence[]> {
