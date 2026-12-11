@@ -6,9 +6,10 @@ import { useSession } from '@/features/auth/SessionProvider';
 import { fetchCycles, fetchExpenses, fetchHouseholdInfo } from '@/features/expenses/api';
 import { fetchMembers } from '@/features/members/api';
 import {
-  fetchOccurrences, fetchRecurring, skipOccurrence, syncRecurring, type Occurrence, type Recurring,
+  fetchOccurrences, fetchPendingOccurrences, fetchRecurring, skipOccurrence, syncRecurring, type Occurrence, type Recurring,
 } from '@/features/recurring/api';
 import { es } from '@/i18n/es';
+import { formatDate } from '@/i18n/format';
 import { renderScreen } from '@/test/renderScreen';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
@@ -19,7 +20,7 @@ jest.mock('@/features/expenses/api', () => ({
 }));
 jest.mock('@/features/recurring/api', () => ({
   ...jest.requireActual('@/features/recurring/api'),
-  fetchRecurring: jest.fn(), fetchOccurrences: jest.fn(), skipOccurrence: jest.fn(), syncRecurring: jest.fn(),
+  fetchRecurring: jest.fn(), fetchOccurrences: jest.fn(), fetchPendingOccurrences: jest.fn(), skipOccurrence: jest.fn(), syncRecurring: jest.fn(),
 }));
 
 const ana: Member = { id: 'ana', name: 'Ana', kind: 'person', userId: 'u1', role: 'admin', guardianId: null, weight: 1 };
@@ -58,6 +59,7 @@ beforeEach(() => {
   jest.mocked(fetchExpenses).mockResolvedValue([]);
   jest.mocked(fetchRecurring).mockResolvedValue([alquiler, internet]);
   jest.mocked(fetchOccurrences).mockResolvedValue([pending()]);
+  jest.mocked(fetchPendingOccurrences).mockResolvedValue([pending()]);
   jest.mocked(skipOccurrence).mockResolvedValue(null);
   jest.mocked(syncRecurring).mockResolvedValue({ created: 0, confirmed: 0 });
 });
@@ -100,6 +102,7 @@ describe('Fijos: para confirmar', () => {
     jest.mocked(fetchOccurrences).mockResolvedValue([
       pending({ id: 'o1', status: 'confirmed', transactionId: 't1' }), pending({ id: 'o2', recurringId: 'r2', status: 'skipped' }),
     ]);
+    jest.mocked(fetchPendingOccurrences).mockResolvedValue([]);
     await openFijos();
     expect(await screen.findByText(new RegExp(es.recurring.confirmed))).toBeTruthy();
     expect(screen.getByText(new RegExp(es.recurring.skipped))).toBeTruthy();
@@ -116,6 +119,25 @@ describe('Fijos: para confirmar', () => {
   });
 });
 
+describe('Fijos: pendientes de varios períodos', () => {
+  test('una pendiente de un período anterior sigue a la vista para confirmarla o saltearla', async () => {
+    jest.mocked(fetchOccurrences).mockResolvedValue([]);
+    jest.mocked(fetchPendingOccurrences).mockResolvedValue([pending({ id: 'vieja', cycleId: 'cy0', expectedOn: '2026-11-10' })]);
+    await openFijos();
+    expect(await screen.findByText(new RegExp(formatDate('2026-11-10')))).toBeTruthy();
+    await press(es.recurring.confirm);
+    expect(await screen.findByText('PANTALLA CONFIRMAR')).toBeTruthy();
+  });
+
+  test('los botones de cada pendiente van justo debajo de su fijo', async () => {
+    jest.mocked(fetchPendingOccurrences).mockResolvedValue([pending(), pending({ id: 'o2', recurringId: 'r2' })]);
+    await openFijos();
+    await screen.findAllByText(/Internet/);
+    const texts = screen.getAllByText(/^(Alquiler|Internet|Confirmar|Saltear)$/).map((n) => n.props.children);
+    expect(texts.slice(0, 6)).toEqual(['Alquiler', es.recurring.confirm, es.recurring.skip, 'Internet', es.recurring.confirm, es.recurring.skip]);
+  });
+});
+
 describe('Fijos: todos', () => {
   test('lista cada fijo con su estimación, su regla en palabras, si es automático y el candado de lo privado', async () => {
     await openFijos();
@@ -128,6 +150,7 @@ describe('Fijos: todos', () => {
   test('sin fijos invita a crear el primero, y Nuevo fijo abre el formulario', async () => {
     jest.mocked(fetchRecurring).mockResolvedValue([]);
     jest.mocked(fetchOccurrences).mockResolvedValue([]);
+    jest.mocked(fetchPendingOccurrences).mockResolvedValue([]);
     await openFijos();
     expect(await screen.findByText(es.recurring.none)).toBeTruthy();
     await press(es.recurring.add);

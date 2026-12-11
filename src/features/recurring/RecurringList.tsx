@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { canEditExpense } from '@/domain/permissions';
 import { useSession } from '@/features/auth/SessionProvider';
 import { cyclesKey, fetchCycles, fetchHouseholdInfo, householdInfoKey } from '@/features/expenses/api';
 import { useMembers } from '@/features/members/useMembers';
 import {
-  fetchOccurrences, fetchRecurring, occurrencesKey, recurringKey, skipOccurrence, type Occurrence, type Recurring,
+  fetchOccurrences, fetchPendingOccurrences, fetchRecurring, occurrencesKey, recurringKey, skipOccurrence, type Occurrence, type Recurring,
 } from '@/features/recurring/api';
 import { ruleText } from '@/features/recurring/ruleText';
 import { es } from '@/i18n/es';
@@ -30,10 +30,13 @@ export function RecurringList() {
     queryFn: () => fetchOccurrences(cycle!.id),
     enabled: cycle !== undefined,
   });
+  const pendingQuery = useQuery({ queryKey: occurrencesKey(userId, 'pending'), queryFn: fetchPendingOccurrences });
   const [asking, setAsking] = useState<string | null>(null);
   const skip = useSave((id: string) => skipOccurrence({ occurrenceId: id }), () => setAsking(null));
 
-  if (!info.data || !recurring.data || !members.data) return <QueryStatus query={[info, recurring, members].find((q) => !q.data) ?? info} />;
+  if (!info.data || !recurring.data || !members.data || !pendingQuery.data) {
+    return <QueryStatus query={[info, recurring, members, pendingQuery].find((q) => !q.data) ?? info} />;
+  }
   const { currencyCode, exponent } = info.data;
   const money = (minor: number) => formatMoney(minor, currencyCode, exponent);
   const byId = new Map(recurring.data.map((r) => [r.id, r]));
@@ -42,7 +45,8 @@ export function RecurringList() {
     return me !== undefined && (author ? canEditExpense(me, author, r.scope) : me.role === 'admin');
   };
   const list: Occurrence[] = occurrences.data ?? [];
-  const open = list.filter((o) => o.status === 'pending' && byId.has(o.recurringId));
+  // Lo pendiente de cualquier período (lo que quedó sin confirmar no se pierde al cambiar de período).
+  const open = pendingQuery.data.filter((o) => byId.has(o.recurringId));
   const closed = list.filter((o) => o.status !== 'pending' && byId.has(o.recurringId));
 
   return (
@@ -52,19 +56,19 @@ export function RecurringList() {
       {open.map((o) => {
         const fijo = byId.get(o.recurringId)!;
         return (
-          <Row
-            key={o.id} label={fijo.concept} detail={`${money(o.estimatedMinor)} · ${es.recurring.expected} ${formatDate(o.expectedOn)}`}
-            onPress={() => router.push(`/fijo/${fijo.id}`)}
-          />
+          <Fragment key={o.id}>
+            <Row
+              label={fijo.concept} detail={`${money(o.estimatedMinor)} · ${es.recurring.expected} ${formatDate(o.expectedOn)}`}
+              onPress={() => router.push(`/fijo/${fijo.id}`)}
+            />
+            <PendingActions
+              fijo={fijo} canSkip={mine(fijo)} asking={asking === o.id} busy={skip.isPending}
+              onConfirm={() => router.push(`/fijo/confirmar/${o.id}`)} onAsk={() => setAsking(o.id)} onCancel={() => setAsking(null)}
+              onSkip={() => skip.mutate(o.id)}
+            />
+          </Fragment>
         );
       })}
-      {open.map((o) => (
-        <PendingActions
-          key={o.id} occurrence={o} fijo={byId.get(o.recurringId)!} canSkip={mine(byId.get(o.recurringId)!)} asking={asking === o.id}
-          onConfirm={() => router.push(`/fijo/confirmar/${o.id}`)} onAsk={() => setAsking(o.id)} onCancel={() => setAsking(null)}
-          onSkip={() => skip.mutate(o.id)} busy={skip.isPending}
-        />
-      ))}
       <ErrorText>{errorText(skip.error)}</ErrorText>
       {closed.map((o) => {
         const fijo = byId.get(o.recurringId)!;
@@ -86,8 +90,8 @@ export function RecurringList() {
   );
 }
 
-function PendingActions({ occurrence, fijo, canSkip, asking, busy, onConfirm, onAsk, onCancel, onSkip }: {
-  occurrence: Occurrence; fijo: Recurring; /** Quien puede editar el fijo puede confirmarlo o saltearlo. */ canSkip: boolean; asking: boolean; busy: boolean;
+function PendingActions({ fijo, canSkip, asking, busy, onConfirm, onAsk, onCancel, onSkip }: {
+  fijo: Recurring; /** Quien puede editar el fijo puede confirmarlo o saltearlo. */ canSkip: boolean; asking: boolean; busy: boolean;
   onConfirm: () => void; onAsk: () => void; onCancel: () => void; onSkip: () => void;
 }) {
   if (!canSkip) return null;

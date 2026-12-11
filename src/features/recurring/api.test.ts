@@ -1,7 +1,7 @@
 import { callApi } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 import {
-  confirmOccurrence, fetchOccurrence, fetchOccurrences, fetchRecurring, occurrencesKey, recurringKey, saveRecurring, skipOccurrence, syncRecurring,
+  confirmOccurrence, fetchOccurrence, fetchOccurrences, fetchPendingOccurrences, fetchRecurring, occurrencesKey, recurringKey, saveRecurring, skipOccurrence, syncRecurring,
 } from '@/features/recurring/api';
 
 jest.mock('@/lib/supabase', () => ({ supabase: { from: jest.fn() } }));
@@ -79,4 +79,11 @@ test('fetchOccurrence devuelve esa ocurrencia o null', async () => {
   expect(made.recurring_occurrences!.calls).toEqual(expect.arrayContaining([['eq', ['id', 'o1']]]));
   serve({ recurring_occurrences: { data: [], error: null } });
   expect(await fetchOccurrence('x')).toBeNull();
+});
+
+test('fetchPendingOccurrences pide las pendientes de todos los períodos, por fecha esperada', async () => {
+  const made = serve({ recurring_occurrences: { data: [], error: null } });
+  expect(await fetchPendingOccurrences()).toEqual([]);
+  expect(made.recurring_occurrences!.calls).toEqual(expect.arrayContaining([['eq', ['status', 'pending']], ['order', ['expected_on', { ascending: true }]]]));
+  expect(made.recurring_occurrences!.calls.some(([, args]) => args[0] === 'cycle_id')).toBe(false);
 });

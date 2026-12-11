@@ -106,6 +106,14 @@ export async function fetchOccurrences(cycleId: string): Promise<Occurrence[]> {
   return data.map(occurrenceOf);
 }
 
+/** Las pendientes de todos los períodos: lo que quedó sin confirmar ni saltear no se pierde al cambiar de período. */
+export async function fetchPendingOccurrences(): Promise<Occurrence[]> {
+  const { data, error } = await supabase.from('recurring_occurrences').select(OCCURRENCE_COLUMNS)
+    .eq('status', 'pending').order('expected_on', { ascending: true });
+  if (error) throw error;
+  return data.map(occurrenceOf);
+}
+
 /** Una ocurrencia, o `null` si no existe o quien llama no la ve. */
 export async function fetchOccurrence(id: string): Promise<Occurrence | null> {
   const { data, error } = await supabase.from('recurring_occurrences').select(OCCURRENCE_COLUMNS).eq('id', id);
