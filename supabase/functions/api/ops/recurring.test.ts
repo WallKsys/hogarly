@@ -14,6 +14,7 @@ const [ANA_M, BETO_M, CARO_M] = ['1a', '1b', '1c'].map((p) => `${p}000000-0000-0
 const COMIDA = 'ca000000-0000-0000-0000-000000000000';
 const AJENA = 'cb000000-0000-0000-0000-000000000000';
 const CASH = 'd1000000-0000-0000-0000-000000000000'; // sin pagador ni cuotas
+const DEBIT = 'd2000000-0000-0000-0000-000000000000'; // sin pagador, con cuotas, sin resúmenes
 const VISA = 'd3000000-0000-0000-0000-000000000000'; // paga Ana, cuotas, cierre el 20 y vence el 5
 const AJENO = 'd9000000-0000-0000-0000-000000000000'; // del otro hogar
 const TARJETA = 'e2000000-0000-0000-0000-000000000000'; // adicional de Beto en VISA
@@ -24,6 +25,7 @@ beforeEach(async () => {
   await asOwner(async (tx) => {
     await tx`insert into public.payment_methods (id, household_id, name, payer_member_id, allows_installments, closing_rule, due_rule) values
       (${CASH}, ${HH}, 'Efectivo', null, false, null, null),
+      (${DEBIT}, ${HH}, 'Débito', null, true, null, null),
       (${VISA}, ${HH}, 'Visa Ana', ${ANA_M!}, true, '{"kind":"day_of_month","day":20}', '{"kind":"day_of_month","day":5}'),
       (${AJENO}, '20000000-0000-0000-0000-000000000000', 'Ajeno', null, false, null, null)`;
     await tx`insert into public.payment_cards (id, household_id, payment_method_id, holder_member_id) values
@@ -175,9 +177,12 @@ describe('saveRecurring: editar y terminar', () => {
 });
 
 describe('saveRecurring: las ocurrencias pendientes', () => {
-  const pending = (tx: Tx, recurringId: string, expectedOn: string) => tx`
+  const pending = async (tx: Tx, recurringId: string, expectedOn: string) => {
+    await tx`delete from public.recurring_occurrences where recurring_id = ${recurringId}`;
+    await tx`
     insert into public.recurring_occurrences (household_id, recurring_id, cycle_id, expected_on, estimated_minor)
     values (${HH}, ${recurringId}, 'c0000000-0000-0000-0000-000000000000', ${expectedOn}, 100000)`;
+  };
 
   test('terminar el fijo saltea las pendientes con fecha posterior al fin', async () => {
     const created = await kept(ANA, (ctx) => save(ctx));
@@ -209,8 +214,11 @@ const C0 = 'c0000000-0000-0000-0000-000000000000';
 async function withOccurrence(change: Record<string, unknown> = {}, { by = ANA, expectedOn = TODAY, estimated = 100000 } = {}) {
   const saved = await kept(by, (ctx) => save(ctx, change));
   const occurrenceId = crypto.randomUUID();
-  await asOwner((tx) => tx`insert into public.recurring_occurrences (id, household_id, recurring_id, cycle_id, expected_on, estimated_minor)
-                           values (${occurrenceId}, ${HH}, ${saved.recurringId}, ${C0}, ${expectedOn}, ${estimated})`);
+  await asOwner(async (tx) => {
+    await tx`delete from public.recurring_occurrences where recurring_id = ${saved.recurringId}`;
+    await tx`insert into public.recurring_occurrences (id, household_id, recurring_id, cycle_id, expected_on, estimated_minor)
+             values (${occurrenceId}, ${HH}, ${saved.recurringId}, ${C0}, ${expectedOn}, ${estimated})`;
+  });
   return { ...saved, occurrenceId };
 }
 const confirm = (ctx: Ctx, occurrenceId: string, change: Record<string, unknown> = {}) =>
@@ -337,5 +345,136 @@ describe('skipOccurrence', () => {
     });
     const other = await withOccurrence();
     await as(CARO, async (ctx) => expect(await failure(skip(ctx, other.occurrenceId))).toEqual({ key: 'no_permission' }));
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Sincronizar: crear las ocurrencias de cada período y confirmar las automáticas
+// ---------------------------------------------------------------------------------------------
+const C_PAST = 'c9000000-0000-0000-0000-000000000000';
+const dayOf = (date: string) => ({ kind: 'day_of_month', day: Number(date.slice(8)) });
+const sync = (ctx: Ctx) => run(ctx, 'syncRecurring', {}) as Promise<{ created: number; confirmed: number }>;
+const allOccurrences = (tx: Tx, recurringId: string) => tx<{ cycle_id: string; expected_on: string; status: string }[]>`
+  select cycle_id, expected_on::text, status::text from public.recurring_occurrences where recurring_id = ${recurringId} order by expected_on`;
+
+/** Un fijo escrito como dueño, sin ocurrencias, para ver qué hace la sincronización. */
+async function owned(change: Record<string, unknown> = {}) {
+  const row = {
+    id: crypto.randomUUID(), concept: 'Gas', category_id: COMIDA, method_id: CASH, estimated: 100000, rule: dayOf(addDays(TODAY, 2)),
+    auto: false, basis: null as string | null, scope: 'common', visibility: 'open', starts_on: TODAY, ends_on: null as string | null,
+    created_by: ANA_M!, ...change,
+  };
+  await asOwner(async (tx) => {
+    await tx`insert into public.recurring_expenses (id, household_id, concept, category_id, payment_method_id, paid_by_member_id, estimated_minor,
+               date_rule, auto_confirm, split_basis, scope, visibility, starts_on, ends_on, created_by_member_id)
+             values (${row.id}, ${HH}, ${row.concept}, ${row.category_id}, ${row.method_id}, ${ANA_M!}, ${row.estimated}, ${tx.json(row.rule)},
+               ${row.auto}, ${row.basis as never}, ${row.scope as never}, ${row.visibility as never}, ${row.starts_on}, ${row.ends_on}, ${row.created_by})`;
+  });
+  return row.id;
+}
+
+describe('syncRecurring: ocurrencias', () => {
+  test('al guardar un fijo, su fecha cae en el período actual y queda una pendiente con la estimación', async () => {
+    await as(ANA, async (ctx) => {
+      const created = await save(ctx, { dateRule: dayOf(addDays(TODAY, 2)) });
+      expect(await occurrences(ctx.tx, created.recurringId)).toEqual([{ expected_on: addDays(TODAY, 2), estimated: '100000', status: 'pending' }]);
+    });
+  });
+
+  test('sincronizar dos veces no duplica', async () => {
+    const id = await owned();
+    await as(ANA, async (ctx) => {
+      expect(await sync(ctx)).toEqual({ created: 1, confirmed: 0 });
+      expect(await sync(ctx)).toEqual({ created: 0, confirmed: 0 });
+      expect(await allOccurrences(ctx.tx, id)).toHaveLength(1);
+    });
+  });
+
+  test('una por período que ya empezó, y ninguna de los futuros', async () => {
+    await asOwner((tx) => tx`insert into public.billing_cycles (id, household_id, seq, starts_on, ends_on)
+                             values (${C_PAST}, ${HH}, -1, current_date - 50, current_date - 21)`);
+    const id = await owned({ starts_on: addDays(TODAY, -55) });
+    await as(ANA, async (ctx) => {
+      expect((await sync(ctx)).created).toBe(2);
+      expect((await allOccurrences(ctx.tx, id)).map((o) => o.cycle_id)).toEqual([C_PAST, C0]);
+    });
+  });
+
+  test('con un fin pasado no se crean las de períodos posteriores', async () => {
+    await asOwner((tx) => tx`insert into public.billing_cycles (id, household_id, seq, starts_on, ends_on)
+                             values (${C_PAST}, ${HH}, -1, current_date - 50, current_date - 21)`);
+    const id = await owned({ starts_on: addDays(TODAY, -55), ends_on: addDays(TODAY, -1) });
+    await as(ANA, async (ctx) => {
+      await sync(ctx);
+      expect((await allOccurrences(ctx.tx, id)).map((o) => o.cycle_id)).toEqual([C_PAST]);
+    });
+  });
+
+  test('un fijo que empieza a mitad de período, con su fecha ya pasada, espera al siguiente', async () => {
+    const id = await owned({ rule: dayOf(addDays(TODAY, -3)), starts_on: TODAY });
+    await as(ANA, async (ctx) => {
+      expect(await sync(ctx)).toEqual({ created: 0, confirmed: 0 });
+      expect(await allOccurrences(ctx.tx, id)).toEqual([]);
+    });
+  });
+
+  test('un fijo privado solo lo sincroniza quien lo ve', async () => {
+    const id = await owned({ scope: 'partial', basis: 'equal', visibility: 'private' });
+    await asOwner((tx) => tx`insert into public.recurring_shares (recurring_id, household_id, member_id, weight)
+                             values (${id}, ${HH}, ${ANA_M!}, 1), (${id}, ${HH}, ${BETO_M!}, 1)`);
+    await as(CARO, async (ctx) => expect(await sync(ctx)).toEqual({ created: 0, confirmed: 0 }));
+    await as(BETO, async (ctx) => expect((await sync(ctx)).created).toBe(1));
+  });
+});
+
+describe('syncRecurring: confirmación automática', () => {
+  test('con fecha esperada hoy se confirma sola y crea el gasto', async () => {
+    const id = await owned({ auto: true, rule: dayOf(TODAY) });
+    await as(ANA, async (ctx) => {
+      expect(await sync(ctx)).toEqual({ created: 1, confirmed: 1 });
+      const [occ] = await allOccurrences(ctx.tx, id);
+      expect(occ).toMatchObject({ expected_on: TODAY, status: 'confirmed' });
+      const [row] = await expense(ctx.tx, (await ctx.tx`select id from public.recurring_occurrences where recurring_id = ${id}`)[0]!.id);
+      expect(row).toMatchObject({ amount: '100000', purchased_on: TODAY, concept: 'Gas' });
+    });
+  });
+
+  test('guardar un fijo automático cuya fecha es hoy ya lo confirma', async () => {
+    await as(ANA, async (ctx) => {
+      const created = await save(ctx, { autoConfirm: true, dateRule: dayOf(TODAY) });
+      expect((await occurrences(ctx.tx, created.recurringId))[0]!.status).toBe('confirmed');
+    });
+  });
+
+  test('con fecha futura, o sin ser automático, queda pendiente', async () => {
+    const future = await owned({ auto: true });
+    const manual = await owned({ auto: false, rule: dayOf(TODAY) });
+    await as(ANA, async (ctx) => {
+      expect(await sync(ctx)).toEqual({ created: 2, confirmed: 0 });
+      expect((await allOccurrences(ctx.tx, future))[0]!.status).toBe('pending');
+      expect((await allOccurrences(ctx.tx, manual))[0]!.status).toBe('pending');
+    });
+  });
+
+  test('si una no puede confirmarse (medio archivado) queda pendiente y las demás se procesan', async () => {
+    const broken = await owned({ auto: true, rule: dayOf(TODAY), method_id: CASH });
+    const fine = await owned({ auto: true, rule: dayOf(TODAY), method_id: DEBIT });
+    await asOwner((tx) => tx`update public.payment_methods set archived_at = now() where id = ${CASH}`);
+    await as(ANA, async (ctx) => {
+      expect(await sync(ctx)).toEqual({ created: 2, confirmed: 1 });
+      expect((await allOccurrences(ctx.tx, broken))[0]!.status).toBe('pending');
+      expect((await allOccurrences(ctx.tx, fine))[0]!.status).toBe('confirmed');
+    });
+  });
+
+  test('"hoy" es el del hogar aunque el servidor ya esté en el día siguiente', async () => {
+    const lateNow = new Date(`${addDays(TODAY, 1)}T02:00:00Z`); // 23:00 del día de hoy en Buenos Aires
+    const today = await owned({ auto: true, rule: dayOf(TODAY) });
+    const tomorrow = await owned({ auto: true, rule: dayOf(addDays(TODAY, 1)) });
+    await as(ANA, async (ctx) => {
+      expect(await sync(ctx)).toEqual({ created: 2, confirmed: 1 });
+      expect((await allOccurrences(ctx.tx, today))[0]!.status).toBe('confirmed');
+      expect((await allOccurrences(ctx.tx, tomorrow))[0]!.status).toBe('pending');
+    }, lateNow);
   });
 });

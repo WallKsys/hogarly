@@ -6,7 +6,8 @@ import type { contract } from '@/domain/api/index.ts';
 import { addDays, sameRule, type DateRule } from '@/domain/dateRule.ts';
 import { DomainError } from '@/domain/errors.ts';
 import { canEditExpense } from '@/domain/permissions.ts';
-import { occurrenceDate } from '@/domain/recurring.ts';
+import type { Cycle } from '@/domain/cycles.ts';
+import { occurrenceDate, periodsDue } from '@/domain/recurring.ts';
 import { fromWeight } from '@/domain/split.ts';
 import type { Ctx } from '../db.ts';
 import { rule } from './access.ts';
@@ -112,11 +113,6 @@ async function refreshPending(tx: Tx, input: In<'saveRecurring'>, sameDates: boo
   }
 }
 
-/** Crea las ocurrencias que faltan hasta el período actual y confirma las automáticas (Tarea 5). */
-export async function ensureOccurrences(_ctx: Ctx, _householdId: string): Promise<{ created: number; confirmed: number }> {
-  return { created: 0, confirmed: 0 };
-}
-
 type OccurrenceRow = {
   id: string; recurringId: string; status: 'pending' | 'confirmed' | 'skipped'; expectedOn: string; estimated: number;
   concept: string; categoryId: string; methodId: string; cardId: string | null; paidById: string; scope: 'common' | 'partial' | 'personal';
@@ -199,5 +195,51 @@ export async function skipOccurrence(ctx: Ctx, input: In<'skipOccurrence'>): Pro
   return null;
 }
 
-// La sincronización se completa en la Tarea 5 de la entrega 3.
-export const syncRecurring = (_ctx: Ctx, _input: unknown): never => { throw new DomainError('not_found'); };
+/**
+ * Crea la ocurrencia de cada fijo en cada período que ya empezó y todavía no la tiene, y confirma las
+ * automáticas cuya fecha ya llegó. Sin tarea diaria: lo llaman guardar un fijo y `syncRecurring`. Con
+ * el hogar bloqueado, dos celulares a la vez no duplican (y `unique (recurring_id, cycle_id)` lo asegura).
+ * Solo ve y procesa lo que quien llama puede ver; una automática que falla queda pendiente.
+ */
+export async function ensureOccurrences(ctx: Ctx, householdId: string): Promise<{ created: number; confirmed: number }> {
+  const { tx } = ctx;
+  await tx`select pg_advisory_xact_lock(hashtextextended(${`recurring:${householdId}`}, 0))`;
+  const today = await householdToday(ctx, householdId);
+  await ensureCycleForDate(ctx, householdId, today);
+  const cycles = await tx<(Cycle & { id: string })[]>`
+    select id, seq, starts_on::text as "startsOn", ends_on::text as "endsOn" from public.billing_cycles
+     where household_id = ${householdId} and starts_on <= ${today} order by seq`;
+  const fijos = await tx<{ id: string; dateRule: DateRule; startsOn: string; endsOn: string | null; estimated: number }[]>`
+    select id, date_rule as "dateRule", starts_on::text as "startsOn", ends_on::text as "endsOn", estimated_minor::float8 as estimated
+      from public.recurring_expenses where household_id = ${householdId}`;
+  let created = 0;
+  for (const fijo of fijos) {
+    for (const { cycle, expectedOn } of periodsDue({ rule: fijo.dateRule, cycles, startsOn: fijo.startsOn, endsOn: fijo.endsOn, today })) {
+      const made = await tx`
+        insert into public.recurring_occurrences (household_id, recurring_id, cycle_id, expected_on, estimated_minor)
+        values (${householdId}, ${fijo.id}, ${cycle.id}, ${expectedOn}, ${fijo.estimated})
+        on conflict (recurring_id, cycle_id) do nothing returning id`;
+      created += made.length;
+    }
+  }
+
+  let confirmed = 0;
+  const due = await tx<{ id: string }[]>`
+    select o.id from public.recurring_occurrences o join public.recurring_expenses r on r.id = o.recurring_id
+     where o.household_id = ${householdId} and o.status = 'pending' and r.auto_confirm and o.expected_on <= ${today}
+     order by o.expected_on, o.id`;
+  for (const { id } of due) {
+    try {
+      await tx.savepoint((sp) => confirmOne({ ...ctx, tx: sp }, id, {}, { auto: true }));
+      confirmed += 1;
+    } catch {
+      // Queda pendiente: se ve y se confirma a mano, donde el motivo se muestra.
+    }
+  }
+  return { created, confirmed };
+}
+
+export async function syncRecurring(ctx: Ctx, _input: In<'syncRecurring'>): Promise<Out<'syncRecurring'>> {
+  const { householdId } = await me(ctx.tx);
+  return ensureOccurrences(ctx, householdId);
+}

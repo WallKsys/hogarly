@@ -13,9 +13,9 @@ export function occurrenceDate(rule: DateRule, cycle: Cycle): LocalDate {
  * Los períodos que ya empezaron y en los que el fijo tiene su ocurrencia: con fecha esperada desde
  * `startsOn` y, si lo hay, hasta `endsOn`.
  */
-export function periodsDue({ rule, cycles, startsOn, endsOn, today }: {
-  rule: DateRule; cycles: Cycle[]; startsOn: LocalDate; endsOn: LocalDate | null; today: LocalDate;
-}): { cycle: Cycle; expectedOn: LocalDate }[] {
+export function periodsDue<C extends Cycle>({ rule, cycles, startsOn, endsOn, today }: {
+  rule: DateRule; cycles: C[]; startsOn: LocalDate; endsOn: LocalDate | null; today: LocalDate;
+}): { cycle: C; expectedOn: LocalDate }[] {
   return cycles
     .filter((cycle) => cycle.startsOn <= today)
     .map((cycle) => ({ cycle, expectedOn: occurrenceDate(rule, cycle) }))
