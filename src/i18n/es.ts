@@ -69,6 +69,7 @@ export const es = {
       method_mismatch: 'Este medio no tiene resúmenes.',
       amount_too_small: 'El total no alcanza para un centavo por cuota.',
       refund_invalid: 'Ese reintegro no se puede vincular a esa compra.',
+      occurrence_done: 'Ese fijo ya se confirmó o se salteó.',
     },
   },
   expenses: {

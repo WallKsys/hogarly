@@ -13,6 +13,7 @@ import { addUnconnectedMember, deactivateMember, enableFund, leaveHousehold, set
 import { setMyProfile } from './profile.ts';
 import { savePushToken } from './push.ts';
 import { createPurchase, createRefund, deletePurchase, moveToNextStatement, updatePurchase } from './purchases.ts';
+import { confirmOccurrence, saveRecurring, skipOccurrence, syncRecurring } from './recurring.ts';
 import { confirmStatement, prepareStatements, setStatementDates } from './statements.ts';
 
 type OpInput<O extends Op> = z.output<(typeof contract)[O]['input']>;
@@ -49,6 +50,10 @@ export const ops: { [O in Op]: (ctx: Ctx, input: OpInput<O>) => Promise<Output<O
   updatePurchase,
   deletePurchase,
   moveToNextStatement,
+  saveRecurring,
+  confirmOccurrence,
+  skipOccurrence,
+  syncRecurring,
 };
 
 export type Call = { [O in Op]: { op: O; input: OpInput<O> } }[Op];
