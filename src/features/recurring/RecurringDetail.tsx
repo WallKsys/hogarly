@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { canEditExpense } from '@/domain/permissions';
+import { formatPercent, fromWeight } from '@/domain/split';
 import { useSession } from '@/features/auth/SessionProvider';
 import { fetchHouseholdInfo, householdInfoKey } from '@/features/expenses/api';
 import { useMembers } from '@/features/members/useMembers';
@@ -40,6 +41,12 @@ export function RecurringDetail({ id, onDone }: { id: string; onDone: () => void
       <InfoRow label={ruleText(fijo.dateRule)} detail={fijo.autoConfirm ? es.recurring.auto : undefined} />
       <InfoRow label={es.recurring.paidBy} detail={payer} />
       <Help>{fijo.splitBasis === null ? es.recurring.sameSplit : es.recurring.ownSplit}</Help>
+      {fijo.splitBasis !== null && fijo.shares.map((s) => (
+        <InfoRow
+          key={s.memberId} label={members.data.members.find((m) => m.id === s.memberId)?.name ?? ''}
+          detail={fijo.splitBasis === 'percentage' ? `${formatPercent(fromWeight('percentage', s.weight))} %` : es.recurring.equalPart}
+        />
+      ))}
       {fijo.endsOn !== null && <Help>{es.recurring.endedOn(formatDate(fijo.endsOn))}</Help>}
       {canEdit && <Button label={es.recurring.edit} onPress={() => setMode('edit')} />}
       {canEdit && fijo.endsOn === null && mode === 'view' && <LinkButton label={es.recurring.end} onPress={() => setMode('end')} />}

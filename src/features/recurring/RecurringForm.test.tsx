@@ -121,6 +121,18 @@ describe('el detalle: editar y terminar', () => {
     expect(screen.getByText(/ARS 1.000,00/)).toBeTruthy();
   });
 
+  test('un fijo con porcentajes muestra cómo se reparte', async () => {
+    jest.mocked(fetchRecurring).mockResolvedValue([{
+      ...alquiler, scope: 'partial', splitBasis: 'percentage',
+      shares: [{ memberId: 'ana', weight: 50 }, { memberId: 'beto', weight: 25 }, { memberId: 'caro', weight: 25 }],
+    }]);
+    await open();
+    expect(await screen.findByText(es.recurring.ownSplit)).toBeTruthy();
+    expect(screen.getByText('50 %')).toBeTruthy();
+    expect(screen.getAllByText('25 %')).toHaveLength(2);
+    expect(screen.getByText(ana.name)).toBeTruthy();
+  });
+
   test('editar precarga, y guarda con la versión abierta y el reparto de siempre', async () => {
     await open();
     await press(es.recurring.edit);
