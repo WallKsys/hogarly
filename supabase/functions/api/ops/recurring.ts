@@ -7,12 +7,13 @@ import { addDays, sameRule, type DateRule } from '@/domain/dateRule.ts';
 import { DomainError } from '@/domain/errors.ts';
 import { canEditExpense } from '@/domain/permissions.ts';
 import { occurrenceDate } from '@/domain/recurring.ts';
+import { fromWeight } from '@/domain/split.ts';
 import type { Ctx } from '../db.ts';
 import { rule } from './access.ts';
 import { ensureCycleForDate } from './cycles.ts';
 import { me } from './me.ts';
 import { householdMembers } from './members.ts';
-import { methodOf, planSplit } from './purchases.ts';
+import { createPurchase, methodOf, planSplit, savedResult } from './purchases.ts';
 import { householdToday } from './statements.ts';
 
 type Tx = Ctx['tx'];
@@ -116,7 +117,87 @@ export async function ensureOccurrences(_ctx: Ctx, _householdId: string): Promis
   return { created: 0, confirmed: 0 };
 }
 
-// Las demás operaciones se completan en las tareas siguientes de la entrega 3.
-export const confirmOccurrence = (_ctx: Ctx, _input: unknown): never => { throw new DomainError('not_found'); };
-export const skipOccurrence = (_ctx: Ctx, _input: unknown): never => { throw new DomainError('not_found'); };
+type OccurrenceRow = {
+  id: string; recurringId: string; status: 'pending' | 'confirmed' | 'skipped'; expectedOn: string; estimated: number;
+  concept: string; categoryId: string; methodId: string; cardId: string | null; paidById: string; scope: 'common' | 'partial' | 'personal';
+  basis: 'equal' | 'percentage' | null; createdBy: string; autoConfirm: boolean;
+};
+
+/** La ocurrencia con su fijo, bloqueada, como la ve quien llama (lo privado ajeno no existe). */
+async function openOccurrence(tx: Tx, occurrenceId: string): Promise<OccurrenceRow> {
+  const [row] = await tx<OccurrenceRow[]>`
+    select o.id, o.recurring_id as "recurringId", o.status::text as status, o.expected_on::text as "expectedOn",
+           o.estimated_minor::float8 as estimated, r.concept, r.category_id as "categoryId", r.payment_method_id as "methodId",
+           r.card_id as "cardId", r.paid_by_member_id as "paidById", r.scope::text as scope, r.split_basis::text as basis,
+           r.created_by_member_id as "createdBy", r.auto_confirm as "autoConfirm"
+      from public.recurring_occurrences o join public.recurring_expenses r on r.id = o.recurring_id
+     where o.id = ${occurrenceId} for update of o`;
+  if (!row) throw new DomainError('not_found');
+  return row;
+}
+
+/** A quién corresponde el gasto de un fijo: el reparto vigente del hogar, o el que el fijo guardó. */
+async function splitOf(tx: Tx, occurrence: OccurrenceRow): Promise<In<'createPurchase'>['split']> {
+  if (occurrence.scope === 'common') return { scope: 'common' };
+  const shares = await tx<{ memberId: string; weight: number }[]>`
+    select member_id as "memberId", weight::float8 as weight from public.recurring_shares
+     where recurring_id = ${occurrence.recurringId} order by member_id`;
+  if (occurrence.scope === 'personal') return { scope: 'personal', memberId: shares[0]!.memberId };
+  const basis = occurrence.basis!;
+  return { scope: 'partial', basis, parts: shares.map((s) => ({ memberId: s.memberId, value: fromWeight(basis, s.weight) })) };
+}
+
+/**
+ * Convierte la ocurrencia en un gasto de una cuota con su mismo id (reconfirmar devuelve lo ya creado).
+ * Manual: `quien llama` debe poder editar el fijo. Automática: la pidió quien armó el fijo.
+ */
+export async function confirmOne(
+  ctx: Ctx, occurrenceId: string, { amount, updateEstimate }: { amount?: number | undefined; updateEstimate?: boolean | undefined }, { auto }: { auto: boolean },
+): Promise<Out<'confirmOccurrence'>> {
+  const { tx } = ctx;
+  const { householdId, memberId } = await me(tx);
+  await tx`select pg_advisory_xact_lock(hashtextextended(${occurrenceId}, 0))`;
+  const occurrence = await openOccurrence(tx, occurrenceId);
+  if (occurrence.status === 'confirmed') return (await savedResult(tx, occurrenceId))!;
+  if (occurrence.status === 'skipped') throw rule('occurrence_done');
+  if (!auto) await mustEditRecurring(tx, householdId, memberId, occurrence);
+
+  const today = await householdToday(ctx, householdId);
+  const minor = amount ?? occurrence.estimated;
+  const done = await createPurchase(ctx, {
+    id: occurrenceId, purchasedOn: occurrence.expectedOn <= today ? occurrence.expectedOn : today, methodId: occurrence.methodId,
+    cardId: occurrence.cardId, categoryId: occurrence.categoryId, concept: occurrence.concept, paidById: occurrence.paidById,
+    amount: { kind: 'total', minor }, split: await splitOf(tx, occurrence),
+  });
+  const [created] = await tx<{ id: string }[]>`select id from public.transactions where purchase_id = ${occurrenceId} limit 1`;
+  await tx`update public.recurring_occurrences set status = 'confirmed', transaction_id = ${created!.id} where id = ${occurrenceId}`;
+  if (updateEstimate === true && amount !== undefined) {
+    await tx`update public.recurring_expenses set estimated_minor = ${amount} where id = ${occurrence.recurringId}`;
+  }
+  return done;
+}
+
+async function mustEditRecurring(tx: Tx, householdId: string, memberId: string, occurrence: OccurrenceRow): Promise<void> {
+  const all = await householdMembers(tx, householdId);
+  const caller = all.find((m) => m.id === memberId)!;
+  const author = all.find((m) => m.id === occurrence.createdBy);
+  if (!author || !canEditExpense(caller, author, occurrence.scope)) throw new DomainError('no_permission');
+}
+
+export function confirmOccurrence(ctx: Ctx, input: In<'confirmOccurrence'>): Promise<Out<'confirmOccurrence'>> {
+  return confirmOne(ctx, input.occurrenceId, input, { auto: false });
+}
+
+export async function skipOccurrence(ctx: Ctx, input: In<'skipOccurrence'>): Promise<null> {
+  const { tx } = ctx;
+  const { householdId, memberId } = await me(tx);
+  const occurrence = await openOccurrence(tx, input.occurrenceId);
+  if (occurrence.status === 'skipped') return null;
+  if (occurrence.status === 'confirmed') throw rule('occurrence_done');
+  await mustEditRecurring(tx, householdId, memberId, occurrence);
+  await tx`update public.recurring_occurrences set status = 'skipped' where id = ${input.occurrenceId}`;
+  return null;
+}
+
+// La sincronización se completa en la Tarea 5 de la entrega 3.
 export const syncRecurring = (_ctx: Ctx, _input: unknown): never => { throw new DomainError('not_found'); };

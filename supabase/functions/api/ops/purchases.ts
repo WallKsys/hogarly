@@ -71,7 +71,7 @@ export async function methodOf(tx: Tx, householdId: string, id: string): Promise
 }
 
 /** Lo ya guardado de una compra (un reintento): sin escribir nada. */
-async function savedResult(tx: Tx, purchaseId: string): Promise<Out<'createPurchase'> | null> {
+export async function savedResult(tx: Tx, purchaseId: string): Promise<Out<'createPurchase'> | null> {
   const [saved] = await tx<{ version: number; startsOn: LocalDate; endsOn: LocalDate }[]>`
     select p.version, c.starts_on::text as "startsOn", c.ends_on::text as "endsOn"
       from public.purchases p
