@@ -1,0 +1,105 @@
+import type { Input } from '@/domain/api';
+import type { DateRule, LocalDate } from '@/domain/dateRule';
+import { callApi } from '@/lib/api';
+import type { Database } from '@/lib/database.types';
+import { supabase } from '@/lib/supabase';
+
+type Scope = Database['public']['Enums']['split_scope'];
+type Visibility = Database['public']['Enums']['visibility'];
+
+/** Un fijo, con su reparto propio (vacío si sigue la regla del hogar) y la versión para editarlo. */
+export type Recurring = {
+  id: string;
+  concept: string;
+  categoryId: string;
+  categoryName: string;
+  methodId: string;
+  methodName: string;
+  paidById: string;
+  createdById: string;
+  estimatedMinor: number;
+  dateRule: DateRule;
+  autoConfirm: boolean;
+  scope: Scope;
+  visibility: Visibility;
+  startsOn: LocalDate;
+  endsOn: LocalDate | null;
+  version: number;
+  shares: { memberId: string; weight: number }[];
+};
+
+/** Lo que toca a un fijo en un período: pendiente hasta confirmarlo (se vuelve un gasto) o saltearlo. */
+export type Occurrence = {
+  id: string;
+  recurringId: string;
+  cycleId: string;
+  expectedOn: LocalDate;
+  estimatedMinor: number;
+  status: 'pending' | 'confirmed' | 'skipped';
+  transactionId: string | null;
+};
+
+export const recurringKey = (userId: string | null) => ['recurring', userId] as const;
+export const occurrencesKey = (userId: string | null, cycleId: string | null) => ['occurrences', userId, cycleId] as const;
+
+const COLUMNS = 'id, concept, category_id, payment_method_id, paid_by_member_id, created_by_member_id, estimated_minor, date_rule, '
+  + 'auto_confirm, scope, visibility, starts_on, ends_on, version, recurring_shares(member_id, weight)';
+
+/** Los fijos que ve quien llama (la RLS decide), con nombres, del más viejo al más nuevo. */
+export async function fetchRecurring(): Promise<Recurring[]> {
+  const [found, categories, methods] = await Promise.all([
+    supabase.from('recurring_expenses').select(COLUMNS).order('created_at', { ascending: true }),
+    supabase.from('categories').select('id, name'),
+    supabase.from('payment_methods').select('id, name'),
+  ]);
+  for (const r of [found, categories, methods]) if (r.error) throw r.error;
+  const category = new Map(categories.data!.map((c) => [c.id, c.name]));
+  const method = new Map(methods.data!.map((m) => [m.id, m.name]));
+  return (found.data as unknown as RecurringRow[]).map((r) => ({
+    id: r.id,
+    concept: r.concept,
+    categoryId: r.category_id,
+    categoryName: category.get(r.category_id) ?? '',
+    methodId: r.payment_method_id,
+    methodName: method.get(r.payment_method_id) ?? '',
+    paidById: r.paid_by_member_id,
+    createdById: r.created_by_member_id,
+    estimatedMinor: r.estimated_minor,
+    dateRule: r.date_rule,
+    autoConfirm: r.auto_confirm,
+    scope: r.scope,
+    visibility: r.visibility,
+    startsOn: r.starts_on,
+    endsOn: r.ends_on,
+    version: r.version,
+    shares: r.recurring_shares.map((s) => ({ memberId: s.member_id, weight: s.weight })),
+  }));
+}
+
+type RecurringRow = {
+  id: string; concept: string; category_id: string; payment_method_id: string; paid_by_member_id: string; created_by_member_id: string;
+  estimated_minor: number; date_rule: DateRule; auto_confirm: boolean; scope: Scope; visibility: Visibility; starts_on: string;
+  ends_on: string | null; version: number; recurring_shares: { member_id: string; weight: number }[];
+};
+
+/** Un fijo, o `null` si no existe o quien llama no lo ve. */
+export async function fetchRecurringById(id: string): Promise<Recurring | null> {
+  return (await fetchRecurring()).find((r) => r.id === id) ?? null;
+}
+
+/** Las ocurrencias de un período, por fecha esperada. */
+export async function fetchOccurrences(cycleId: string): Promise<Occurrence[]> {
+  const { data, error } = await supabase.from('recurring_occurrences')
+    .select('id, recurring_id, cycle_id, expected_on, estimated_minor, status, transaction_id')
+    .eq('cycle_id', cycleId).order('expected_on', { ascending: true });
+  if (error) throw error;
+  return data.map((o) => ({
+    id: o.id, recurringId: o.recurring_id, cycleId: o.cycle_id, expectedOn: o.expected_on, estimatedMinor: o.estimated_minor,
+    status: o.status, transactionId: o.transaction_id,
+  }));
+}
+
+export const saveRecurring = (input: Input<'saveRecurring'>) => callApi('saveRecurring', input);
+export const confirmOccurrence = (input: Input<'confirmOccurrence'>) => callApi('confirmOccurrence', input);
+export const skipOccurrence = (input: Input<'skipOccurrence'>) => callApi('skipOccurrence', input);
+export const syncRecurring = () => callApi('syncRecurring', {});
