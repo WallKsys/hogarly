@@ -40,7 +40,8 @@ export function EditPurchase({ expenses, selected, household, info, onClose }: {
   const opened = useOpenedVersion(selected.version);
   const choices = scopeChoices(selected.installmentNumber, selected.installmentCount);
   const [scope, setScope] = useState<EditScope>(choices[0]!);
-  const initialAmount = formatAmount(selected.amountMinor, info.exponent);
+  // Un reintegro se guarda negativo, pero se escribe (y se manda) en positivo.
+  const initialAmount = formatAmount(Math.abs(selected.amountMinor), info.exponent);
   const [concept, setConcept] = useState(selected.concept ?? '');
   const [categoryId, setCategoryId] = useState(selected.categoryId);
   const [amountText, setAmountText] = useState(initialAmount);
@@ -56,6 +57,8 @@ export function EditPurchase({ expenses, selected, household, info, onClose }: {
   );
 
   const persons = household.members.filter((m) => m.kind === 'person');
+  // Un reintegro vinculado copia categoría y reparto de su compra.
+  const copied = selected.refundOfId !== null;
   const reached = scope === 'this' ? 1 : scope === 'following' ? expenses.filter((e) => e.installmentNumber >= selected.installmentNumber).length : expenses.length;
   const amountChanged = amountText !== initialAmount;
   const amountMinor = parseAmount(amountText, info.exponent);
@@ -68,7 +71,7 @@ export function EditPurchase({ expenses, selected, household, info, onClose }: {
 
   const changes: Input<'updatePurchase'>['changes'] = {
     ...((selected.concept ?? '') !== concept.trim() && { concept: concept.trim() || null }),
-    ...(categoryId !== selected.categoryId && { categoryId }),
+    ...(!copied && categoryId !== selected.categoryId && { categoryId }),
     ...(amountChanged && amountMinor !== null && { amount: { kind: reached > 1 ? kind : 'total', minor: amountMinor } }),
     ...(changeSplit && splitScope !== null && splitOk && {
       split: splitScope === 'common' ? { scope: splitScope }
@@ -88,7 +91,7 @@ export function EditPurchase({ expenses, selected, household, info, onClose }: {
         <Chips label={es.expenses.scope} options={choices.map((value) => ({ value, label: scopeLabel[value] }))} value={scope} onChange={setScope} />
       )}
       <Field label={es.expenses.concept} value={concept} onChangeText={setConcept} maxLength={120} />
-      {categories.data && (
+      {categories.data && !copied && (
         <Chips label={es.expenses.category} options={categories.data.map((c) => ({ value: c.id, label: c.name }))} value={categoryId} onChange={setCategoryId} />
       )}
       <Field
@@ -97,7 +100,7 @@ export function EditPurchase({ expenses, selected, household, info, onClose }: {
       />
       {!fits && <ErrorText>{es.errors.reasons.amount_too_small}</ErrorText>}
       {reached > 1 && amountChanged && <Chips label={es.expenses.amountIs} options={KINDS} value={kind} onChange={setKind} />}
-      {changeSplit ? (
+      {copied ? null : changeSplit ? (
         <SplitChoice
           scope={splitScope} onScope={setSplitScope} persons={persons} personalId={personalId} onPersonal={setPersonalId}
           basis={basis} onBasis={setBasis} rows={rows}

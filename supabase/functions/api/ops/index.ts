@@ -12,7 +12,7 @@ import { archiveCard, archivePaymentMethod, saveCard, savePaymentMethod } from '
 import { addUnconnectedMember, deactivateMember, enableFund, leaveHousehold, setHouseholdSplit, updateMember } from './members.ts';
 import { setMyProfile } from './profile.ts';
 import { savePushToken } from './push.ts';
-import { createPurchase, deletePurchase, moveToNextStatement, updatePurchase } from './purchases.ts';
+import { createPurchase, createRefund, deletePurchase, moveToNextStatement, updatePurchase } from './purchases.ts';
 import { confirmStatement, prepareStatements, setStatementDates } from './statements.ts';
 
 type OpInput<O extends Op> = z.output<(typeof contract)[O]['input']>;
@@ -45,6 +45,7 @@ export const ops: { [O in Op]: (ctx: Ctx, input: OpInput<O>) => Promise<Output<O
   setBudget,
   savePushToken,
   createPurchase,
+  createRefund,
   updatePurchase,
   deletePurchase,
   moveToNextStatement,

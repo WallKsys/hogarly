@@ -114,6 +114,12 @@ test('2. Pareja según ingresos: entra con 0 % y reparten 65/35', async () => {
   const efectivo = (await look(4, (tx) => tx`select id from public.payment_methods where payer_member_id is null`))[0]!.id as string;
   const compra = await buy(4, efectivo);
   expect(await seenBy(4, compra)).toEqual([{ payer: m4, visibility: 'open', shares: { [m3]: 6500, [m4]: 3500 } }]);
+
+  // Un reintegro vinculado de 20,00 copia el reparto 65/35, con partes negativas.
+  const { purchaseId: reintegro } = await call<{ purchaseId: string }>(4, 'createRefund', {
+    id: crypto.randomUUID(), purchasedOn: todayIn(TZ, NOW), methodId: efectivo, amount: 2000, refundOf: compra,
+  });
+  expect(await seenBy(4, reintegro)).toEqual([{ payer: m4, visibility: 'open', shares: { [m3]: -1300, [m4]: -700 } }]);
 });
 
 test('3. Tres roommates: una privada y cada una paga con su medio', async () => {

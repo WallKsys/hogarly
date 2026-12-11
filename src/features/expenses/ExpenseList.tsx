@@ -39,6 +39,7 @@ export function ExpenseList() {
           const detail = [
             formatMoney(e.amountMinor, currencyCode, exponent), formatDate(e.purchasedOn),
             e.installmentCount > 1 ? `${e.installmentNumber}/${e.installmentCount}` : null,
+            e.isRefund ? es.expenses.refund : null,
             e.visibility === 'private' ? es.expenses.private : null,
           ].filter(Boolean).join(' · ');
           return <Row key={e.id} label={e.concept ?? e.categoryName} detail={detail} onPress={() => router.push(`/gasto/${e.purchaseId}`)} />;

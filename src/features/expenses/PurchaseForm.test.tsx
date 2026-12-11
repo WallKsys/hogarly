@@ -2,7 +2,9 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import Carga from '../../../app/carga/index';
 import type { Member } from '@/domain/permissions';
 import { useSession } from '@/features/auth/SessionProvider';
-import { createPurchase, fetchHouseholdInfo } from '@/features/expenses/api';
+import {
+  createPurchase, createRefund, fetchHouseholdInfo, fetchLinkable, fetchPurchase, fetchRefundsOf, type Expense,
+} from '@/features/expenses/api';
 import { fetchCategories } from '@/features/household/categories';
 import { fetchMembers } from '@/features/members/api';
 import { fetchMethods, type Method } from '@/features/payment-methods/api';
@@ -15,7 +17,9 @@ jest.mock('@/features/auth/SessionProvider', () => ({ useSession: jest.fn() }));
 jest.mock('@/features/members/api', () => ({ ...jest.requireActual('@/features/members/api'), fetchMembers: jest.fn() }));
 jest.mock('@/features/household/categories', () => ({ ...jest.requireActual('@/features/household/categories'), fetchCategories: jest.fn() }));
 jest.mock('@/features/payment-methods/api', () => ({ ...jest.requireActual('@/features/payment-methods/api'), fetchMethods: jest.fn() }));
-jest.mock('@/features/expenses/api', () => ({ ...jest.requireActual('@/features/expenses/api'), fetchHouseholdInfo: jest.fn(), createPurchase: jest.fn() }));
+jest.mock('@/features/expenses/api', () => ({ ...jest.requireActual('@/features/expenses/api'), fetchHouseholdInfo: jest.fn(), createPurchase: jest.fn(),
+  createRefund: jest.fn(), fetchLinkable: jest.fn(), fetchPurchase: jest.fn(), fetchRefundsOf: jest.fn(),
+}));
 
 const ana: Member = { id: 'ana', name: 'Ana', kind: 'person', userId: 'u1', role: 'admin', guardianId: null, weight: 1 };
 const beto: Member = { ...ana, id: 'beto', name: 'Beto', userId: 'u2', role: 'member' };
@@ -30,8 +34,17 @@ const visa: Method = {
 const suyo: Method = { ...cash, id: 'suyo', name: 'De Beto', splitMode: 'assigned_to_member', assignedId: 'beto' };
 const pregunta: Method = { ...cash, id: 'pregunta', name: 'Pregunta', splitMode: 'ask_always' };
 
+const original = (over: Partial<Expense>): Expense => ({
+  id: 't', purchaseId: 'p1', concept: 'Verdulería', categoryId: 'casa', categoryName: 'Casa', methodId: 'suyo', methodName: 'De Beto',
+  amountMinor: 10000, purchasedOn: '2026-12-02', installmentNumber: 1, installmentCount: 1, scope: 'common', visibility: 'open',
+  paidById: 'beto', createdById: 'ana', cycleId: 'cy1', shares: [], version: 1, shifted: false, isRefund: false, refundOfId: null, ...over,
+});
+const verduleria = original({});
+const vieja = original({ id: 'v', purchaseId: 'p2', concept: 'Verdulería de verano', purchasedOn: '2026-06-01' });
+const reciente = original({ id: 'r', purchaseId: 'p3', concept: 'Heladera', categoryName: 'Hogar' });
+
 const type = async (label: string, text: string) => fireEvent.changeText(await screen.findByLabelText(label), text);
-const choose = async (name: string) => fireEvent.press(await screen.findByRole('radio', { name }));
+const choose = async (name: string | RegExp) => fireEvent.press(await screen.findByRole('radio', { name }));
 const save = async () => fireEvent.press(await screen.findByRole('button', { name: es.expenses.save }));
 const sent = () => jest.mocked(createPurchase).mock.calls[0]?.[0];
 
@@ -45,6 +58,10 @@ beforeEach(() => {
     currencyCode: 'ARS', exponent: 2, today: '2026-12-03', period: { startsOn: '2026-11-25', endsOn: '2026-12-24' },
   });
   jest.mocked(createPurchase).mockResolvedValue({ purchaseId: 'p', version: 1, countsIn: { startsOn: '2026-11-25', endsOn: '2026-12-24' } });
+  jest.mocked(createRefund).mockResolvedValue({ purchaseId: 'r', version: 1, countsIn: { startsOn: '2026-11-25', endsOn: '2026-12-24' } });
+  jest.mocked(fetchLinkable).mockImplementation(async (text) => (text === 'verd' ? [verduleria, vieja] : [reciente]));
+  jest.mocked(fetchPurchase).mockResolvedValue([verduleria]);
+  jest.mocked(fetchRefundsOf).mockResolvedValue([]);
 });
 
 test('una compra común en efectivo: monto, concepto y guardar', async () => {
@@ -168,4 +185,129 @@ test('un medio con pagador muestra quién paga y no pregunta', async () => {
   await renderScreen(Carga);
   await choose('Visa');
   expect(await screen.findByText(es.expenses.paidByMethod('Ana'))).toBeTruthy();
+});
+
+const refundSent = () => jest.mocked(createRefund).mock.calls[0]?.[0];
+const asRefund = async () => { await renderScreen(Carga); await choose(es.expenses.refund); };
+
+describe('reintegro', () => {
+
+  test('en modo Reintegro no hay cuotas, aunque el medio las permita', async () => {
+    await asRefund();
+    await choose('Visa');
+    expect(await screen.findByLabelText(es.expenses.amount)).toBeTruthy();
+    expect(screen.queryByLabelText(es.expenses.installments)).toBeNull();
+  });
+
+  test('sin vincular: pide categoría y reparto y manda el monto en positivo, sin refundOf', async () => {
+    await asRefund();
+    await type(es.expenses.amount, '10');
+    await save();
+    await waitFor(() => expect(createRefund).toHaveBeenCalledTimes(1));
+    expect(refundSent()).toMatchObject({ purchasedOn: '2026-12-03', methodId: 'cash', amount: 1000, categoryId: 'comida', split: { scope: 'common' } });
+    expect(refundSent()).not.toHaveProperty('refundOf');
+    expect(createPurchase).not.toHaveBeenCalled();
+  });
+
+  test('buscar la compra: sin escribir se ven las recientes; escribiendo, las que coinciden aunque sean viejas', async () => {
+    await asRefund();
+    expect(await screen.findByRole('radio', { name: /Heladera/ })).toBeTruthy();
+    await type(es.expenses.searchOriginal, 'verd');
+    expect(await screen.findByRole('radio', { name: /Verdulería de verano/ })).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: /Heladera/ })).toBeNull();
+    expect(fetchLinkable).toHaveBeenCalledWith('verd');
+  });
+
+  test('sin coincidencias dice que no la encontró', async () => {
+    jest.mocked(fetchLinkable).mockResolvedValue([]);
+    await asRefund();
+    await type(es.expenses.searchOriginal, 'zzz');
+    expect(await screen.findByText(es.expenses.noMatch)).toBeTruthy();
+  });
+
+  test('el botón espera un monto válido y una fecha que no sea futura', async () => {
+    await asRefund();
+    const button = await screen.findByRole('button', { name: es.expenses.save });
+    expect(button).toBeDisabled();
+    await type(es.expenses.amount, '10');
+    expect(button).toBeEnabled();
+    await choose(es.expenses.otherDate);
+    await type(es.expenses.dateText, '04/12/2026');
+    expect(button).toBeDisabled();
+  });
+
+  test('"Lo recibió" en vez de "Pagó" cuando el medio no tiene pagador', async () => {
+    await asRefund();
+    expect(await screen.findByText(es.expenses.receivedBy)).toBeTruthy();
+    expect(screen.queryByText(es.expenses.paidBy)).toBeNull();
+  });
+
+  test('al reintentar tras un error se manda el mismo id', async () => {
+    jest.mocked(createRefund).mockRejectedValueOnce(new ApiError('unexpected'));
+    await asRefund();
+    await type(es.expenses.amount, '10');
+    await save();
+    await waitFor(() => expect(createRefund).toHaveBeenCalledTimes(1));
+    await save();
+    await waitFor(() => expect(createRefund).toHaveBeenCalledTimes(2));
+    expect(jest.mocked(createRefund).mock.calls[1]![0].id).toBe(jest.mocked(createRefund).mock.calls[0]![0].id);
+  });
+
+  test('al guardar dice en qué período cuenta', async () => {
+    await asRefund();
+    await type(es.expenses.amount, '10');
+    await save();
+    expect(await screen.findByText(es.expenses.countsIn('25 nov 2026', '24 dic 2026'))).toBeTruthy();
+  });
+});
+
+// Van al final: abrir con parámetros deja la ruta en el router y pisa a las pruebas que siguen.
+describe('reintegro desde una compra', () => {
+  test('con ?refundOf= abre vinculado y sin elegir el modo', async () => {
+    await renderScreen(Carga, {}, '/pantalla?refundOf=p1');
+    expect(await screen.findByText(es.expenses.copies)).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: es.expenses.refund })).toBeNull();
+    expect(screen.queryByLabelText(es.expenses.searchOriginal)).toBeNull();
+    await type(es.expenses.amount, '40');
+    await waitFor(() => expect(screen.getByRole('button', { name: es.expenses.save })).toBeEnabled());
+    await save();
+    await waitFor(() => expect(createRefund).toHaveBeenCalled());
+    expect(refundSent()).toMatchObject({ refundOf: 'p1', amount: 4000 });
+  });
+
+
+  test('avisa si con este reintegro se supera lo que costó, pero deja guardar', async () => {
+    jest.mocked(fetchRefundsOf).mockResolvedValue([original({ id: 'x', purchaseId: 'r0', amountMinor: -6000, isRefund: true, refundOfId: 'p1' })]);
+    await renderScreen(Carga, {}, '/pantalla?refundOf=p1');
+    await type(es.expenses.amount, '41');
+    expect(await screen.findByText(es.expenses.exceeds)).toBeTruthy();
+    expect(await screen.findByRole('button', { name: es.expenses.save })).toBeEnabled();
+  });
+
+
+  test('sin superar, no avisa', async () => {
+    await renderScreen(Carga, {}, '/pantalla?refundOf=p1');
+    await type(es.expenses.amount, '99');
+    await screen.findByRole('button', { name: es.expenses.save });
+    expect(screen.queryByText(es.expenses.exceeds)).toBeNull();
+  });
+});
+
+// Último: apretar una compra de la lista deja el alcance de `act` sin cerrar y pisa a las pruebas que siguen.
+describe('reintegro: elegir la compra de la lista', () => {
+  test('vinculado: no pide categoría ni reparto, trae el medio de la original y manda refundOf', async () => {
+    await asRefund();
+    await type(es.expenses.amount, '40');
+    await type(es.expenses.searchOriginal, 'verd');
+    const r = await screen.findByRole('radio', { name: /Verdulería · / });
+    fireEvent.press(r);
+    expect(await screen.findByText(es.expenses.copies)).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: es.expenses.partial })).toBeNull();
+    await waitFor(() => expect(screen.getByRole('button', { name: es.expenses.save })).toBeEnabled());
+    await save();
+    await waitFor(() => expect(createRefund).toHaveBeenCalledTimes(1));
+    expect(refundSent()).toMatchObject({ methodId: 'suyo', amount: 4000, refundOf: 'p1' });
+    expect(refundSent()).not.toHaveProperty('categoryId');
+    expect(refundSent()).not.toHaveProperty('split');
+  });
 });

@@ -177,11 +177,90 @@ export async function createPurchase(ctx: Ctx, input: In<'createPurchase'>): Pro
 }
 
 
+/**
+ * Un reintegro: una compra de una sola cuota, con monto y partes negativos. Vinculado a otra compra,
+ * copia su categoría, alcance y visibilidad, y reparte con el peso de cada persona en toda la compra
+ * (las cuotas que siguen vivas). Sin vincular, se arma como una compra. Cuenta en el período de su fecha.
+ */
+export async function createRefund(ctx: Ctx, input: In<'createRefund'>): Promise<Out<'createRefund'>> {
+  const { tx } = ctx;
+  const { householdId, memberId } = await me(tx);
+
+  await tx`select pg_advisory_xact_lock(hashtextextended(${input.id}, 0))`;
+  const saved = await savedResult(tx, input.id);
+  if (saved) return saved;
+
+  const today = await householdToday(ctx, householdId);
+  if (input.purchasedOn > today) throw rule('future_date');
+
+  const method = await methodOf(tx, householdId, input.methodId);
+  if (method.archived) throw rule('archived');
+  if (input.cardId) {
+    const [card] = await tx<{ archived: boolean }[]>`
+      select archived_at is not null as archived from public.payment_cards where id = ${input.cardId} and payment_method_id = ${method.id}`;
+    if (!card) throw new DomainError('not_found');
+    if (card.archived) throw rule('archived');
+  }
+  const all = await householdMembers(tx, householdId);
+  if (method.payerId !== null && input.paidById !== undefined && input.paidById !== method.payerId) throw rule('payer_invalid');
+  const paidById = method.payerId ?? input.paidById ?? memberId;
+  if (!all.some((m) => m.id === paidById && m.active)) throw rule('payer_invalid');
+
+  let categoryId: string;
+  let scope: Scope;
+  let visibility: 'open' | 'private';
+  let shares: { memberId: string; amountMinor: number }[];
+  if (input.refundOf !== undefined) {
+    // Se bloquea la compra (como hace borrarla) para no vincular un reintegro a una que se está borrando.
+    await tx`select 1 from public.purchases where id = ${input.refundOf} for share`;
+    // Lo que ve quien llama: una compra que no ve (privada, de otro hogar) es como si no existiera.
+    const original = await tx<{ categoryId: string; scope: Scope; visibility: 'open' | 'private'; isRefund: boolean; deleted: boolean }[]>`
+      select category_id as "categoryId", scope::text as scope, visibility::text as visibility, is_refund as "isRefund",
+             deleted_at is not null as deleted
+        from public.transactions where purchase_id = ${input.refundOf}`;
+    const live = original.filter((o) => !o.deleted);
+    if (live.length === 0) throw new DomainError('not_found');
+    if (original.some((o) => o.isRefund)) throw rule('refund_invalid');
+    const weights = await tx<{ memberId: string; weight: number }[]>`
+      select s.member_id as "memberId", sum(abs(s.amount_minor))::float8 as weight
+        from public.transaction_shares s join public.transactions t on t.id = s.transaction_id
+       where t.purchase_id = ${input.refundOf} and t.deleted_at is null
+       group by s.member_id`;
+    ({ categoryId, scope, visibility } = live[0]!);
+    shares = splitByWeights(-input.amount, weights);
+  } else {
+    const [category] = await tx<{ archived: boolean }[]>`
+      select archived_at is not null as archived from public.categories where id = ${input.categoryId!} and household_id = ${householdId}`;
+    if (!category) throw new DomainError('not_found');
+    if (category.archived) throw rule('archived');
+    const plan = await planSplit(tx, householdId, input.split!);
+    categoryId = input.categoryId!;
+    ({ scope, visibility } = plan);
+    shares = splitMoney(-input.amount, plan.basis, plan.parts);
+  }
+
+  const [placed] = await placeInstallments(ctx, householdId, method, { purchasedOn: input.purchasedOn, first: 1, numbers: [1], shifted: false });
+  await tx`insert into public.purchases (id, household_id, payment_method_id, purchased_on, first_installment, installment_count,
+                                          statement_shift, created_by_member_id)
+           values (${input.id}, ${householdId}, ${method.id}, ${input.purchasedOn}, 1, 1, 0, ${memberId})`;
+  await tx`
+    insert into public.transactions (household_id, purchase_id, cycle_id, statement_id, category_id, payment_method_id, card_id,
+      paid_by_member_id, concept, purchased_on, amount_minor, is_refund, refund_of_purchase_id, installment_number, installment_count,
+      scope, visibility, created_by_member_id)
+    values (${householdId}, ${input.id}, ${placed!.cycleId}, ${placed!.statementId}, ${categoryId}, ${method.id}, ${input.cardId ?? null},
+      ${paidById}, ${input.concept?.length ? input.concept : null}, ${input.purchasedOn}, ${-input.amount}, true, ${input.refundOf ?? null}, 1, 1,
+      ${scope}, ${visibility}, ${memberId})`;
+  // Sin `returning`: la política de lectura de un gasto privado no ve la fila de la misma sentencia.
+  const [created] = await tx<{ id: string }[]>`select id from public.transactions where purchase_id = ${input.id}`;
+  await writeShares(tx, householdId, created!.id, shares);
+  return (await savedResult(tx, input.id))!;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Editar, borrar y mover. Las tres bloquean la compra y comparan la versión que se abrió.
 // ---------------------------------------------------------------------------------------------
 type Opened = { id: string; methodId: string; purchasedOn: LocalDate; first: number; shift: number; version: number };
-type Installment = { id: string; n: number; scope: Scope; createdBy: string; amount: number; deleted: boolean };
+type Installment = { id: string; n: number; scope: Scope; createdBy: string; amount: number; deleted: boolean; isRefund: boolean; refundOf: string | null };
 
 /** La compra de mi hogar, bloqueada, con todas sus cuotas (también las borradas). Que no la vea es `not_found`. */
 async function openPurchase(tx: Tx, purchaseId: string): Promise<{ purchase: Opened; installments: Installment[] }> {
@@ -192,7 +271,7 @@ async function openPurchase(tx: Tx, purchaseId: string): Promise<{ purchase: Ope
   if (!purchase) throw new DomainError('not_found');
   const installments = await tx<Installment[]>`
     select id, installment_number as n, scope::text as scope, created_by_member_id as "createdBy", amount_minor::float8 as amount,
-           deleted_at is not null as deleted
+           deleted_at is not null as deleted, is_refund as "isRefund", refund_of_purchase_id as "refundOf"
       from public.transactions where purchase_id = ${purchaseId} order by installment_number`;
   return { purchase, installments };
 }
@@ -230,6 +309,8 @@ export async function updatePurchase(ctx: Ctx, input: In<'updatePurchase'>): Pro
   mustEdit(await householdMembers(tx, caller.householdId), caller.memberId, live);
 
   const { changes } = input;
+  // Un reintegro vinculado copia la categoría y el reparto de su compra: no se cambian por separado.
+  if (live.some((i) => i.refundOf !== null) && (changes.categoryId !== undefined || changes.split !== undefined)) throw rule('refund_invalid');
   if (changes.categoryId !== undefined) {
     const [category] = await tx<{ archived: boolean }[]>`
       select archived_at is not null as archived from public.categories where id = ${changes.categoryId} and household_id = ${caller.householdId}`;
@@ -238,7 +319,9 @@ export async function updatePurchase(ctx: Ctx, input: In<'updatePurchase'>): Pro
   }
   const plan = changes.split ? await planSplit(tx, caller.householdId, changes.split) : null;
   if (changes.amount && !amountFits(changes.amount, live.length)) throw rule('amount_too_small');
-  const newAmounts = changes.amount ? installmentAmounts(changes.amount, live.length) : null;
+  // El monto se escribe positivo; un reintegro se guarda negativo.
+  const sign = live[0]!.isRefund ? -1 : 1;
+  const newAmounts = changes.amount ? installmentAmounts(changes.amount, live.length).map((a) => sign * a) : null;
 
   for (const [index, installment] of live.entries()) {
     const amount = newAmounts?.[index] ?? installment.amount;
@@ -277,9 +360,27 @@ export async function deletePurchase(ctx: Ctx, input: In<'deletePurchase'>): Pro
   const live = set.filter((i) => !i.deleted);
   if (live.length === 0) return null;
   if (purchase.version !== input.version) throw new DomainError('stale');
-  mustEdit(await householdMembers(tx, caller.householdId), caller.memberId, live);
+  const members = await householdMembers(tx, caller.householdId);
+  mustEdit(members, caller.memberId, live);
   await tx`update public.transactions set deleted_by_member_id = ${caller.memberId}, deleted_at = ${now}
             where id = any(${live.map((i) => i.id)}::uuid[])`;
+
+  // La compra se quedó sin cuotas: con `refunds: 'delete'` se van también sus reintegros, los que
+  // quien llama ve (la RLS) y puede editar; los demás quedan.
+  if (input.refunds === 'delete' && installments.every((i) => i.deleted || live.some((l) => l.id === i.id))) {
+    const refunds = await tx<{ id: string; scope: Scope; createdBy: string }[]>`
+      select id, scope::text as scope, created_by_member_id as "createdBy" from public.transactions
+       where refund_of_purchase_id = ${input.purchaseId} and deleted_at is null`;
+    const caller_ = members.find((m) => m.id === caller.memberId)!;
+    const mine = refunds.filter((r) => {
+      const author = members.find((m) => m.id === r.createdBy);
+      return author !== undefined && canEditExpense(caller_, author, r.scope);
+    });
+    if (mine.length > 0) {
+      await tx`update public.transactions set deleted_by_member_id = ${caller.memberId}, deleted_at = ${now}
+                where id = any(${mine.map((r) => r.id)}::uuid[])`;
+    }
+  }
   return null;
 }
 

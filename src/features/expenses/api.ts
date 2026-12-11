@@ -29,15 +29,21 @@ export type Expense = {
   version: number;
   /** La compra se movió al resumen siguiente (solo medios con resúmenes). */
   shifted: boolean;
+  /** Un reintegro: su monto y sus partes son negativos. */
+  isRefund: boolean;
+  /** De qué compra es el reintegro (puede no verse si la compra es privada de otros). */
+  refundOfId: string | null;
 };
 
 export const expensesKey = (userId: string | null, cycleId: string | null) => ['expenses', userId, cycleId] as const;
 export const expenseKey = (userId: string | null, purchaseId: string | null) => ['expense', userId, purchaseId] as const;
+export const refundsKey = (userId: string | null, purchaseId: string | null) => ['refunds', userId, purchaseId] as const;
+export const linkableKey = (userId: string | null, query: string) => ['linkable', userId, query] as const;
 
 const COLUMNS = 'id, purchase_id, concept, category_id, payment_method_id, amount_minor, purchased_on, installment_number, '
-  + 'installment_count, scope, visibility, paid_by_member_id, created_by_member_id, cycle_id, transaction_shares(member_id, amount_minor)';
+  + 'installment_count, scope, visibility, paid_by_member_id, created_by_member_id, cycle_id, is_refund, refund_of_purchase_id, transaction_shares(member_id, amount_minor)';
 
-/** Lo que ve quien llama (RLS decide qué gastos): sin borrados ni reintegros, con nombres y versión de la compra. */
+/** Lo que ve quien llama (RLS decide qué gastos), con nombres y la versión de la compra. */
 async function load(filter: (rows: ReturnType<ReturnType<typeof base>['select']>) => PromiseLike<{ data: unknown[] | null; error: unknown }>): Promise<Expense[]> {
   const found = await filter(base().select(COLUMNS));
   if (found.error) throw found.error;
@@ -73,26 +79,63 @@ async function load(filter: (rows: ReturnType<ReturnType<typeof base>['select']>
     shares: r.transaction_shares.map((s) => ({ memberId: s.member_id, amountMinor: s.amount_minor })),
     version: purchase.get(r.purchase_id)?.version ?? 1,
     shifted: (purchase.get(r.purchase_id)?.statement_shift ?? 0) === 1,
+    isRefund: r.is_refund,
+    refundOfId: r.refund_of_purchase_id,
   }));
 }
 
 type ExpenseRow = {
   id: string; purchase_id: string; concept: string | null; category_id: string; payment_method_id: string; amount_minor: number;
   purchased_on: string; installment_number: number; installment_count: number; scope: Scope; visibility: Visibility;
-  paid_by_member_id: string; created_by_member_id: string; cycle_id: string; transaction_shares: { member_id: string; amount_minor: number }[];
+  paid_by_member_id: string; created_by_member_id: string; cycle_id: string; is_refund: boolean; refund_of_purchase_id: string | null;
+  transaction_shares: { member_id: string; amount_minor: number }[];
 };
 
 const base = () => supabase.from('transactions');
 
 /** Los gastos de un período, lo más nuevo primero. */
 export const fetchExpenses = (cycleId: string): Promise<Expense[]> =>
-  load((q) => q.eq('cycle_id', cycleId).is('deleted_at', null).eq('is_refund', false)
+  load((q) => q.eq('cycle_id', cycleId).is('deleted_at', null)
     .order('purchased_on', { ascending: false }).order('created_at', { ascending: false }));
 
 /** Todas las cuotas de una compra, en orden. */
 export const fetchPurchase = (purchaseId: string): Promise<Expense[]> =>
   load((q) => q.eq('purchase_id', purchaseId).is('deleted_at', null).order('installment_number'));
 
+/** Los reintegros vivos de una compra (los que quien llama ve). */
+export const fetchRefundsOf = (purchaseId: string): Promise<Expense[]> =>
+  load((q) => q.eq('refund_of_purchase_id', purchaseId).is('deleted_at', null).order('purchased_on', { ascending: false }));
+
+const LINKABLE = 20;
+const LIKE_ESCAPE = /[\\%_]/g;
+const QUOTE_ESCAPE = /[\\"]/g;
+/** `%texto%` para `ilike`, con los comodines del texto escapados. */
+const likePattern = (text: string) => `%${text.replace(LIKE_ESCAPE, '\\$&')}%`;
+/** Un valor dentro de un filtro `or` de PostgREST: entre comillas, para que comas y paréntesis no lo corten. */
+const quoted = (value: string) => `"${value.replace(QUOTE_ESCAPE, '\\$&')}"`;
+
+/**
+ * Compras para vincular un reintegro: sin reintegros ni borradas, una fila por compra, las 20 más
+ * recientes que quien llama ve. Con texto, las que lo tienen en el concepto o en el nombre de la
+ * categoría, de cualquier fecha.
+ */
+export async function fetchLinkable(text: string): Promise<Expense[]> {
+  const query = text.trim();
+  let filter = '';
+  if (query !== '') {
+    const categories = await supabase.from('categories').select('id').ilike('name', likePattern(query));
+    if (categories.error) throw categories.error;
+    const ids = (categories.data ?? []).map((c) => c.id);
+    filter = [`concept.ilike.${quoted(likePattern(query))}`, ...(ids.length > 0 ? [`category_id.in.(${ids.join(',')})`] : [])].join(',');
+  }
+  // Una compra en cuotas son varias filas: se piden de más y se queda con la primera de cada una.
+  const rows = await load((q) => (filter === '' ? q : q.or(filter)).eq('is_refund', false).is('deleted_at', null)
+    .order('purchased_on', { ascending: false }).order('created_at', { ascending: false }).limit(LINKABLE * 10));
+  const seen = new Set<string>();
+  return rows.filter((e) => !seen.has(e.purchaseId) && seen.add(e.purchaseId)).slice(0, LINKABLE);
+}
+
+export const createRefund = (input: Input<'createRefund'>) => callApi('createRefund', input);
 export const createPurchase = (input: Input<'createPurchase'>) => callApi('createPurchase', input);
 export const updatePurchase = (input: Input<'updatePurchase'>) => callApi('updatePurchase', input);
 export const deletePurchase = (input: Input<'deletePurchase'>) => callApi('deletePurchase', input);

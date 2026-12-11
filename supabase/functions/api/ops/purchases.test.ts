@@ -524,3 +524,266 @@ describe('moveToNextStatement', () => {
     await as(ANA, async (ctx) => expect(await failure(move(ctx, { ...created, version: created.version + 5 }, true))).toEqual({ key: 'stale' }));
   });
 });
+
+// ---------------------------------------------------------------------------------------------
+// Reintegros
+// ---------------------------------------------------------------------------------------------
+type Refunded = Created;
+const refundInput = (change: Record<string, unknown> = {}) => ({
+  id: crypto.randomUUID(), purchasedOn: TODAY, methodId: CASH, amount: 1000, ...change,
+});
+const looseRefund = (change: Record<string, unknown> = {}) => refundInput({ categoryId: COMIDA, split: { scope: 'common' }, ...change });
+const refund = (ctx: Ctx, input: Record<string, unknown>) => run(ctx, 'createRefund', input) as Promise<Refunded>;
+const refundRows = (tx: Tx, purchaseId: string) => tx<{
+  amount: string; is_refund: boolean; refund_of: string | null; category_id: string; scope: string; visibility: string; paid_by: string;
+  seq: number; statement_id: string | null; shares: { m: string; a: string }[];
+}[]>`
+  select t.amount_minor::text as amount, t.is_refund, t.refund_of_purchase_id as refund_of, t.category_id, t.scope::text as scope,
+         t.visibility::text as visibility, t.paid_by_member_id as paid_by, c.seq, t.statement_id,
+         (select coalesce(json_agg(json_build_object('m', s.member_id, 'a', s.amount_minor::text) order by s.member_id), '[]'::json)
+            from public.transaction_shares s where s.transaction_id = t.id) as shares
+    from public.transactions t join public.billing_cycles c on c.id = t.cycle_id where t.purchase_id = ${purchaseId}`;
+const sum = (r: { shares: { m: string; a: string }[] }) => r.shares.reduce((total, s) => total + Number(s.a), 0);
+
+describe('createRefund: sin vincular', () => {
+  test('común en efectivo: monto y partes negativos que suman exacto (mayor resto, empate por id)', async () => {
+    const [row] = await as(ANA, async (ctx) => refundRows(ctx.tx, (await refund(ctx, looseRefund())).purchaseId));
+    expect(row).toMatchObject({ amount: '-1000', is_refund: true, refund_of: null, scope: 'common', visibility: 'open', paid_by: ANA_M, statement_id: null });
+    expect(amounts(row!)).toEqual({ [ANA_M!]: -334, [BETO_M!]: -333, [CARO_M!]: -333 });
+    expect(sum(row!)).toBe(-1000);
+  });
+
+  test('cuenta en el período de su fecha', async () => {
+    const { created, cycle } = await as(ANA, async (ctx) => {
+      const created = await refund(ctx, looseRefund());
+      const [cycle] = await ctx.tx`select starts_on::text as "startsOn", ends_on::text as "endsOn"
+                                    from public.billing_cycles where ${TODAY}::date between starts_on and ends_on`;
+      return { created, cycle };
+    });
+    expect(created.countsIn).toEqual(cycle);
+  });
+
+  test('en un medio con resúmenes cuenta en el de la fecha del reintegro, no en el de la compra', async () => {
+    const got = await as(ANA, async (ctx) => {
+      const bought = await create(ctx, { methodId: VISA });
+      const back = await refund(ctx, looseRefund({ methodId: VISA, purchasedOn: addDays(TODAY, -30) }));
+      return { bought: (await rows(ctx.tx, bought.purchaseId))[0]!, back: (await refundRows(ctx.tx, back.purchaseId))[0]! };
+    });
+    expect(got.back.seq).toBeLessThan(got.bought.cycle_seq);
+    expect(got.back.statement_id).not.toBeNull();
+  });
+
+  test('quien lo recibió: el pagador del medio; en efectivo, paidById o quien carga', async () => {
+    await as(BETO, async (ctx) => {
+      expect((await refundRows(ctx.tx, (await refund(ctx, looseRefund({ methodId: VISA }))).purchaseId))[0]!.paid_by).toBe(ANA_M);
+      expect((await refundRows(ctx.tx, (await refund(ctx, looseRefund({ paidById: CARO_M }))).purchaseId))[0]!.paid_by).toBe(CARO_M);
+      expect((await refundRows(ctx.tx, (await refund(ctx, looseRefund())).purchaseId))[0]!.paid_by).toBe(BETO_M);
+      expect(await failure(refund(ctx, looseRefund({ methodId: VISA, paidById: CARO_M })))).toEqual(rule('payer_invalid'));
+    });
+  });
+
+  test('una fecha de mañana es future_date', async () => {
+    await as(ANA, async (ctx) => expect(await failure(refund(ctx, looseRefund({ purchasedOn: addDays(TODAY, 1) })))).toEqual(rule('future_date')));
+  });
+
+  test('medio o categoría archivados son archived', async () => {
+    await asOwner(async (tx) => {
+      await tx`update public.payment_methods set archived_at = now() where id = ${DEBIT}`;
+      await tx`update public.categories set archived_at = now() where id = ${COMIDA}`;
+    });
+    await as(ANA, async (ctx) => {
+      expect(await failure(refund(ctx, looseRefund({ methodId: DEBIT })))).toEqual(rule('archived'));
+      expect(await failure(refund(ctx, looseRefund()))).toEqual(rule('archived'));
+    });
+  });
+
+  test('reenviar el mismo id no duplica nada y devuelve lo mismo', async () => {
+    const got = await as(ANA, async (ctx) => {
+      const input = looseRefund();
+      const first = await refund(ctx, input);
+      const again = await refund(ctx, input);
+      const [n] = await ctx.tx`select (select count(*) from public.purchases)::int as purchases,
+                                      (select count(*) from public.transactions)::int as transactions,
+                                      (select count(*) from public.transaction_shares)::int as shares`;
+      return { first, again, n };
+    });
+    expect(got.again).toEqual(got.first);
+    expect(got.n).toEqual({ purchases: 1, transactions: 1, shares: 3 });
+  });
+});
+
+describe('createRefund: vinculado', () => {
+  test('copia categoría, alcance y visibilidad, y guarda de cuál es', async () => {
+    const got = await as(ANA, async (ctx) => {
+      const bought = await create(ctx, { categoryId: COMIDA });
+      const back = await refund(ctx, refundInput({ refundOf: bought.purchaseId, amount: 400 }));
+      return { bought, row: (await refundRows(ctx.tx, back.purchaseId))[0]! };
+    });
+    expect(got.row).toMatchObject({ amount: '-400', is_refund: true, refund_of: got.bought.purchaseId, category_id: COMIDA, scope: 'common', visibility: 'open' });
+    expect(sum(got.row)).toBe(-400);
+  });
+
+  test('usa el peso de cada persona en la compra completa (50/30/20 en 3 cuotas)', async () => {
+    const parts = [{ memberId: ANA_M, value: 5000 }, { memberId: BETO_M, value: 3000 }, { memberId: CARO_M, value: 2000 }];
+    const [row] = await as(ANA, async (ctx) => {
+      const bought = await create(ctx, {
+        methodId: DEBIT, amount: { kind: 'total', minor: 10000 }, installments: { count: 3, first: 1 },
+        split: { scope: 'partial', basis: 'percentage', parts },
+      });
+      return refundRows(ctx.tx, (await refund(ctx, refundInput({ refundOf: bought.purchaseId, amount: 1000 }))).purchaseId);
+    });
+    expect(amounts(row!)).toEqual({ [ANA_M!]: -500, [BETO_M!]: -300, [CARO_M!]: -200 });
+  });
+
+  test('con una cuota borrada el peso sale solo de las que siguen', async () => {
+    const two = (percent: [number, number]) => ({
+      scope: 'partial', basis: 'percentage', parts: [{ memberId: ANA_M, value: percent[0] }, { memberId: BETO_M, value: percent[1] }],
+    });
+    const got = await as(ANA, async (ctx) => {
+      const bought = await create(ctx, { methodId: DEBIT, amount: { kind: 'total', minor: 2000 }, installments: { count: 2, first: 1 }, split: two([7000, 3000]) });
+      const v2 = await update(ctx, bought, { scope: 'this', installmentNumber: 2, changes: { split: two([3000, 7000]) } });
+      const all = (await refundRows(ctx.tx, (await refund(ctx, refundInput({ refundOf: bought.purchaseId }))).purchaseId))[0]!;
+      await remove(ctx, { ...bought, version: v2.version }, { scope: 'this', installmentNumber: 2 });
+      const left = (await refundRows(ctx.tx, (await refund(ctx, refundInput({ refundOf: bought.purchaseId }))).purchaseId))[0]!;
+      return { all, left };
+    });
+    expect(amounts(got.all)).toEqual({ [ANA_M!]: -500, [BETO_M!]: -500 });
+    expect(amounts(got.left)).toEqual({ [ANA_M!]: -700, [BETO_M!]: -300 });
+  });
+
+  test('de una compra privada: el reintegro es privado y quien no la ve no puede vincular', async () => {
+    const partial = { scope: 'partial', basis: 'equal', parts: [{ memberId: ANA_M, value: 1 }, { memberId: BETO_M, value: 1 }] };
+    const keep = { now: NOW, keep: true };
+    const bought = await asMember(ANA, (ctx) => create(ctx, { split: partial }), keep);
+    const back = await asMember(ANA, (ctx) => refund(ctx, refundInput({ refundOf: bought.purchaseId, amount: 600 })), keep);
+    const seen = (user: string) => as(user, async ({ tx }) => (await tx`select visibility::text as v from public.transactions where purchase_id = ${back.purchaseId}`).map((r) => r.v));
+    expect(await seen(BETO)).toEqual(['private']);
+    expect(await seen(CARO)).toEqual([]);
+    await as(CARO, async (ctx) => {
+      expect(await failure(refund(ctx, refundInput({ refundOf: bought.purchaseId })))).toEqual({ key: 'not_found' });
+    });
+  });
+
+  test('una categoría archivada de la original no impide el reintegro', async () => {
+    const bought = await asMember(ANA, (ctx) => create(ctx, { categoryId: COMIDA }), { now: NOW, keep: true });
+    await asOwner(async (tx) => { await tx`update public.categories set archived_at = now() where id = ${COMIDA}`; });
+    await as(ANA, async (ctx) => {
+      expect((await refund(ctx, refundInput({ refundOf: bought.purchaseId }))).purchaseId).toBeTruthy();
+    });
+  });
+
+  test('otro reintegro es refund_invalid; una compra borrada, de otro hogar o inexistente, not_found', async () => {
+    const other = crypto.randomUUID();
+    await asOwner(async (tx) => {
+      await tx`insert into public.purchases (id, household_id, payment_method_id, purchased_on, created_by_member_id)
+               values (${other}, '20000000-0000-0000-0000-000000000000', ${AJENO}, current_date, '2f000000-0000-0000-0000-000000000000')`;
+    });
+    await as(ANA, async (ctx) => {
+      const back = await refund(ctx, looseRefund());
+      expect(await failure(refund(ctx, refundInput({ refundOf: back.purchaseId })))).toEqual(rule('refund_invalid'));
+      const gone = await create(ctx);
+      await remove(ctx, gone);
+      expect(await failure(refund(ctx, refundInput({ refundOf: gone.purchaseId })))).toEqual({ key: 'not_found' });
+      expect(await failure(refund(ctx, refundInput({ refundOf: other })))).toEqual({ key: 'not_found' });
+      expect(await failure(refund(ctx, refundInput({ refundOf: crypto.randomUUID() })))).toEqual({ key: 'not_found' });
+    });
+  });
+});
+
+describe('reintegros: editar y borrar', () => {
+  test('un reintegro vinculado no cambia categoría ni reparto (se copian de la compra)', async () => {
+    await as(ANA, async (ctx) => {
+      const bought = await create(ctx);
+      const back = await refund(ctx, refundInput({ refundOf: bought.purchaseId }));
+      expect(await failure(update(ctx, back, { changes: { categoryId: COMIDA } }))).toEqual(rule('refund_invalid'));
+      expect(await failure(update(ctx, back, { changes: { split: { scope: 'personal', memberId: BETO_M } } }))).toEqual(rule('refund_invalid'));
+      // Concepto y monto sí.
+      await update(ctx, back, { changes: { concept: 'Nota', amount: { kind: 'total', minor: 500 } } });
+      expect((await refundRows(ctx.tx, back.purchaseId))[0]).toMatchObject({ amount: '-500', scope: 'common' });
+    });
+  });
+
+  const live = (tx: Tx, purchaseId: string) => tx<{ id: string; deleted: boolean }[]>`
+    select purchase_id as id, deleted_at is not null as deleted from public.transactions where purchase_id = ${purchaseId}`;
+
+  test('editar el monto de un reintegro lo deja negativo, con las partes negativas y su peso', async () => {
+    const [row] = await as(ANA, async (ctx) => {
+      const back = await refund(ctx, looseRefund({ amount: 1000 }));
+      await update(ctx, back, { changes: { amount: { kind: 'total', minor: 2000 } } });
+      return refundRows(ctx.tx, back.purchaseId);
+    });
+    expect(row).toMatchObject({ amount: '-2000', is_refund: true });
+    expect(amounts(row!)).toEqual({ [ANA_M!]: -668, [BETO_M!]: -666, [CARO_M!]: -666 }); // conserva el peso 334/333/333
+    expect(sum(row!)).toBe(-2000);
+  });
+
+  test('editar el reparto de un reintegro deja partes negativas', async () => {
+    const [row] = await as(ANA, async (ctx) => {
+      const back = await refund(ctx, looseRefund({ amount: 900 }));
+      await update(ctx, back, { changes: { split: { scope: 'personal', memberId: BETO_M } } });
+      return refundRows(ctx.tx, back.purchaseId);
+    });
+    expect(row).toMatchObject({ amount: '-900', scope: 'personal', visibility: 'private' });
+    expect(amounts(row!)).toEqual({ [BETO_M!]: -900 });
+  });
+
+  const withRefunds = async (ctx: Ctx, change: Record<string, unknown> = {}) => {
+    const bought = await create(ctx, change);
+    const a = await refund(ctx, refundInput({ refundOf: bought.purchaseId, amount: 300 }));
+    const b = await refund(ctx, refundInput({ refundOf: bought.purchaseId, amount: 200 }));
+    return { bought, a, b };
+  };
+
+  test('con refunds "delete" y la compra entera, se borran también sus reintegros', async () => {
+    const got = await as(ANA, async (ctx) => {
+      const { bought, a, b } = await withRefunds(ctx);
+      await remove(ctx, bought, { refunds: 'delete' });
+      return Promise.all([bought, a, b].map(async (p) => (await live(ctx.tx, p.purchaseId)).every((x) => x.deleted)));
+    });
+    expect(got).toEqual([true, true, true]);
+  });
+
+  test.each([[undefined], ['keep']])('con refunds %s solo se borra la compra', async (refunds) => {
+    const got = await as(ANA, async (ctx) => {
+      const { bought, a, b } = await withRefunds(ctx);
+      await remove(ctx, bought, refunds === undefined ? {} : { refunds });
+      return Promise.all([bought, a, b].map(async (p) => (await live(ctx.tx, p.purchaseId)).every((x) => x.deleted)));
+    });
+    expect(got).toEqual([true, false, false]);
+  });
+
+  test('si la compra sigue con cuotas vivas no toca los reintegros', async () => {
+    const got = await as(ANA, async (ctx) => {
+      const bought = await threeInstallments(ctx);
+      const back = await refund(ctx, refundInput({ refundOf: bought.purchaseId, amount: 300 }));
+      await remove(ctx, bought, { scope: 'this', installmentNumber: 2, refunds: 'delete' });
+      return (await live(ctx.tx, back.purchaseId)).every((x) => x.deleted);
+    });
+    expect(got).toBe(false);
+  });
+
+  test('borra solo los reintegros que quien llama puede editar', async () => {
+    const keep = { now: NOW, keep: true };
+    const bought = await asMember(BETO, (ctx) => create(ctx), keep);
+    const mine = await asMember(BETO, (ctx) => refund(ctx, refundInput({ refundOf: bought.purchaseId, amount: 300 })), keep);
+    const caros = await asMember(CARO, (ctx) => refund(ctx, refundInput({ refundOf: bought.purchaseId, amount: 200 })), keep);
+    // Beto no es administrador: no puede con el reintegro de Caro, pero sí con el suyo y con su compra.
+    await asMember(BETO, (ctx) => remove(ctx, bought, { refunds: 'delete' }), keep);
+    await as(ANA, async ({ tx }) => {
+      expect((await live(tx, bought.purchaseId)).every((x) => x.deleted)).toBe(true);
+      expect((await live(tx, mine.purchaseId)).every((x) => x.deleted)).toBe(true);
+      expect((await live(tx, caros.purchaseId)).every((x) => x.deleted)).toBe(false);
+    });
+  });
+
+  test('no borra un reintegro privado que quien llama no ve', async () => {
+    const keep = { now: NOW, keep: true };
+    const bought = await asMember(ANA, (ctx) => create(ctx), keep);
+    // Un reintegro personal de Caro, privado, que después se vincula a la compra (así lo vería solo Caro).
+    const secret = await asMember(CARO, (ctx) => refund(ctx, looseRefund({ split: { scope: 'personal', memberId: CARO_M } })), keep);
+    await asOwner(async (tx) => { await tx`update public.transactions set refund_of_purchase_id = ${bought.purchaseId} where purchase_id = ${secret.purchaseId}`; });
+    await as(ANA, (ctx) => remove(ctx, bought, { refunds: 'delete' }));
+    const [row] = await asOwner(async (tx) => tx`select deleted_at is not null as deleted from public.transactions where purchase_id = ${secret.purchaseId}`);
+    expect(row).toEqual({ deleted: false });
+  });
+});

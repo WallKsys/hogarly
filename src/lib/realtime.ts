@@ -17,9 +17,9 @@ export const TABLE_QUERIES: Record<HouseholdTable, string[]> = {
   payment_cards: ['payment-methods', 'member-resources'],
   card_statements: ['statements', 'payment-methods'],
   budget_configs: [],
-  purchases: ['expenses', 'expense'],
-  transactions: ['expenses', 'expense'],
-  transaction_shares: ['expenses', 'expense'],
+  purchases: ['expenses', 'expense', 'refunds', 'linkable'],
+  transactions: ['expenses', 'expense', 'refunds', 'linkable'],
+  transaction_shares: ['expenses', 'expense', 'refunds', 'linkable'],
 };
 
 const DEBOUNCE_MS = 300;
