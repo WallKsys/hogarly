@@ -187,3 +187,23 @@ No hay migración nueva: solo subir `api` (`npx supabase functions deploy api --
 | 9 | Reintegro con una fecha de un período anterior | Avisa que cambian sus totales; cuenta en el período de su fecha | Sí |
 | 10 | Los dos celulares con la compra abierta; A registra un reintegro | B lo ve aparecer sin salir de la pantalla | Sí |
 | 11 | Fecha de mañana | No deja guardar | Sí |
+
+## Fase 3b, entrega 3 (fijos): cómo probarla
+
+Hay una migración nueva (`20261211000021_recurring.sql`): `npx supabase db push --remote`, y volver a subir `api` (`npx supabase functions deploy api --remote --yes`). Si el proyecto remoto está pausado, reactivarlo antes ("Restore project" en el panel). Después, un APK nuevo con un nombre que no exista ya en `~/Downloads/hogarly-apk/`.
+
+Los fijos no tienen tarea diaria: las ocurrencias de cada período se crean al guardar un fijo y al abrir **Gastos** (la app lo pide sola). Un fijo "automático" se confirma la próxima vez que alguien lo abre, ese día o después.
+
+| # | Qué hacer | Qué tiene que pasar | Resultado |
+|---|---|---|---|
+| 1 | A: Gastos → **Fijos** → "Nuevo fijo": "Alquiler", 1.000,00, común, efectivo, regla "día" de dentro de un par de días | Guarda y vuelve; en "Para confirmar este período" aparece con su estimación y fecha; en Movimientos **no** hay ningún gasto nuevo | Pendiente |
+| 2 | A: "Confirmar" sin cambiar el monto | Dice "Guardado." y "Cuenta en …"; en Movimientos aparece el gasto de 1.000,00 repartido como el hogar; el fijo pasa a "Confirmado" | Pendiente |
+| 3 | A: otro fijo, "Confirmar" con otro monto (1.200,00) y elegir "Sí" a la estimación | El gasto sale por 1.200,00; al abrir el fijo, la estimación es 1.200,00 | Pendiente |
+| 4 | A: "Saltear" una pendiente y confirmar la pregunta | Pasa a "Salteado" y no suma a nada | Pendiente |
+| 5 | A: fijo con "Confirmar solo al llegar su día" y la regla en el día de hoy | Al volver a abrir Gastos queda "Confirmado" y el gasto está en Movimientos, sin tocar nada | Pendiente |
+| 6 | A: fijo "Algunas personas" 70/30 y confirmarlo | El gasto se reparte 70/30 en plata | Pendiente |
+| 7 | A: fijo con una persona privada (por ejemplo B); mirar desde C | C no ve el fijo, ni su pendiente, ni el gasto; B sí | Pendiente |
+| 8 | A: abrir un fijo → Editar → cambiar la estimación; mirar la pendiente | La pendiente toma la estimación nueva | Pendiente |
+| 9 | A: abrir un fijo → "Terminar este fijo" y confirmar | Dice cuándo terminó y deja de crear ocurrencias | Pendiente |
+| 10 | Los dos celulares abiertos en Fijos; A confirma una pendiente | B ve el cambio sin salir de la pantalla; abrir Gastos en los dos a la vez no duplica nada | Pendiente |
+| 11 | B (miembro común): abrir un fijo común de A | No ve Editar, Terminar, Confirmar ni Saltear | Pendiente |
