@@ -130,7 +130,7 @@ describe('el detalle: editar y terminar', () => {
     expect(await screen.findByText(es.recurring.ownSplit)).toBeTruthy();
     expect(screen.getByText('50 %')).toBeTruthy();
     expect(screen.getAllByText('25 %')).toHaveLength(2);
-    expect(screen.getByText(ana.name)).toBeTruthy();
+    expect(screen.getByText(beto.name)).toBeTruthy();
   });
 
   test('editar precarga, y guarda con la versión abierta y el reparto de siempre', async () => {
