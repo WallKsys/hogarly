@@ -45,7 +45,7 @@ $$, 'los permisos por defecto de postgres en public no les dan nada a anon ni a 
 select set_eq($$
   select table_name || ' ' || privilege_type from information_schema.role_table_grants
    where grantee = 'hogarly_api' and table_schema in ('public', 'private')
-$$, array['households DELETE', 'card_statements DELETE', 'transaction_shares DELETE'],
+$$, array['households DELETE', 'card_statements DELETE', 'transaction_shares DELETE', 'recurring_shares DELETE'],
   'hogarly_api borra solo hogares (salida del último), resúmenes estimados y las partes de un gasto (al cambiar el reparto); el resto, por columna');
 
 select set_eq($$
@@ -77,6 +77,11 @@ $$, array[
   'push_tokens INSERT platform,token,updated_at',
   'push_tokens UPDATE platform,updated_at',
   'transaction_shares INSERT amount_minor,household_id,member_id,transaction_id',
+  'recurring_expenses INSERT auto_confirm,card_id,category_id,concept,created_by_member_id,date_rule,ends_on,estimated_minor,household_id,id,paid_by_member_id,payment_method_id,scope,split_basis,starts_on,visibility',
+  'recurring_expenses UPDATE auto_confirm,card_id,category_id,concept,date_rule,ends_on,estimated_minor,paid_by_member_id,payment_method_id,scope,split_basis,starts_on,visibility',
+  'recurring_shares INSERT household_id,member_id,recurring_id,weight',
+  'recurring_occurrences INSERT cycle_id,estimated_minor,expected_on,household_id,id,recurring_id',
+  'recurring_occurrences UPDATE estimated_minor,expected_on,status,transaction_id',
   'transactions INSERT amount_minor,card_id,category_id,concept,created_by_member_id,cycle_id,household_id,installment_count,installment_number,is_refund,paid_by_member_id,payment_method_id,purchase_id,purchased_on,refund_of_purchase_id,scope,statement_id,visibility',
   'transactions UPDATE amount_minor,category_id,concept,cycle_id,deleted_at,deleted_by_member_id,scope,statement_id,updated_at,updated_by_member_id,visibility'],
   'hogarly_api escribe exactamente estas columnas (lista cerrada de las tareas 2 a 7 y de las compras)');
@@ -145,6 +150,12 @@ $$, array[
   'transaction_shares.shares_read SELECT authenticated',
   'transaction_shares.shares_api_insert INSERT hogarly_api',
   'transaction_shares.shares_api_delete DELETE hogarly_api',
+  'recurring_expenses.recurring_api_insert INSERT hogarly_api',
+  'recurring_expenses.recurring_api_update UPDATE hogarly_api',
+  'recurring_shares.recurring_shares_api_insert INSERT hogarly_api',
+  'recurring_shares.recurring_shares_api_delete DELETE hogarly_api',
+  'recurring_occurrences.occurrences_api_insert INSERT hogarly_api',
+  'recurring_occurrences.occurrences_api_update UPDATE hogarly_api',
   'recurring_expenses.recurring_read SELECT authenticated',
   'recurring_shares.recurring_shares_read SELECT authenticated',
   'recurring_occurrences.occurrences_read SELECT authenticated',
@@ -196,6 +207,7 @@ $$, array[
   'private.bump_split_version_on_basis() nadie',
   'private.bump_version() nadie',
   'private.bump_purchase_version() nadie',
+  'private.bump_recurring_version() nadie',
   'private.no_future_date() nadie',
   'private.guard_member_privacy() nadie',
   'private.guard_member_user() nadie',
