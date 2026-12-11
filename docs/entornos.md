@@ -204,6 +204,6 @@ Los fijos no tienen tarea diaria: las ocurrencias de cada período se crean al g
 | 6 | A: fijo "Algunas personas" 70/30 y confirmarlo | El gasto se reparte 70/30 en plata | Pendiente |
 | 7 | A: fijo con una persona privada (por ejemplo B); mirar desde C | C no ve el fijo, ni su pendiente, ni el gasto; B sí | Pendiente |
 | 8 | A: abrir un fijo → Editar → cambiar la estimación; mirar la pendiente | La pendiente toma la estimación nueva | Pendiente |
-| 9 | A: abrir un fijo → "Terminar este fijo" y confirmar | Dice cuándo terminó y deja de crear ocurrencias | Pendiente |
+| 9 | A: abrir un fijo → "Dejar de repetir este fijo" y confirmar | Dice cuándo terminó y deja de crear ocurrencias | Pendiente |
 | 10 | Los dos celulares abiertos en Fijos; A confirma una pendiente | B ve el cambio sin salir de la pantalla; abrir Gastos en los dos a la vez no duplica nada | Pendiente |
 | 11 | B (miembro común): abrir un fijo común de A | No ve Editar, Terminar, Confirmar ni Saltear | Pendiente |
