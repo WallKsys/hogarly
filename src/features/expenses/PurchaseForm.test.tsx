@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import Carga from '../../../app/carga/index';
 import type { Member } from '@/domain/permissions';
@@ -185,6 +186,48 @@ test('un medio con pagador muestra quién paga y no pregunta', async () => {
   await renderScreen(Carga);
   await choose('Visa');
   expect(await screen.findByText(es.expenses.paidByMethod('Ana'))).toBeTruthy();
+});
+
+const noSignal = () => new ApiError('unexpected', { noSignal: true });
+const stored = async () => JSON.parse((await AsyncStorage.getItem('hogarly-outbox:u1')) ?? '[]') as { id: string; status: string }[];
+
+describe('sin señal', () => {
+  test('con señal, guardar muestra "Guardado." con el período donde cuenta', async () => {
+    await renderScreen(Carga);
+    await type(es.expenses.amount, '10');
+    await save();
+    expect(await screen.findByText(es.expenses.saved)).toBeTruthy();
+    expect(await stored()).toEqual([]);
+  });
+
+  test('sin señal, la compra queda guardada en el celular y se avisa', async () => {
+    jest.mocked(createPurchase).mockRejectedValue(noSignal());
+    await renderScreen(Carga);
+    await type(es.expenses.amount, '10');
+    await save();
+    expect(await screen.findByText(es.outbox.savedOffline)).toBeTruthy();
+    expect(await stored()).toMatchObject([{ id: sent()!.id, status: 'waiting' }]);
+  });
+
+  test('un rechazo inmediato se ve en el formulario, que sigue editable, y no deja nada en la cola', async () => {
+    jest.mocked(createPurchase).mockRejectedValue(new ApiError('rule', { reason: 'future_date' }));
+    await renderScreen(Carga);
+    await type(es.expenses.amount, '10');
+    await save();
+    expect(await screen.findByText(es.errors.reasons.future_date)).toBeTruthy();
+    expect(screen.getByRole('button', { name: es.expenses.save })).toBeEnabled();
+    expect(await stored()).toEqual([]);
+  });
+
+  test('un reintegro sin señal avisa que necesita conexión y no queda en la cola', async () => {
+    jest.mocked(createRefund).mockRejectedValue(noSignal());
+    await renderScreen(Carga);
+    await choose(es.expenses.refund);
+    await type(es.expenses.amount, '10');
+    await save();
+    expect(await screen.findByText(es.outbox.refundNeedsSignal)).toBeTruthy();
+    expect(await stored()).toEqual([]);
+  });
 });
 
 const refundSent = () => jest.mocked(createRefund).mock.calls[0]?.[0];

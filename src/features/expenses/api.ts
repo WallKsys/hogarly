@@ -147,19 +147,22 @@ export type HouseholdInfo = {
   exponent: number;
   today: LocalDate;
   period: { startsOn: LocalDate; endsOn: LocalDate };
+  /** La zona del hogar: sin señal, "hoy" sale del reloj del celular en esta zona. */
+  timeZone?: string;
 };
 
 export const householdInfoKey = (userId: string | null) => ['household-info', userId] as const;
 
 export async function fetchHouseholdInfo(): Promise<HouseholdInfo> {
   const [household, period] = await Promise.all([
-    supabase.from('households').select('currency_code, currency_exponent').single(),
+    supabase.from('households').select('currency_code, currency_exponent, time_zone').single(),
     callApi('currentPeriod', {}),
   ]);
   if (household.error) throw household.error;
   return {
     currencyCode: household.data.currency_code,
     exponent: household.data.currency_exponent,
+    timeZone: household.data.time_zone,
     today: period.today,
     period: { startsOn: period.startsOn, endsOn: period.endsOn },
   };

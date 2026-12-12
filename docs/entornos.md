@@ -209,3 +209,23 @@ Los fijos no tienen tarea diaria: las ocurrencias de cada período se crean al g
 | 11 | B (miembro común): abrir un fijo común de A | No ve Editar, Terminar, Confirmar ni Saltear | Pasó |
 
 Hecha el 2026-12-12 en los celulares, contra el remoto, con la migración 000021 aplicada y `api` vuelta a subir. Pasaron las 11 pruebas.
+
+## Fase 3b, entrega 4 (cola sin señal): cómo probarla
+
+No hay migración: solo volver a subir `api` (`npx supabase functions deploy api --remote --yes`) y un APK nuevo con un nombre que no exista ya en `~/Downloads/hogarly-apk/`. Si el proyecto remoto está pausado, reactivarlo antes ("Restore project" en el panel).
+
+Qué cambia: una **compra** cargada sin señal queda guardada en el celular y se envía sola, en orden, cuando vuelve (al abrir la app, al volver a ella, cada 30 segundos mientras haya algo esperando, o con "Enviar ahora"). Lo que la base rechaza queda en **Sin enviar** con el motivo. Los **reintegros** necesitan conexión. "Sin señal" se prueba con el modo avión.
+
+| # | Qué hacer | Qué tiene que pasar | Resultado |
+|---|---|---|---|
+| 1 | A: modo avión; Gastos → "+" → un gasto común en efectivo | Dice "Guardado en el celular. Se envía solo cuando haya señal."; en Gastos e Inicio aparece "1 gasto esperando señal" | Pendiente |
+| 2 | A: sacar el modo avión y esperar hasta un minuto (o abrir "Sin enviar" → "Enviar ahora") | El aviso desaparece y el gasto aparece **una sola vez** en Movimientos | Pendiente |
+| 3 | A: modo avión; cargar dos gastos (uno en cuotas con tarjeta); volver la señal | Llegan en el orden en que se cargaron; las cuotas, con su "Cuenta en …" | Pendiente |
+| 4 | A: modo avión; "Reintegro" → un monto → Guardar | Avisa que los reintegros necesitan conexión y no queda nada en "Sin enviar" | Pendiente |
+| 5 | A: modo avión; cerrar la app del todo (sacarla de recientes) y abrirla | Entra, y el formulario de gasto tiene medios y categorías; cargar uno lo deja guardado | Pendiente |
+| 6 | A: abrir la app un día y, al otro, abrirla sin señal; cargar un gasto con "Hoy" | La fecha "Hoy" es la de ese día, no la del día anterior | Pendiente |
+| 7 | B: archivar un medio; mientras tanto A (sin señal) carga un gasto con ese medio; volver la señal | El gasto de A llega igual | Pendiente |
+| 8 | A: poner el reloj del celular un día adelante; sin señal cargar un gasto con "Hoy"; volver el reloj y la señal | Queda en "Sin enviar" con "La fecha no puede ser futura."; "Descartar" pregunta y lo saca | Pendiente |
+| 9 | A: con un gasto esperando, Configuración → "Cerrar sesión" | Pregunta ("Tenés 1 gasto sin enviar…"); "Volver" no cierra; confirmar cierra y, al volver a entrar, no queda nada sin enviar | Pendiente |
+| 10 | A cierra sesión y entra B en el mismo celular (con un gasto de A esperando antes de cerrar) | B no ve ni envía nada de A | Pendiente |
+| 11 | Los dos celulares con señal: A carga un gasto | B lo ve sin salir de la pantalla; no se duplica | Pendiente |

@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import type { Input, Output } from '@/domain/api';
 import { amountFits, formatAmount, installmentAmounts, parseAmount } from '@/domain/purchase';
-import { createPurchase } from '@/features/expenses/api';
 import { DateFields, useDateChoice } from '@/features/expenses/DateChoice';
 import { RefundForm } from '@/features/expenses/RefundForm';
-import { Saved } from '@/features/expenses/Saved';
+import { Saved, SavedOffline } from '@/features/expenses/Saved';
 import { SplitChoice } from '@/features/expenses/SplitChoice';
 import { useFormData, type FormData } from '@/features/expenses/useFormData';
 import { useSplitChoice } from '@/features/expenses/useSplitChoice';
 import { es } from '@/i18n/es';
 import { errorText } from '@/lib/api';
 import { newId } from '@/lib/newId';
+import { useOutbox } from '@/offline/OutboxProvider';
 import { Button, Chips, ErrorText, Field, Help, InfoRow, LinkButton } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
@@ -57,8 +57,14 @@ function PurchaseFields({ data, onDone }: { data: FormData; onDone: () => void }
   const [kind, setKind] = useState<'total' | 'perInstallment'>('total');
   const [firstText, setFirstText] = useState('1');
   const [paidById, setPaidById] = useState<string | null>(null);
-  const [result, setResult] = useState<Output<'createPurchase'> | null>(null);
-  const save = useSave((input: Input<'createPurchase'>) => createPurchase(input), setResult);
+  const [result, setResult] = useState<{ kind: 'sent'; countsIn: Output<'createPurchase'>['countsIn'] } | { kind: 'queued' } | null>(null);
+  const outbox = useOutbox();
+  const save = useSave(async (input: Input<'createPurchase'>) => {
+    // Con señal sale al instante; sin señal queda guardada en el celular y se envía sola.
+    const sent = await outbox.submit({ op: 'createPurchase', input });
+    if (sent.kind === 'rejected') throw sent.error;
+    return sent.kind === 'sent' ? { kind: 'sent' as const, countsIn: (sent.output as Output<'createPurchase'>).countsIn } : sent;
+  }, setResult);
 
   const method = methods.find((m) => m.id === methodId) ?? methods[0]!;
   const card = method.cards.find((c) => c.id === cardId) ?? null;
@@ -66,7 +72,7 @@ function PurchaseFields({ data, onDone }: { data: FormData; onDone: () => void }
   const split = useSplitChoice({ household, me, method, card });
   const date = useDateChoice(info);
   const persons = household.members.filter((m) => m.kind === 'person');
-  if (result) return <Saved countsIn={result.countsIn} onDone={onDone} />;
+  if (result) return result.kind === 'sent' ? <Saved countsIn={result.countsIn} onDone={onDone} /> : <SavedOffline onDone={onDone} />;
 
   const exponent = info.exponent;
   const amountMinor = parseAmount(amountText, exponent);

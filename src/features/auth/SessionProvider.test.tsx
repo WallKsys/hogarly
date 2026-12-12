@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Text } from 'react-native';
 import { act, render, screen } from '@testing-library/react-native';
 import { AuthRetryableFetchError } from '@supabase/supabase-js';
@@ -9,6 +10,9 @@ jest.mock('@/lib/supabase', () => ({
     auth: { onAuthStateChange: jest.fn(), getSession: jest.fn(), startAutoRefresh: jest.fn(), stopAutoRefresh: jest.fn() },
   },
 }));
+
+process.env.EXPO_PUBLIC_SUPABASE_URL = 'https://abcdef.supabase.co';
+const STORED_KEY = 'sb-abcdef-auth-token';
 
 const auth = jest.mocked(supabase.auth);
 const unsubscribe = jest.fn();
@@ -54,4 +58,33 @@ test('sin red y con el token vencido no es "desconectado", y reintentar lo recup
   auth.getSession.mockResolvedValue({ data: { session: { user: { id: 'u1' } } }, error: null } as never);
   await act(() => session.retry());
   expect(screen.getByText('signed-in/u1')).toBeTruthy();
+});
+
+describe('abrir sin señal con la sesión guardada', () => {
+  const offline = () => auth.getSession.mockResolvedValue({ data: { session: null }, error: new AuthRetryableFetchError('sin red', 0) });
+
+  test('sin red y con el token vencido, una sesión guardada alcanza para entrar', async () => {
+    offline();
+    await AsyncStorage.setItem(STORED_KEY, JSON.stringify({ access_token: 'viejo', user: { id: 'u1' } }));
+    const emit = await open();
+    await act(async () => emit('INITIAL_SESSION', null));
+    expect(await screen.findByText('signed-in/u1')).toBeTruthy();
+  });
+
+  test.each([['nada guardado', null], ['un JSON roto', '{no es json'], ['sin usuario', JSON.stringify({ access_token: 'x' })]])(
+    'con %s sigue siendo offline', async (_name, stored) => {
+      offline();
+      if (stored !== null) await AsyncStorage.setItem(STORED_KEY, stored);
+      const emit = await open();
+      await act(async () => emit('INITIAL_SESSION', null));
+      expect(await screen.findByText('offline/null')).toBeTruthy();
+    },
+  );
+
+  test('un cierre de sesión de verdad no usa lo guardado', async () => {
+    await AsyncStorage.setItem(STORED_KEY, JSON.stringify({ user: { id: 'u1' } }));
+    const emit = await open();
+    await act(async () => emit('SIGNED_OUT', null));
+    expect(screen.getByText('signed-out/null')).toBeTruthy();
+  });
 });

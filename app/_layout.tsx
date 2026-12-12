@@ -1,4 +1,5 @@
-import { focusManager, MutationCache, QueryCache, QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import { focusManager, MutationCache, QueryCache, QueryClient, useQueryClient } from '@tanstack/react-query';
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -11,6 +12,8 @@ import { SearchInvitationsContext, useMyInvitations } from '@/features/invitatio
 import { rereadIfNoHousehold, useMyHousehold } from '@/features/household/useMyHousehold';
 import { es } from '@/i18n/es';
 import { useHouseholdChanges } from '@/lib/realtime';
+import { OutboxProvider } from '@/offline/OutboxProvider';
+import { CACHE_MAX_AGE, clearCache, persistOptions } from '@/offline/persist';
 import { Button, Help, Screen, Spinner } from '@/ui/controls';
 
 const SLOW_MS = 3000;
@@ -61,7 +64,10 @@ function Routes() {
 
   // Lo leído por una persona no queda en memoria para la siguiente.
   useEffect(() => {
-    if (session.status === 'signed-out') queryClient.clear();
+    if (session.status === 'signed-out') {
+      queryClient.clear();
+      void clearCache();
+    }
   }, [session.status, queryClient]);
 
   // "Crear el mío" vale para esta vez: al entrar a un hogar o salir de la cuenta se olvida.
@@ -101,7 +107,8 @@ function Routes() {
 
 function newQueryClient(): QueryClient {
   const client: QueryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+    // La lectura guardada en el celular vive 7 días: en memoria tiene que aguantar lo mismo.
+    defaultOptions: { queries: { retry: false, gcTime: CACHE_MAX_AGE } },
     queryCache: new QueryCache({ onError: (error) => rereadIfNoHousehold(client, error) }),
     mutationCache: new MutationCache({ onError: (error) => rereadIfNoHousehold(client, error) }),
   });
@@ -118,11 +125,13 @@ export default function RootLayout() {
   }, []);
 
   return (
-    <QueryClientProvider client={queryClient}>
+    <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
       <SessionProvider>
-        <StatusBar style="dark" />
-        <Routes />
+        <OutboxProvider>
+          <StatusBar style="dark" />
+          <Routes />
+        </OutboxProvider>
       </SessionProvider>
-    </QueryClientProvider>
+    </PersistQueryClientProvider>
   );
 }
