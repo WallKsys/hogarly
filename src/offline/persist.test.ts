@@ -15,11 +15,11 @@ const failed = async (client: QueryClient, key: readonly unknown[]) => {
 test('solo se guardan las lecturas que usa el formulario, y las que salieron bien', async () => {
   const client = new QueryClient();
   for (const name of PERSISTED_KEYS) expect(shouldPersist(await fetched(client, [name, 'u1'], { ok: 1 }))).toBe(true);
-  for (const name of ['expenses', 'settlement', 'recurring', 'invitations', 'my-invitations']) {
+  for (const name of ['expenses', 'recurring', 'invitations', 'my-invitations']) {
     expect(shouldPersist(await fetched(client, [name, 'u1'], [1]))).toBe(false);
   }
   expect(shouldPersist(await failed(client, ['categories', 'u9']))).toBe(false);
-  expect(PERSISTED_KEYS).toEqual(['my-household', 'members', 'payment-methods', 'categories', 'household-info']);
+  expect(PERSISTED_KEYS).toEqual(['my-household', 'members', 'payment-methods', 'categories', 'household-info', 'balances', 'settlement']);
 });
 
 test('lo guardado vuelve en un cliente nuevo con los mismos datos, y solo esas lecturas', async () => {

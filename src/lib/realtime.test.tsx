@@ -190,3 +190,9 @@ test('un aviso de recurring_occurrences relee ocurrencias y gastos, y uno de rec
   expect(recurring).toHaveBeenCalledTimes(1);
   expect(occurrences).not.toHaveBeenCalled();
 });
+
+test('lo que cambia un saldo (gastos, partes, hogar, miembros y períodos) relee "balances"', () => {
+  for (const table of ['purchases', 'transactions', 'transaction_shares', 'households', 'household_members', 'billing_cycles'] as const) {
+    expect(TABLE_QUERIES[table]).toContain('balances');
+  }
+});

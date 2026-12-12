@@ -1,10 +1,10 @@
-// La lectura que necesita el formulario de gastos, guardada en el celular para poder cargar sin señal.
-// Solo esas cinco; lo demás necesita conexión. Las claves llevan el id de usuario y todo se borra al cerrar sesión.
+// La lectura que necesita el formulario de gastos, guardada en el celular para poder cargar sin señal, y los saldos
+// (con la última lectura) para verlos sin señal. Lo demás necesita conexión. Las claves llevan el id de usuario y todo se borra al cerrar sesión.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Query } from '@tanstack/react-query';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 
-export const PERSISTED_KEYS = ['my-household', 'members', 'payment-methods', 'categories', 'household-info'] as const;
+export const PERSISTED_KEYS = ['my-household', 'members', 'payment-methods', 'categories', 'household-info', 'balances', 'settlement'] as const;
 export const CACHE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 /** Si cambia la forma de lo guardado, se sube y lo viejo se ignora. */
 export const CACHE_VERSION = 'v1';

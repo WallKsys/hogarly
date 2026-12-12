@@ -1,0 +1,55 @@
+import { balancesKey, detailKey, fetchBalances, fetchDetail, fetchTransfers, transfersKey } from '@/features/balances/api';
+import { supabase } from '@/lib/supabase';
+
+jest.mock('@/lib/supabase', () => ({ supabase: { rpc: jest.fn() } }));
+
+const rpc = jest.mocked(supabase.rpc);
+const answer = (data: unknown, error: unknown = null) => rpc.mockResolvedValueOnce({ data, error } as never);
+
+beforeEach(() => rpc.mockReset());
+
+test('las claves empiezan con "balances" y llevan a la persona', () => {
+  expect(balancesKey('u1', null)).toEqual(['balances', 'u1', 'pairs', null]);
+  expect(detailKey('u1', 'm1', 'm2')).toEqual(['balances', 'u1', 'detail', 'm1', 'm2']);
+  expect(transfersKey('u1')).toEqual(['balances', 'u1', 'transfers']);
+});
+
+test('fetchBalances de quien llama no manda p_member', async () => {
+  answer([{ other_member_id: 'b', owed_minor: 5000 }, { other_member_id: 'c', owed_minor: -300 }]);
+  expect(await fetchBalances(null)).toEqual([{ otherId: 'b', owedMinor: 5000 }, { otherId: 'c', owedMinor: -300 }]);
+  expect(rpc).toHaveBeenCalledWith('my_balances', {});
+});
+
+test('fetchBalances de alguien a su cargo manda p_member', async () => {
+  answer([]);
+  expect(await fetchBalances('fondo')).toEqual([]);
+  expect(rpc).toHaveBeenCalledWith('my_balances', { p_member: 'fondo' });
+});
+
+test('fetchDetail pasa los renglones a camelCase y marca los pendientes', async () => {
+  answer([
+    { kind: 'expense', purchase_id: 'p1', payment_id: null, occurred_on: '2026-12-03', concept: 'Heladera', amount_minor: 1667, installment_number: 2, installment_count: 3, status: 'counted' },
+    { kind: 'payment', purchase_id: null, payment_id: 'pay1', occurred_on: '2026-12-04', concept: null, amount_minor: -1000, installment_number: 1, installment_count: 1, status: 'pending' },
+  ]);
+  expect(await fetchDetail('a', 'b')).toEqual([
+    { kind: 'expense', purchaseId: 'p1', paymentId: null, occurredOn: '2026-12-03', concept: 'Heladera', amountMinor: 1667, installmentNumber: 2, installmentCount: 3, pending: false },
+    { kind: 'payment', purchaseId: null, paymentId: 'pay1', occurredOn: '2026-12-04', concept: null, amountMinor: -1000, installmentNumber: 1, installmentCount: 1, pending: true },
+  ]);
+  expect(rpc).toHaveBeenCalledWith('balance_breakdown', { p_member: 'a', p_other: 'b' });
+});
+
+test('fetchTransfers devuelve las deudas del hogar', async () => {
+  answer([{ debtor_id: 'a', creditor_id: 'b', owed_minor: 700 }]);
+  expect(await fetchTransfers()).toEqual([{ debtorId: 'a', creditorId: 'b', owedMinor: 700 }]);
+  expect(rpc).toHaveBeenCalledWith('household_transfers');
+});
+
+test('un error de la base se lanza tal cual', async () => {
+  const error = { message: 'Sin acceso a ese saldo', code: '42501' };
+  answer(null, error);
+  await expect(fetchBalances('x')).rejects.toBe(error);
+  answer(null, error);
+  await expect(fetchDetail('a', 'b')).rejects.toBe(error);
+  answer(null, error);
+  await expect(fetchTransfers()).rejects.toBe(error);
+});
