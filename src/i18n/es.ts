@@ -393,6 +393,9 @@ export const es = {
     archive: 'Archivar',
     repeated: 'Ya hay una categoría con ese nombre.',
     icon: 'Ícono',
+    all: 'Todas',
+    search: 'Buscar categoría',
+    noMatch: 'No encontramos esa categoría.',
     icons: {
       'food-apple': 'Fruta', cart: 'Compras', 'silverware-fork-knife': 'Cubiertos', coffee: 'Café', home: 'Casa', sofa: 'Sillón',
       'lightning-bolt': 'Luz', water: 'Agua', fire: 'Gas', wifi: 'Internet', bus: 'Transporte', car: 'Auto', 'gas-station': 'Combustible',

@@ -1,0 +1,46 @@
+import { fireEvent, screen, within } from '@testing-library/react-native';
+import { useState } from 'react';
+import { es } from '@/i18n/es';
+import { renderScreen } from '@/test/renderScreen';
+import { CategoryGrid } from '@/ui/CategoryGrid';
+import { Screen } from '@/ui/controls';
+
+jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+
+const all = ['Arte', 'Bazar', 'Café', 'Comida', 'Deporte', 'Estudio', 'Flete', 'Gas', 'Higiene', 'Jardín'].map((name) => ({ id: name, name }));
+const onPick = jest.fn();
+
+function Grid({ categories = all, usage = {} }: { categories?: typeof all; usage?: Record<string, number> }) {
+  const [value, setValue] = useState<string | null>(categories[0]!.id);
+  return <Screen><CategoryGrid categories={categories} usage={usage} value={value} onChange={(id) => { onPick(id); setValue(id); }} /></Screen>;
+}
+
+beforeEach(() => jest.clearAllMocks());
+
+test('con 8 se ven todas, sin "Todas", y se elige una', async () => {
+  await renderScreen(() => <Grid categories={all.slice(0, 8)} />);
+  expect(screen.getAllByRole('radio')).toHaveLength(8);
+  expect(screen.queryByRole('button', { name: es.categories.all })).toBeNull();
+  await fireEvent.press(screen.getByRole('radio', { name: 'Gas' }));
+  expect(screen.getByRole('radio', { name: 'Gas' })).toBeChecked();
+});
+
+test('con más, 7 y "Todas"; la elegida desde ahí queda en la grilla y marcada', async () => {
+  await renderScreen(() => <Grid />);
+  expect(screen.getAllByRole('radio')).toHaveLength(7);
+  await fireEvent.press(screen.getByRole('button', { name: es.categories.all }));
+  await fireEvent.press(within(screen.getByTestId('hoja')).getByRole('radio', { name: 'Jardín' }));
+  expect(onPick).toHaveBeenCalledWith('Jardín');
+  expect(screen.queryByTestId('hoja')).toBeNull();
+  expect(screen.getByRole('radio', { name: 'Jardín' })).toBeChecked();
+  expect(screen.getAllByRole('radio')).toHaveLength(7);
+});
+
+test('la búsqueda no distingue acentos ni mayúsculas', async () => {
+  await renderScreen(() => <Grid />);
+  await fireEvent.press(screen.getByRole('button', { name: es.categories.all }));
+  await fireEvent.changeText(screen.getByLabelText(es.categories.search), 'cafe');
+  const found = within(screen.getByTestId('hoja')).getAllByRole('radio');
+  expect(found).toHaveLength(1);
+  expect(found[0]).toHaveAccessibleName('Café');
+});
