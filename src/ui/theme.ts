@@ -1,5 +1,5 @@
 // Los únicos colores de la app (diseño del rediseño). Siguen al modo del celular.
-import { StyleSheet } from 'react-native';
+import { StyleSheet, type ImageStyle, type TextStyle, type ViewStyle } from 'react-native';
 import { useScheme } from '@/ui/useScheme';
 
 export type Palette = {
@@ -23,8 +23,10 @@ export function useTheme(): { colors: Palette; dark: boolean } {
   return { colors: dark ? palettes.dark : palettes.light, dark };
 }
 
+type Styles = Record<string, ViewStyle | TextStyle | ImageStyle>;
+
 /** Estilos que dependen del tema: se arman una vez por modo. */
-export function makeStyles<T extends StyleSheet.NamedStyles<T>>(factory: (colors: Palette) => T): () => T {
+export function makeStyles<T extends Styles>(factory: (colors: Palette) => T): () => T {
   const built = new Map<Palette, T>();
   return () => {
     const { colors } = useTheme();
