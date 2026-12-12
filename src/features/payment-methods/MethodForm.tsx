@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { nextOccurrence, parseDate, type AnyDateRule, type LocalDate } from '@/domain/dateRule';
+import { nextOccurrence, type AnyDateRule, type LocalDate } from '@/domain/dateRule';
 import { methodKind, type MethodKind } from '@/domain/methodKind';
 import { payersFor, type Member } from '@/domain/permissions';
 import { saveMethod, type Method, type MethodDraft } from '@/features/payment-methods/api';
 import { es } from '@/i18n/es';
 import { errorText } from '@/lib/api';
+import { CalendarRow } from '@/ui/CalendarRow';
 import { Button, Chips, ErrorText, Field, Help, YES_NO } from '@/ui/controls';
 import { StatementRulePicker } from '@/ui/DateRulePicker';
 import { useSave } from '@/ui/useSave';
@@ -33,7 +34,8 @@ type Form = {
   installments: boolean | null;
   closing: AnyDateRule | null;
   due: AnyDateRule | null;
-  firstText: string;
+  /** El primer cierre cuando la regla es "a mano". */
+  first: LocalDate | null;
   offset: number;
 };
 
@@ -54,7 +56,7 @@ function toForm(method: Method | null, payers: Member[]): Form {
     installments: method && kind !== 'cash' ? method.installments : null,
     closing: method?.closing ?? null,
     due: method?.due ?? null,
-    firstText: '',
+    first: null,
     offset: 0,
   };
 }
@@ -88,7 +90,7 @@ export function MethodForm({ method, members, me, today, onSaved, onVersion = ()
   const assigned = form.split === 'one_person' ? people.find((m) => m.id === form.assignedId) : undefined;
   const installments = kind === 'cash' ? method?.installments ?? false : form.installments ?? kind === 'credit';
   const asksFirst = closing !== null && !method?.hasStatements;
-  const firstClosesOn = !closing ? null : closing.kind === 'manual' ? parseDate(form.firstText) : nextOccurrence(closing, today);
+  const firstClosesOn = !closing ? null : closing.kind === 'manual' ? form.first : nextOccurrence(closing, today);
   const firstIsPast = asksFirst && firstClosesOn !== null && firstClosesOn < today;
   const ready = form.name.trim() !== ''
     && (kind === 'cash' || payer !== undefined)
@@ -127,7 +129,7 @@ export function MethodForm({ method, members, me, today, onSaved, onVersion = ()
             <>
               <StatementRulePicker label={es.methods.closes} value={closing} today={today} onChange={(rule) => update({ closing: rule })} />
               {asksFirst && closing?.kind === 'manual' && (
-                <Field label={es.methods.firstClosing} value={form.firstText} onChangeText={(firstText) => update({ firstText })} maxLength={10} />
+                <CalendarRow label={es.methods.firstClosing} value={form.first} minimum={today} onChange={(first) => update({ first })} />
               )}
               <ErrorText>{firstIsPast ? es.methods.firstClosingPast : undefined}</ErrorText>
               <StatementRulePicker label={es.methods.due} value={due} today={today} onChange={(rule) => update({ due: rule })} />
