@@ -186,3 +186,61 @@ test('al volver a la pantalla se vuelven a leer los saldos', async () => {
   await act(async () => router.back());
   await waitFor(() => expect(jest.mocked(fetchBalances).mock.calls.length).toBeGreaterThan(1));
 });
+
+describe('monedas', () => {
+  const pair = (otherId: string, owedMinor: number, currencyCode: string) => ({ otherId, owedMinor, currencyCode });
+  /** Los textos del bloque y de la lista, en el orden en que se ven. */
+  const shown = () => screen.getAllByText(/./).map((t) => String(t.props.children));
+
+  test('cada moneda tiene su línea arriba, la del hogar primero, y nada las suma', async () => {
+    jest.mocked(fetchBalances).mockResolvedValue([pair('m-beto', 2000, 'USD'), pair('m-caro', -109600, 'ARS')]);
+    await open();
+    expect(await screen.findByRole('header', { name: es.balances.net.owed })).toBeTruthy();
+    expect(screen.getByRole('header', { name: es.balances.net.owe })).toBeTruthy();
+    const order = shown();
+    expect(order.indexOf(es.balances.net.owed)).toBeLessThan(order.indexOf(es.balances.net.owe));
+    // El importe está arriba y en su fila: dos veces cada uno, y ningún otro.
+    expect(screen.getAllByText('ARS 1.096,00')).toHaveLength(2);
+    expect(screen.getAllByText('USD 20,00')).toHaveLength(2);
+    expect(screen.queryByText(/1\.076|1\.116/)).toBeNull();
+  });
+
+  test('una fila por persona y moneda, agrupadas por moneda; cualquiera abre a esa persona', async () => {
+    jest.mocked(fetchBalances).mockResolvedValue([pair('m-beto', 9000, 'USD'), pair('m-caro', 100, 'ARS'), pair('m-beto', 500, 'ARS')]);
+    await open();
+    await screen.findByRole('button', { name: es.balances.youOwe('Beto', 'ARS 5,00') });
+    const names = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel as string).filter((n) => /ARS|USD/.test(n ?? ''));
+    expect(names).toEqual([
+      es.balances.youOwe('Beto', 'ARS 5,00'), es.balances.youOwe('Caro', 'ARS 1,00'), es.balances.youOwe('Beto', 'USD 90,00'),
+    ]);
+    await act(async () => { await fireEvent.press(screen.getByRole('button', { name: names[2]! })); });
+    expect(await screen.findByText('detalle')).toBeTruthy();
+  });
+
+  test('a mano en la del hogar y debiendo en otra, habla solo de esa', async () => {
+    jest.mocked(fetchBalances).mockResolvedValue([pair('m-beto', 2000, 'USD')]);
+    await open();
+    expect(await screen.findByRole('header', { name: es.balances.net.owe })).toBeTruthy();
+    expect(screen.queryByText(es.balances.settled)).toBeNull();
+    expect(screen.queryByRole('header', { name: es.balances.net.settled })).toBeNull();
+    expect(screen.queryByText(/ARS/)).toBeNull();
+  });
+
+  test('una moneda con deudas que se compensan dice cuál es, sin número', async () => {
+    jest.mocked(fetchBalances).mockResolvedValue([pair('m-beto', 100, 'ARS'), pair('m-beto', 2000, 'USD'), pair('m-caro', -2000, 'USD')]);
+    await open();
+    expect(await screen.findByRole('header', { name: `${es.balances.net.even} · USD` })).toBeTruthy();
+    expect(screen.getByRole('header', { name: es.balances.net.owe })).toBeTruthy();
+  });
+
+  test('"Para saldar todo" no compensa una moneda con otra', async () => {
+    jest.mocked(fetchBalances).mockResolvedValue([pair('m-beto', 100, 'ARS')]);
+    jest.mocked(fetchTransfers).mockResolvedValue([
+      { debtorId: 'm-beto', creditorId: 'm-ana', owedMinor: 5000, currencyCode: 'ARS' },
+      { debtorId: 'm-ana', creditorId: 'm-beto', owedMinor: 3000, currencyCode: 'USD' },
+    ]);
+    await open();
+    expect(await screen.findByText(es.balances.transferLine('Beto', 'Ana', 'ARS 50,00'))).toBeTruthy();
+    expect(screen.getByText(es.balances.transferLine('Ana', 'Beto', 'USD 30,00'))).toBeTruthy();
+  });
+});

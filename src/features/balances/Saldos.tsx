@@ -3,6 +3,7 @@ import { useQueries } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useSession } from '@/features/auth/SessionProvider';
 import { balancesKey, fetchBalances } from '@/features/balances/api';
+import { byCurrency } from '@/domain/currencies';
 import { minimalTransfers } from '@/domain/transfers';
 import { netHeading } from '@/features/balances/net';
 import { OutboxBanner } from '@/features/outbox/OutboxBanner';
@@ -38,27 +39,39 @@ export function Saldos() {
   const subject = people.find((m) => m.id === (picked ?? me.id)) ?? me;
   const represented = people.filter((m) => m.id === me.id || (m.guardianId === me.id && (!former.some((f) => f.id === m.id) || wardsWithBalance.has(m.id))));
   const nameOf = (id: string) => people.find((m) => m.id === id)?.name ?? es.balances.exMember;
-  const money = (minor: number) => formatMoney(Math.abs(minor), info.data.currencyCode);
-  const rows = pairs.data.filter((p) => p.owedMinor !== 0).sort((a, b) => Math.abs(b.owedMinor) - Math.abs(a.owedMinor));
-  const label = (otherId: string, owedMinor: number) => {
+  const money = (minor: number, currencyCode: string) => formatMoney(Math.abs(minor), currencyCode);
+  // Cada moneda por su lado: nada las suma ni compensa una con otra.
+  const home = info.data.currencyCode;
+  const groups = byCurrency(pairs.data.filter((p) => p.owedMinor !== 0), home);
+  const rows = groups.flatMap((g) => [...g.items].sort((a, b) => Math.abs(b.owedMinor) - Math.abs(a.owedMinor)));
+  const label = (otherId: string, owedMinor: number, currencyCode: string) => {
     const other = nameOf(otherId);
-    if (subject.id === me.id) return owedMinor > 0 ? es.balances.youOwe(other, money(owedMinor)) : es.balances.owesYou(other, money(owedMinor));
-    return owedMinor > 0 ? es.balances.owes(subject.name, other, money(owedMinor)) : es.balances.owes(other, subject.name, money(owedMinor));
+    const amount = money(owedMinor, currencyCode);
+    if (subject.id === me.id) return owedMinor > 0 ? es.balances.youOwe(other, amount) : es.balances.owesYou(other, amount);
+    return owedMinor > 0 ? es.balances.owes(subject.name, other, amount) : es.balances.owes(other, subject.name, amount);
   };
   const direction = (owedMinor: number) => {
     if (subject.id === me.id) return owedMinor > 0 ? es.balances.youOweShort : es.balances.owesYouShort;
     return owedMinor > 0 ? es.balances.owesShort(subject.name) : es.balances.owedToShort(subject.name);
   };
-  const settleAll = minimalTransfers(transfers.data ?? []);
+  const settleAll = byCurrency(transfers.data ?? [], home)
+    .flatMap((g) => minimalTransfers(g.items).map((t) => ({ ...t, currencyCode: g.currencyCode })));
   const { startsOn, endsOn } = info.data.period;
-  const net = netHeading(rows, subject.id === me.id ? null : subject.name);
+  const subjectName = subject.id === me.id ? null : subject.name;
+  const heading = (items: { owedMinor: number }[], currencyCode: string) => {
+    const net = netHeading(items, subjectName);
+    if (net.minor !== null) return { title: net.title, figure: money(net.minor, currencyCode) };
+    // Sin número, con varias monedas, hay que decir de cuál habla.
+    return { title: groups.length > 1 ? `${net.title} · ${currencyCode}` : net.title };
+  };
+  const [first, ...more] = groups.length === 0 ? [heading([], home)] : groups.map((g) => heading(g.items, g.currencyCode));
   return (
     <Screen
       tab
       hero={(
         <Hero
-          title={net.title}
-          {...(net.minor !== null && { figure: money(net.minor) })}
+          {...first!}
+          more={more}
           caption={`${es.balances.title} · ${formatDate(startsOn)} – ${formatDate(endsOn)}`}
         />
       )}
@@ -78,14 +91,20 @@ export function Saldos() {
         ? <Empty>{es.balances.settled}</Empty>
         : rows.map((p) => (
           <Row
-            key={p.otherId} label={nameOf(p.otherId)} detail={direction(p.owedMinor)} name={label(p.otherId, p.owedMinor)}
-            leading={<Initial name={nameOf(p.otherId)} />} amount={money(p.owedMinor)} positive={p.owedMinor < 0}
+            key={`${p.otherId}-${p.currencyCode}`} label={nameOf(p.otherId)} detail={direction(p.owedMinor)}
+            name={label(p.otherId, p.owedMinor, p.currencyCode)}
+            leading={<Initial name={nameOf(p.otherId)} />} amount={money(p.owedMinor, p.currencyCode)} positive={p.owedMinor < 0}
             onPress={() => router.push({ pathname: '/saldos/[otherId]', params: { otherId: p.otherId, member: subject.id } })}
           />
         ))}
       {settleAll.length > 0 && (
         <Group title={es.balances.transfersTitle}>
-          {settleAll.map((t) => <InfoRow key={`${t.fromId}-${t.toId}`} label={es.balances.transferLine(nameOf(t.fromId), nameOf(t.toId), money(t.amountMinor))} />)}
+          {settleAll.map((t) => (
+            <InfoRow
+              key={`${t.fromId}-${t.toId}-${t.currencyCode}`}
+              label={es.balances.transferLine(nameOf(t.fromId), nameOf(t.toId), money(t.amountMinor, t.currencyCode))}
+            />
+          ))}
         </Group>
       )}
     </Screen>

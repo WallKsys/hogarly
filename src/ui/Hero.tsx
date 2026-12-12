@@ -7,8 +7,10 @@ import { Icon, type IconName } from '@/ui/Icon';
 import { makeStyles, useTheme } from '@/ui/theme';
 
 /** El bloque de color de arriba. Va en `Screen hero`. */
-export function Hero({ title, caption, figure, back = false, action }: {
-  title: string; caption?: string; /** El número clave. */ figure?: string; back?: boolean; action?: ReactNode;
+export function Hero({ title, caption, figure, more = [], back = false, action }: {
+  title: string; caption?: string; /** El número clave. */ figure?: string;
+  /** Más líneas como la primera: una por cada otra moneda. */ more?: { title: string; figure?: string }[];
+  back?: boolean; action?: ReactNode;
 }) {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -27,6 +29,12 @@ export function Hero({ title, caption, figure, back = false, action }: {
         {action}
       </View>
       {figure !== undefined && <Text maxFontSizeMultiplier={1.3} style={styles.figure}>{figure}</Text>}
+      {more.map((line) => (
+        <View key={line.title}>
+          <Text accessibilityRole="header" style={styles.moreTitle}>{line.title}</Text>
+          {line.figure !== undefined && <Text maxFontSizeMultiplier={1.3} style={styles.figure}>{line.figure}</Text>}
+        </View>
+      ))}
       {caption !== undefined && <Text style={styles.caption}>{caption}</Text>}
     </View>
   );
@@ -47,6 +55,7 @@ const useStyles = makeStyles((c) => ({
   hero: { backgroundColor: c.hero, paddingHorizontal: 18, paddingTop: 12, paddingBottom: 42, gap: 4 },
   top: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12 },
   title: { flex: 1, flexShrink: 1, fontSize: 22, fontWeight: '700', color: c.onHero },
+  moreTitle: { fontSize: 22, fontWeight: '700', color: c.onHero },
   caption: { fontSize: 14, color: c.onHero },
   figure: { fontSize: 40, fontWeight: '700', fontVariant: ['tabular-nums'], color: c.onHero },
   back: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', marginLeft: -12 },
