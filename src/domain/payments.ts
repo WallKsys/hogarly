@@ -30,12 +30,16 @@ function speaker(id: string, people: PayParty[]): string | null {
 export const isPayerSide = (meId: string, fromId: string, people: PayParty[]): boolean =>
   meId === fromId || meId === speaker(fromId, people);
 
-/** Quiénes pueden confirmar o rechazar: quien actúa por el que cobra. Si es el mismo que paga, otro registrado; si no hay, él. */
+/**
+ * Quiénes pueden confirmar o rechazar: quien actúa por el que cobra. Si además actúa por el que paga y confirmaría en
+ * nombre de otro, se estaría descontando su propia deuda (o repartiendo entre dos a su cargo): confirma otro registrado;
+ * si no hay, él. Si cobra él mismo no hay conflicto: confirmar solo baja lo que le deben.
+ */
 function confirmers({ fromId, toId }: Pair, people: PayParty[]): string[] {
   const receiver = speaker(toId, people);
   if (receiver === null) return [];
   const payer = speaker(fromId, people);
-  if (receiver !== payer) return [receiver];
+  if (receiver !== payer || receiver === toId) return [receiver];
   const others = people.filter((p) => registered(p) && p.id !== payer && p.id !== fromId && p.id !== toId).map((p) => p.id);
   return others.length > 0 ? others : [receiver];
 }
@@ -48,13 +52,14 @@ export function paymentActions(meId: string, payment: Pair & { status: PaymentSt
 
 /** Cómo nace un pago que carga `meId`: quien paga lo deja por confirmar, quien cobra lo carga confirmado. `null`: no puede. */
 export function registration(meId: string, fromId: string, toId: string, people: PayParty[]): 'pending' | 'confirmed' | null {
+  if (meId === toId) return 'confirmed';
   if (isPayerSide(meId, fromId, people)) return 'pending';
   return meId === speaker(toId, people) ? 'confirmed' : null;
 }
 
 /** Lo que queda anotado al confirmar o rechazar. */
 export const marks = (meId: string, fromId: string, toId: string, people: PayParty[]): { onBehalf: boolean; byPayer: boolean } =>
-  ({ onBehalf: meId !== toId, byPayer: isPayerSide(meId, fromId, people) });
+  ({ onBehalf: meId !== toId, byPayer: meId !== toId && isPayerSide(meId, fromId, people) });
 
 /** Los rechazados se le muestran a quien pagó durante este tiempo (para que vea la nota). */
 const REJECTED_DAYS = 30;

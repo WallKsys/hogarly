@@ -100,3 +100,10 @@ test('con los saldos apagados no se registran pagos', async () => {
   await asOwner((tx) => tx`update public.households set settlement_enabled = false where id = '10000000-0000-0000-0000-000000000000'`);
   await expect(register(BETO, B, A)).rejects.toMatchObject({ key: 'rule', data: { reason: 'settlement_off' } });
 });
+
+test('el responsable carga y confirma lo que le paga quien tiene a cargo', async () => {
+  expect(await register(ANA, ABUELA, A)).toMatchObject({ status: 'confirmed' });
+  expect(await saved()).toMatchObject({ status: 'confirmed', by: A, onBehalf: false, byPayer: false });
+  expect(await call(ANA, 'undoConfirmation', { paymentId: PAY, version: 1 })).toEqual({ version: 2 });
+  expect(await call(ANA, 'confirmPayment', { paymentId: PAY, version: 2 })).toEqual({ version: 3 });
+});

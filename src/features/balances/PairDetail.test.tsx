@@ -229,3 +229,13 @@ test('los rechazados van bajo su propio título', async () => {
   await open();
   expect(await screen.findByText(es.payments.rejectedTitle)).toBeTruthy();
 });
+
+test('si me debe alguien que tengo a cargo, me ofrece cargar lo que me pagó', async () => {
+  jest.mocked(fetchMembers).mockResolvedValue({
+    name: 'Casa', basis: 'equal', splitVersion: 1,
+    members: [member('m-ana', 'Ana', { userId: 'u1' }), member('m-beto', 'Beto', { guardianId: 'm-ana' }), member('m-caro', 'Caro', { userId: 'u3' })],
+  } as never);
+  jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: -10000 })]);
+  await open();
+  expect(await screen.findByRole('button', { name: es.payments.received })).toBeTruthy();
+});

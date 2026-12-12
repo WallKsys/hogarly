@@ -86,3 +86,13 @@ test('un rechazado se muestra al lado que paga durante 30 días', () => {
   expect(showsRejected('beto', rejected('2026-12-30T12:00:00Z', 'pending'), home, now)).toBe(false);
   expect(showsRejected('beto', rejected(null), home, now)).toBe(false);
 });
+
+test('si quien cobra es además el responsable de quien paga, lo confirma él: solo baja lo que le deben', () => {
+  for (const from of ['abuela', 'ex']) {
+    expect(can('ana', from, 'ana')).toEqual(['edit', 'cancel', 'confirm', 'reject']);
+    expect(can('ana', from, 'ana', 'confirmed')).toEqual(['undo']);
+    expect(can('caro', from, 'ana')).toEqual([]);
+    expect(registration('ana', from, 'ana', home)).toBe('confirmed');
+    expect(marks('ana', from, 'ana', home)).toEqual({ onBehalf: false, byPayer: false });
+  }
+});

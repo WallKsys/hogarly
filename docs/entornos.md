@@ -255,7 +255,7 @@ Hecha el 2026-12-12 en los celulares, contra el remoto, con la migración 000022
 
 ## Fase 4, entrega 2 (Pagos): cómo probarla
 
-Hay una **migración nueva** (`20261214000023_payments.sql`) y **hay que volver a subir `api`** (seis operaciones de pagos). En este orden: `npx supabase db push --remote --dry-run`; con el visto bueno, `npx supabase db push --remote --yes`; `npx supabase functions deploy api --remote --yes`; y después el APK nuevo en los dos celulares. Si el proyecto remoto está pausado, reactivarlo antes ("Restore project" en el panel).
+Hay **migraciones nuevas** (`20261214000023_payments.sql` y `20261215000024_payments_own_receipt.sql`) y **hay que volver a subir `api`** (seis operaciones de pagos). En este orden: `npx supabase db push --remote --dry-run`; con el visto bueno, `npx supabase db push --remote --yes`; `npx supabase functions deploy api --remote --yes`; y después el APK nuevo en los dos celulares. Si el proyecto remoto está pausado, reactivarlo antes ("Restore project" en el panel).
 
 Qué cambia: en el detalle de una persona (Saldos → tocar su fila) aparece **"Registrar un pago"** si le debés, o **"Me pagaron"** si te debe. En Saldos, arriba, una sección **"Pagos"** con lo que está por confirmar y lo rechazado. El saldo baja **solo cuando se confirma**.
 
@@ -274,3 +274,4 @@ Para probar, A y B necesitan una deuda entre ellos (B le debe a A). "Sin app" es
 | 9 | B en modo avión: registrar un pago y guardar | "No hay señal. Los pagos necesitan conexión…"; no se guarda nada | |
 | 10 | A carga un gasto común en efectivo eligiendo que **pagó "sin app"**. B registra un pago a "sin app" | A (responsable) ve "Confirmar" y al tocarlo baja el saldo de B con "sin app" | |
 | 11 | A: con A debiéndole a "sin app", Saldos → "sin app" → "Registrar un pago" | A **no** ve "Confirmar" en ese pago; B sí, y al tocarlo baja el saldo | |
+| 12 | A: con "sin app" debiéndole a A, Saldos → "sin app" → "Me pagaron" | Nace "Confirmado" y el saldo baja, sin pedirle nada a B | |

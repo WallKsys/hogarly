@@ -1,7 +1,7 @@
 -- Lo que la base deja hacer con los pagos: api escribe solo en su hogar y sin borrar; sin fechas futuras; la versión
 -- sube sola; y quién ve cada pago.
 begin;
-select plan(11);
+select plan(12);
 select tests.seed_home();
 
 select tests.as_api('00000000-0000-0000-0000-0000000000b1');
@@ -31,11 +31,15 @@ select throws_ok($$update public.settlement_payments set amount_minor = 1$$, '42
 select tests.as_owner();
 insert into public.settlement_payments (id, household_id, from_member_id, to_member_id, amount_minor, paid_on, created_by_member_id) values
   ('9a000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000000',
-   '1e000000-0000-0000-0000-000000000000', 500, current_date - 1, '1a000000-0000-0000-0000-000000000000');
+   '1e000000-0000-0000-0000-000000000000', 500, current_date - 1, '1a000000-0000-0000-0000-000000000000'),
+  ('9a000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000000', '1e000000-0000-0000-0000-000000000000',
+   '1a000000-0000-0000-0000-000000000000', 700, current_date - 1, '1a000000-0000-0000-0000-000000000000');
 select tests.as_user('00000000-0000-0000-0000-0000000000c1');
 select is((select count(*) from public.settlement_payments where id = '9a000000-0000-0000-0000-000000000001'), 0::bigint, 'un tercero no ve un pago ajeno');
 select is((select count(*) from public.settlement_payments where id = '9a000000-0000-0000-0000-000000000002'), 1::bigint,
   'pero sí el que solo puede confirmar un tercero: Ana le paga al fondo que tiene a cargo');
+select is((select count(*) from public.settlement_payments where id = '9a000000-0000-0000-0000-000000000003'), 0::bigint,
+  'no el que le hace el fondo a Ana: ese lo confirma ella');
 select tests.as_user('00000000-0000-0000-0000-0000000000b1');
 select is((select count(*) from public.settlement_payments), 2::bigint, 'Beto ve el suyo y el que puede confirmar');
 select tests.as_user('00000000-0000-0000-0000-0000000000f1');

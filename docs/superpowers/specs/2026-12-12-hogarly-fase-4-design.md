@@ -61,7 +61,7 @@ Nombre exacto de columnas y orden de los renglones, el diseño visual de la tarj
 **Quién puede qué** (todo en `src/domain/payments.ts`, sin red):
 - *Del lado de quien paga* (la persona o su responsable): registrar, editar y cancelar un pendiente.
 - *Del lado de quien cobra* (la persona o su responsable, si no usa la app o ya se fue): confirmar, rechazar y deshacer. Si lo carga alguien del lado de quien cobra, **nace confirmado** ("pago recibido").
-- Si el responsable de quien cobra es **quien paga**, confirma otro registrado; si no hay otro, él mismo, y queda marcado (`resolved_by_payer`). Si confirma el responsable en nombre de otro, queda marcado (`resolved_on_behalf`).
+- Si el responsable de quien cobra es **quien paga**, confirma otro registrado; si no hay otro, él mismo, y queda marcado (`resolved_by_payer`). Si quien cobra es la persona misma, aunque además sea responsable de quien paga, confirma ella (no hay conflicto: solo baja lo que le deben). Si confirma el responsable en nombre de otro, queda marcado (`resolved_on_behalf`).
 - Un tercero no hace nada; un administrador ajeno tampoco (la salida con saldos pendientes es otra entrega).
 
 **Cómo se ve.**
