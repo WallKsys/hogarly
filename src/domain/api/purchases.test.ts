@@ -21,6 +21,11 @@ describe('createPurchase', () => {
     expect(parsed.success && parsed.data.concept).toBe('Heladera');
   });
 
+  test('offline: true pasa y un valor que no es booleano no', () => {
+    expect(create({ offline: true }).success).toBe(true);
+    expect(create({ offline: 'si' }).success).toBe(false);
+  });
+
   test('personal con una persona', () => {
     expect(create({ split: { scope: 'personal', memberId: id(5) } }).success).toBe(true);
   });
