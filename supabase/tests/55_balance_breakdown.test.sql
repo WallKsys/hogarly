@@ -1,6 +1,6 @@
 -- balance_breakdown y household_transfers: mismas reglas que my_balances, y sin mostrar de más.
 begin;
-select plan(23);
+select plan(25);
 select tests.seed_home();
 select tests.seed_balances();
 -- Conceptos para ver qué se muestra y a quién.
@@ -21,6 +21,8 @@ select is((select count(*) from public.balance_breakdown('1b000000-0000-0000-000
   0::bigint, 'la compra de un período que no empezó no aparece');
 select is((select concept from public.balance_breakdown('1b000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000000') where amount_minor = 15000000),
   'Regalo', 'Beto ve el concepto de un gasto que lo involucra');
+select is((select concept from public.balance_breakdown('1b000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000000') where amount_minor = 46000000),
+  'Comida', 'un gasto visible sin concepto se nombra por su categoría');
 
 -- Confirmado el pago, descuenta.
 select tests.as_owner();
@@ -79,6 +81,8 @@ select is((select amount_minor from public.balance_breakdown('1b000000-0000-0000
   1000::bigint, 'la responsable ve el monto de lo que debe su ex miembro');
 select is((select concept from public.balance_breakdown('1b000000-0000-0000-0000-000000000000', '1c000000-0000-0000-0000-000000000000')),
   null, 'pero no el concepto del privado');
+select is((select purchase_id from public.balance_breakdown('1b000000-0000-0000-0000-000000000000', '1c000000-0000-0000-0000-000000000000')),
+  null, 'ni el gasto al que pertenece');
 
 -- household_transfers: cerrado mientras haya privados.
 select is((select count(*) from public.household_transfers()), 0::bigint, 'con gastos privados guardados no hay deudas del hogar');

@@ -5,8 +5,9 @@
 
 -- ---------------------------------------------------------------------------
 -- Renglones entre `p_member` (yo o alguien a mi cargo) y `p_other`. Positivo: `p_member` le debe a
--- `p_other`. Sumar los `counted` da lo mismo que `my_balances` para ese par. El concepto solo se ve
--- si quien llama puede ver el gasto.
+-- `p_other`. Sumar los `counted` da lo mismo que `my_balances` para ese par. El concepto (o la
+-- categoría, si el gasto no tiene) y el gasto al que pertenece van solo si quien llama puede ver el
+-- gasto: si no, vienen nulos.
 -- ---------------------------------------------------------------------------
 create function public.balance_breakdown(p_member uuid, p_other uuid)
 returns table (kind text, purchase_id uuid, payment_id uuid, occurred_on date, concept text, amount_minor bigint,
@@ -28,13 +29,15 @@ begin
          x.installment_number, x.installment_count, x.status
     from (
       select case when t.is_refund then 'refund' else 'expense' end as kind,
-             t.purchase_id, null::uuid as payment_id, t.purchased_on as occurred_on,
-             case when private.can_see_transaction(t.id) then t.concept end as concept,
+             case when v.ok then t.purchase_id end as purchase_id, null::uuid as payment_id, t.purchased_on as occurred_on,
+             case when v.ok then coalesce(t.concept, k.name) end as concept,
              case when s.member_id = p_member then s.amount_minor else -s.amount_minor end as amount_minor,
              t.installment_number, t.installment_count, 'counted'::text as status, t.created_at
         from public.transactions t
         join public.transaction_shares s on s.transaction_id = t.id
         join public.billing_cycles c on c.id = t.cycle_id
+        join public.categories k on k.id = t.category_id
+        cross join lateral (select private.can_see_transaction(t.id) as ok) v
        where t.household_id = hh and t.deleted_at is null
          and c.starts_on <= today
          and s.member_id <> t.paid_by_member_id

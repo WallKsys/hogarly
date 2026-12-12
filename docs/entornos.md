@@ -240,12 +240,12 @@ Qué cambia: aparece la pestaña **Saldos** (después de "+"), con "Saldo exigib
 
 | # | Qué hacer | Qué tiene que pasar | Resultado |
 |---|---|---|---|
-| 1 | A: abrir la pestaña **Saldos** | Se ve el título "Saldo exigible al período actual" con las fechas del período; sin deudas dice "Estás al día…" | Pendiente |
+| 1 | A: abrir la pestaña **Saldos** | Se ve el título "Saldo exigible al período actual" con las fechas del período; sin deudas dice "Sin deudas pendientes." | Pendiente |
 | 2 | A carga un gasto común de 100,00 en efectivo (paga A); B carga uno común de 30,00 en efectivo (paga B). Mirar Saldos en los dos | A ve "B te debe 35,00" y B ve "Le debés 35,00 a A" (50,00 − 15,00) | Pendiente |
-| 3 | Tocar esa fila | Dos renglones (100,00 → 50,00 y 30,00 → −15,00 según quién mire); el total de arriba es 35,00; tocar un renglón abre ese gasto | Pendiente |
+| 3 | Tocar esa fila | Dos renglones (100,00 → 50,00 y 30,00 → −15,00 según quién mire); el total de arriba es 35,00; tocar un renglón abre ese gasto; un gasto cargado sin concepto se nombra por su categoría | Pendiente |
 | 4 | A registra un reintegro del gasto de 100,00 (20,00) | El saldo baja 10,00 en los dos celulares, sin salir de la pantalla; el detalle muestra un renglón "Reintegro" con signo negativo | Pendiente |
 | 5 | Con todos los miembros abiertos y sin gastos privados: mirar abajo de Saldos | Aparece "Para saldar todo" con la transferencia (por ejemplo "B le paga 25,00 a A") | Pendiente |
-| 6 | A carga un gasto personal **privado** entre A y B | "Para saldar todo" desaparece (y C, si hay, no ve ese gasto en ningún detalle); los saldos de A y B incluyen el privado | Pendiente |
+| 6 | A: Configuración → Perfil → "Tus gastos personales" → "Solo yo"; cargar un gasto **personal** de A | "Para saldar todo" desaparece para todos y nadie más ve ese gasto en ningún detalle | Pendiente |
 | 7 | A: una compra con tarjeta que cae en un período que todavía no empezó (el resumen cierra en el período siguiente) | El saldo **no** cambia (la app ya dice "Cuenta en …" al guardar) | Pendiente |
 | 8 | A: Configuración → apagar "Dividir gastos y saldos" | La pestaña Saldos desaparece; al volver a prenderlo, vuelve con los mismos números | Pendiente |
 | 9 | A (responsable de un miembro sin conexión o del fondo): mirar Saldos | Arriba hay un selector ("Yo" y los nombres de a quienes tiene a cargo); al elegir el fondo se ven sus saldos | Pendiente |

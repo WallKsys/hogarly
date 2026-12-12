@@ -44,3 +44,13 @@ test('clearCache deja el almacenamiento sin la lectura guardada', async () => {
   await clearCache();
   expect(await AsyncStorage.getItem('hogarly-cache')).toBeNull();
 });
+
+test('una lectura que salió bien y después falló sigue guardada con sus datos', async () => {
+  const client = new QueryClient();
+  const key = ['balances', 'u1', 'pairs', null];
+  await fetched(client, key, [{ otherId: 'b', owedMinor: 100 }]);
+  await client.fetchQuery({ queryKey: key, queryFn: async () => { throw new Error('sin red'); }, retry: false, staleTime: 0 }).catch(() => {});
+  const query = client.getQueryCache().find({ queryKey: key })!;
+  expect(query.state.status).toBe('error');
+  expect(shouldPersist(query)).toBe(true);
+});

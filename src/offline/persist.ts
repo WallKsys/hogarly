@@ -11,8 +11,9 @@ export const CACHE_VERSION = 'v1';
 
 export const persister = createAsyncStoragePersister({ storage: AsyncStorage, key: 'hogarly-cache', throttleTime: 1000 });
 
+// Alcanza con que tenga datos: una lectura que salió bien y después falló (sin señal) conserva lo último que se leyó.
 export const shouldPersist = (query: Pick<Query, 'queryKey' | 'state'>): boolean =>
-  (PERSISTED_KEYS as readonly unknown[]).includes(query.queryKey[0]) && query.state.status === 'success';
+  (PERSISTED_KEYS as readonly unknown[]).includes(query.queryKey[0]) && query.state.data !== undefined;
 
 export const persistOptions = {
   persister,

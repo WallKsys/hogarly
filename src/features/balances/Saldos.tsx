@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { minimalTransfers } from '@/domain/transfers';
 import { useBalances } from '@/features/balances/useBalances';
-import { useMembers } from '@/features/members/useMembers';
+import { useRoster } from '@/features/balances/useRoster';
 import { es } from '@/i18n/es';
 import { formatDate, formatMoney } from '@/i18n/format';
 import { Chips, Help, Label, Row } from '@/ui/controls';
@@ -11,17 +11,16 @@ import { QueryStatus } from '@/ui/QueryStatus';
 /** Quién le debe a quién, con cada persona; tocar una abre el detalle. Si el hogar es abierto, también cómo saldar todo. */
 export function Saldos() {
   const router = useRouter();
-  const { me, query: members } = useMembers();
+  const { me, members, people } = useRoster();
   const [picked, setPicked] = useState<string | null>(null);
   const { pairs, transfers, info } = useBalances(picked);
 
   if (!members.data || !me || !info.data || !pairs.data) {
     return <QueryStatus query={[members, info, pairs].find((q) => !q.data) ?? pairs} />;
   }
-  const everyone = members.data.members;
-  const subject = everyone.find((m) => m.id === (picked ?? me.id)) ?? me;
-  const represented = everyone.filter((m) => m.id === me.id || m.guardianId === me.id);
-  const nameOf = (id: string) => everyone.find((m) => m.id === id)?.name ?? es.balances.exMember;
+  const subject = people.find((m) => m.id === (picked ?? me.id)) ?? me;
+  const represented = people.filter((m) => m.id === me.id || m.guardianId === me.id);
+  const nameOf = (id: string) => people.find((m) => m.id === id)?.name ?? es.balances.exMember;
   const money = (minor: number) => formatMoney(Math.abs(minor), info.data.currencyCode, info.data.exponent);
   const rows = pairs.data.filter((p) => p.owedMinor !== 0).sort((a, b) => Math.abs(b.owedMinor) - Math.abs(a.owedMinor));
   const label = (otherId: string, owedMinor: number) => {

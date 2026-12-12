@@ -249,7 +249,7 @@ export const es = {
     owesYou: (name: string, money: string) => `${name} te debe ${money}`,
     youOwe: (name: string, money: string) => `Le debés ${money} a ${name}`,
     owes: (debtor: string, creditor: string, money: string) => `${debtor} le debe ${money} a ${creditor}`,
-    settled: 'Estás al día: nadie le debe nada a nadie.',
+    settled: 'Sin deudas pendientes.',
     forMember: 'Saldos de',
     me: 'Yo',
     exMember: 'Ex miembro',

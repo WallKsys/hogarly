@@ -1,7 +1,7 @@
-import { balancesKey, detailKey, fetchBalances, fetchDetail, fetchTransfers, transfersKey } from '@/features/balances/api';
+import { balancesKey, detailKey, fetchBalances, fetchDetail, fetchFormerMembers, fetchTransfers, formerKey, transfersKey } from '@/features/balances/api';
 import { supabase } from '@/lib/supabase';
 
-jest.mock('@/lib/supabase', () => ({ supabase: { rpc: jest.fn() } }));
+jest.mock('@/lib/supabase', () => ({ supabase: { rpc: jest.fn(), from: jest.fn() } }));
 
 const rpc = jest.mocked(supabase.rpc);
 const answer = (data: unknown, error: unknown = null) => rpc.mockResolvedValueOnce({ data, error } as never);
@@ -12,6 +12,7 @@ test('las claves empiezan con "balances" y llevan a la persona', () => {
   expect(balancesKey('u1', null)).toEqual(['balances', 'u1', 'pairs', null]);
   expect(detailKey('u1', 'm1', 'm2')).toEqual(['balances', 'u1', 'detail', 'm1', 'm2']);
   expect(transfersKey('u1')).toEqual(['balances', 'u1', 'transfers']);
+  expect(formerKey('u1')).toEqual(['balances', 'u1', 'former']);
 });
 
 test('fetchBalances de quien llama no manda p_member', async () => {
@@ -52,4 +53,13 @@ test('un error de la base se lanza tal cual', async () => {
   await expect(fetchDetail('a', 'b')).rejects.toBe(error);
   answer(null, error);
   await expect(fetchTransfers()).rejects.toBe(error);
+});
+
+test('fetchFormerMembers trae a quienes ya no están, con su responsable', async () => {
+  const eq = jest.fn().mockResolvedValue({ data: [{ id: 'x', display_name: 'Dani', guardian_member_id: 'ana' }, { id: 'y', display_name: 'Ex miembro', guardian_member_id: null }], error: null });
+  const select = jest.fn(() => ({ eq }));
+  jest.mocked(supabase.from).mockReturnValue({ select } as never);
+  expect(await fetchFormerMembers()).toEqual([{ id: 'x', name: 'Dani', guardianId: 'ana' }, { id: 'y', name: 'Ex miembro', guardianId: null }]);
+  expect(supabase.from).toHaveBeenCalledWith('household_members');
+  expect(eq).toHaveBeenCalledWith('status', 'inactive');
 });

@@ -24,6 +24,7 @@ export type BalanceLine = {
 export const balancesKey = (userId: string | null, memberId: string | null) => ['balances', userId, 'pairs', memberId] as const;
 export const detailKey = (userId: string | null, memberId: string, otherId: string) => ['balances', userId, 'detail', memberId, otherId] as const;
 export const transfersKey = (userId: string | null) => ['balances', userId, 'transfers'] as const;
+export const formerKey = (userId: string | null) => ['balances', userId, 'former'] as const;
 
 /** Los saldos de `memberId` (alguien a cargo de quien llama) o, sin él, los de quien llama. */
 export async function fetchBalances(memberId: string | null): Promise<PairBalance[]> {
@@ -54,4 +55,13 @@ export async function fetchTransfers(): Promise<Debt[]> {
   const { data, error } = await supabase.rpc('household_transfers');
   if (error) throw error;
   return data.map((r) => ({ debtorId: r.debtor_id, creditorId: r.creditor_id, owedMinor: r.owed_minor }));
+}
+
+/** Quienes ya no están en el hogar, con su responsable: sus saldos siguen hasta que se paguen. */
+export type FormerMember = { id: string; name: string; guardianId: string | null };
+
+export async function fetchFormerMembers(): Promise<FormerMember[]> {
+  const { data, error } = await supabase.from('household_members').select('id, display_name, guardian_member_id').eq('status', 'inactive');
+  if (error) throw error;
+  return data.map((m) => ({ id: m.id, name: m.display_name, guardianId: m.guardian_member_id }));
 }

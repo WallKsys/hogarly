@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import { Text } from 'react-native';
-import { fetchBalances, fetchTransfers } from '@/features/balances/api';
+import { fetchBalances, fetchFormerMembers, fetchTransfers } from '@/features/balances/api';
 import { Saldos } from '@/features/balances/Saldos';
 import { useSession } from '@/features/auth/SessionProvider';
 import { fetchHouseholdInfo } from '@/features/expenses/api';
@@ -10,7 +11,7 @@ import { renderScreen } from '@/test/renderScreen';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/features/auth/SessionProvider', () => ({ useSession: jest.fn() }));
-jest.mock('@/features/balances/api', () => ({ ...jest.requireActual('@/features/balances/api'), fetchBalances: jest.fn(), fetchTransfers: jest.fn() }));
+jest.mock('@/features/balances/api', () => ({ ...jest.requireActual('@/features/balances/api'), fetchBalances: jest.fn(), fetchTransfers: jest.fn(), fetchFormerMembers: jest.fn() }));
 jest.mock('@/features/expenses/api', () => ({ ...jest.requireActual('@/features/expenses/api'), fetchHouseholdInfo: jest.fn() }));
 jest.mock('@/features/members/api', () => ({ ...jest.requireActual('@/features/members/api'), fetchMembers: jest.fn() }));
 
@@ -25,7 +26,7 @@ const household = (members: unknown[]) => ({ name: 'Casa', basis: 'equal', split
 // La cola de envíos termina de guardar en segundo plano: que no pise a la prueba siguiente.
 afterEach(async () => { for (let i = 0; i < 50; i++) await Promise.resolve(); });
 
-const open = () => renderScreen(Saldos, { 'saldos/[otherId]': () => <Text>detalle</Text> });
+const open = () => renderScreen(Saldos, { 'saldos/[otherId]': () => <Text>detalle</Text>, otra: () => <Text>otra</Text> });
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -36,6 +37,7 @@ beforeEach(() => {
   jest.mocked(fetchMembers).mockResolvedValue(household([ANA, BETO, CARO]) as never);
   jest.mocked(fetchBalances).mockResolvedValue([]);
   jest.mocked(fetchTransfers).mockResolvedValue([]);
+  jest.mocked(fetchFormerMembers).mockResolvedValue([]);
 });
 
 test('muestra el título con el período y una deuda en cada sentido', async () => {
@@ -102,6 +104,22 @@ test('sin señal con una lectura anterior se ve lo guardado y cuándo se leyó',
   expect(screen.getByText(es.balances.youOwe('Beto', 'ARS 1,00'))).toBeTruthy();
 });
 
+test('el responsable de un ex miembro lo elige y ve sus saldos', async () => {
+  jest.mocked(fetchFormerMembers).mockResolvedValue([{ id: 'm-dani', name: 'Dani', guardianId: 'm-ana' }]);
+  jest.mocked(fetchBalances).mockImplementation(async (id) => (id === 'm-dani' ? [{ otherId: 'm-beto', owedMinor: 4000 }] : []));
+  await open();
+  await fireEvent.press(await screen.findByRole('radio', { name: 'Dani' }));
+  expect(await screen.findByText(es.balances.owes('Dani', 'Beto', 'ARS 40,00'))).toBeTruthy();
+});
+
+test('un ex miembro que no está a cargo no se ofrece, pero se nombra', async () => {
+  jest.mocked(fetchFormerMembers).mockResolvedValue([{ id: 'm-dani', name: 'Dani', guardianId: 'm-caro' }]);
+  jest.mocked(fetchBalances).mockResolvedValue([{ otherId: 'm-dani', owedMinor: 700 }]);
+  await open();
+  expect(await screen.findByText(es.balances.youOwe('Dani', 'ARS 7,00'))).toBeTruthy();
+  expect(screen.queryByText(es.balances.forMember)).toBeNull();
+});
+
 // Va al final: navegar deja la ruta abierta para las pruebas que siguen.
 test('tocar una persona abre su detalle', async () => {
   jest.mocked(fetchBalances).mockResolvedValue([{ otherId: 'm-beto', owedMinor: -100 }]);
@@ -109,4 +127,15 @@ test('tocar una persona abre su detalle', async () => {
   await fireEvent.press(await screen.findByText(es.balances.owesYou('Beto', 'ARS 1,00')));
   expect(await screen.findByText('detalle')).toBeTruthy();
   await waitFor(() => expect(screen.queryByText(es.balances.title)).toBeNull());
+});
+
+// Las pestañas quedan montadas: al volver a ésta hay que leer de nuevo, y al abrirla no se lee dos veces.
+test('al volver a la pantalla se vuelven a leer los saldos', async () => {
+  await open();
+  await screen.findByText(es.balances.settled);
+  expect(fetchBalances).toHaveBeenCalledTimes(1);
+  await act(async () => router.push('/otra'));
+  await screen.findByText('otra');
+  await act(async () => router.back());
+  await waitFor(() => expect(jest.mocked(fetchBalances).mock.calls.length).toBeGreaterThan(1));
 });

@@ -1,6 +1,6 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
-import { fetchDetail, type BalanceLine } from '@/features/balances/api';
+import { fetchDetail, fetchFormerMembers, type BalanceLine } from '@/features/balances/api';
 import { PairDetail } from '@/features/balances/PairDetail';
 import { useSession } from '@/features/auth/SessionProvider';
 import { fetchHouseholdInfo } from '@/features/expenses/api';
@@ -10,7 +10,7 @@ import { renderScreen } from '@/test/renderScreen';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/features/auth/SessionProvider', () => ({ useSession: jest.fn() }));
-jest.mock('@/features/balances/api', () => ({ ...jest.requireActual('@/features/balances/api'), fetchDetail: jest.fn() }));
+jest.mock('@/features/balances/api', () => ({ ...jest.requireActual('@/features/balances/api'), fetchDetail: jest.fn(), fetchFormerMembers: jest.fn() }));
 jest.mock('@/features/expenses/api', () => ({ ...jest.requireActual('@/features/expenses/api'), fetchHouseholdInfo: jest.fn() }));
 jest.mock('@/features/members/api', () => ({ ...jest.requireActual('@/features/members/api'), fetchMembers: jest.fn() }));
 
@@ -34,6 +34,7 @@ beforeEach(() => {
     members: [member('m-ana', 'Ana', { userId: 'u1' }), member('m-beto', 'Beto', { userId: 'u2' }), member('m-fondo', 'Fondo', { kind: 'fund', guardianId: 'm-ana' })],
   } as never);
   jest.mocked(fetchDetail).mockResolvedValue([]);
+  jest.mocked(fetchFormerMembers).mockResolvedValue([]);
 });
 afterEach(async () => { for (let i = 0; i < 50; i++) await Promise.resolve(); });
 
@@ -100,6 +101,14 @@ test('si la lectura falla se puede reintentar', async () => {
   jest.mocked(fetchDetail).mockRejectedValueOnce(new Error('sin señal'));
   await open();
   expect(await screen.findByRole('button', { name: es.offline.retry })).toBeTruthy();
+});
+
+test('el nombre de un ex miembro sale de la lista de quienes ya no están', async () => {
+  jest.mocked(fetchFormerMembers).mockResolvedValue([{ id: 'm-beto', name: 'Beto (ex)', guardianId: null }]);
+  jest.mocked(fetchMembers).mockResolvedValue({ name: 'Casa', basis: 'equal', splitVersion: 1, members: [member('m-ana', 'Ana', { userId: 'u1' })] } as never);
+  jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: 2000 })]);
+  await open();
+  expect(await screen.findByText(es.balances.detailTotalOwes('Beto (ex)', 'ARS 20,00'))).toBeTruthy();
 });
 
 // Va al final: navegar deja la ruta abierta para las pruebas que siguen.
