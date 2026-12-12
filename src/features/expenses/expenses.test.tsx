@@ -144,6 +144,8 @@ describe('el detalle', () => {
     expect(screen.getByRole('header', { name: es.expenses.split })).toBeTruthy();
     expect(screen.getByText('ARS 16,67')).toBeTruthy();
     expect(screen.getByText('Beto')).toBeTruthy();
+    // Todas las filas con su círculo (cinco datos y dos partes): si no, los textos quedan corridos.
+    expect(screen.getAllByTestId('circulo')).toHaveLength(7);
     expect(screen.getByRole('radio', { name: '1/3' })).toBeTruthy();
     expect(screen.getByRole('radio', { name: '3/3' })).toBeTruthy();
   });

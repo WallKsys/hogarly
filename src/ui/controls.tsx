@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Children, createContext, use, type ReactElement, type ReactNode } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { es } from '@/i18n/es';
 import { Icon } from '@/ui/Icon';
 import { makeStyles, useTheme } from '@/ui/theme';
@@ -13,6 +13,8 @@ type ScreenProps = {
   title?: string;
   /** Flecha para volver: las pantallas interiores. */
   back?: boolean;
+  /** Una pestaña: la barra de abajo ya deja el margen de los botones del celular. */
+  tab?: boolean;
   /** El bloque de color (`Hero`): va a todo el ancho y el contenido lo monta. */
   hero?: ReactNode;
   /** Lo que queda fijo abajo, a la vista con el teclado abierto. */
@@ -28,11 +30,13 @@ const useLargeFont = () => useWindowDimensions().fontScale > 1.3;
 
 const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
-export function Screen({ title, back = false, hero, footer, children }: ScreenProps) {
+export function Screen({ title, back = false, tab = false, hero, footer, children }: ScreenProps) {
   const styles = useStyles();
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  // Con bloque de color el margen de abajo va aparte, para que no salga del color del bloque.
   return (
-    <SafeAreaView style={[styles.safe, hero ? styles.safeHero : null]} {...(hero ? { edges: ['top', 'left', 'right'] as const } : {})}>
+    <SafeAreaView testID="pantalla" style={[styles.safe, hero ? styles.safeHero : null]} {...(hero || tab ? { edges: ['top', 'left', 'right'] as const } : {})}>
       <KeyboardAvoidingView behavior="padding" style={styles.fill}>
         <ScrollView style={styles.scroll} contentContainerStyle={hero ? styles.withHero : styles.screen} keyboardShouldPersistTaps="handled">
           {hero}
@@ -54,6 +58,7 @@ export function Screen({ title, back = false, hero, footer, children }: ScreenPr
         </ScrollView>
         {footer && <View style={styles.footer}>{footer}</View>}
       </KeyboardAvoidingView>
+      {hero && !tab && <View testID="margen-abajo" style={[styles.underHero, { height: insets.bottom }]} />}
     </SafeAreaView>
   );
 }
@@ -159,7 +164,7 @@ export function Group({ title, children }: { title?: string; children: ReactNode
 /** Lo que va adelante de una fila: un ícono o una inicial. */
 export function Circle({ children }: { children: ReactNode }) {
   const styles = useStyles();
-  return <View style={styles.circle}>{children}</View>;
+  return <View testID="circulo" style={styles.circle}>{children}</View>;
 }
 
 export function Initial({ name }: { name: string }) {
@@ -416,6 +421,7 @@ const useStyles = makeStyles((c) => ({
   amount: { flex: 1, minHeight: 72, fontSize: 48, fontVariant: ['tabular-nums'], textAlign: 'right', color: c.text },
   safe: { flex: 1, backgroundColor: c.bg },
   safeHero: { backgroundColor: c.hero },
+  underHero: { backgroundColor: c.bg },
   fill: { flex: 1 },
   scroll: { flex: 1, backgroundColor: c.bg },
   screen: { padding: 16, gap: 14, flexGrow: 1 },

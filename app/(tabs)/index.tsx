@@ -26,6 +26,7 @@ export default function Home() {
   const cycle = summary.data?.cycle;
   return (
     <Screen
+      tab
       hero={(
         <Hero
           title={summary.data?.name ?? es.appName}

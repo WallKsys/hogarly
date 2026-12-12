@@ -15,7 +15,7 @@ export default function Gastos() {
   const [view, setView] = useState<'movements' | 'recurring'>('movements');
   useSyncRecurring();
   return (
-    <Screen title={es.expenses.tab}>
+    <Screen tab title={es.expenses.tab}>
       <OutboxBanner />
       <Segmented label={es.recurring.view} options={VIEWS} value={view} onChange={setView} />
       {view === 'movements' ? <ExpenseList /> : <RecurringList />}

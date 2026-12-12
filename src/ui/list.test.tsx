@@ -93,3 +93,23 @@ test('dentro de una tarjeta, la fila que abre una hoja se ve como un campo', asy
   await renderScreen(() => <Screen><Card><SheetRow label="Fecha" value="Hoy">{() => null}</SheetRow></Card></Screen>);
   expect(styleOf(screen.getByRole('button', { name: 'Fecha: Hoy' })).borderWidth).toBe(1);
 });
+
+test('arriba de la barra de abajo no se suma otro margen', async () => {
+  await renderScreen(() => <Screen tab title="Gastos" />);
+  expect(screen.getByTestId('pantalla').props.edges).not.toHaveProperty('bottom', 'additive');
+});
+
+test('sin barra de abajo, la pantalla deja el margen de los botones del celular', async () => {
+  await renderScreen(() => <Screen back title="Detalle" />);
+  expect(screen.getByTestId('pantalla').props.edges).toHaveProperty('bottom', 'additive');
+});
+
+test('con bloque de color y sin barra de abajo, el contenido no se mete bajo los botones del celular', async () => {
+  await renderScreen(() => <Screen back hero={<Hero back title="Jose te debe" />} />);
+  expect(screen.getByTestId('margen-abajo')).toBeTruthy();
+});
+
+test('una pestaña con bloque de color no suma ese margen', async () => {
+  await renderScreen(() => <Screen tab hero={<Hero title="Te deben" />} />);
+  expect(screen.queryByTestId('margen-abajo')).toBeNull();
+});

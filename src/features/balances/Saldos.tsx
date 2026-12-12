@@ -29,7 +29,7 @@ export function Saldos() {
 
   if (!members.data || !me || !info.data || !pairs.data) {
     return (
-      <Screen title={es.balances.tab}>
+      <Screen tab title={es.balances.tab}>
         <OutboxBanner />
         <QueryStatus query={[members, info, pairs].find((q) => !q.data) ?? pairs} />
       </Screen>
@@ -54,6 +54,7 @@ export function Saldos() {
   const net = netHeading(rows, subject.id === me.id ? null : subject.name);
   return (
     <Screen
+      tab
       hero={(
         <Hero
           title={net.title}

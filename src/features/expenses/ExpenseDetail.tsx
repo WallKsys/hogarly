@@ -18,6 +18,7 @@ import { errorText } from '@/lib/api';
 import { CategoryMark } from '@/ui/CategoryMark';
 import { BigFigure, Button, Chips, Circle, Empty, ErrorText, Group, Help, InfoRow, Initial, LinkButton } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
+import { Icon, type IconName } from '@/ui/Icon';
 import { useTheme } from '@/ui/theme';
 import { useSave } from '@/ui/useSave';
 
@@ -102,6 +103,7 @@ export function ExpenseDetail({ purchaseId, onDone }: { purchaseId: string; onDo
     );
   }
   const category = categories.data?.find((c) => c.id === first.categoryId) ?? { name: first.categoryName };
+  const mark = (icon: IconName) => <Circle><Icon name={icon} color={colors.accent} /></Circle>;
   return (
     <>
       <BigFigure label={first.concept ?? first.categoryName} value={money(selected.amountMinor)} />
@@ -118,11 +120,11 @@ export function ExpenseDetail({ purchaseId, onDone }: { purchaseId: string; onDo
         : original.data ? <Help>{es.expenses.refundOfHidden}</Help> : null)}
       <Group>
         <InfoRow label={first.categoryName} detail={es.expenses.category} leading={<Circle><CategoryMark category={category} color={colors.accent} /></Circle>} />
-        <InfoRow label={first.methodName} detail={es.expenses.method} />
-        <InfoRow label={formatDate(first.purchasedOn)} detail={es.expenses.date} />
-        <InfoRow label={nameOf(first.createdById)} detail={es.expenses.createdByLabel} />
-        <InfoRow label={nameOf(first.paidById)} detail={es.expenses.paidBy} />
-        {first.visibility === 'private' && <InfoRow label={es.expenses.private} />}
+        <InfoRow label={first.methodName} detail={es.expenses.method} leading={mark('credit-card-outline')} />
+        <InfoRow label={formatDate(first.purchasedOn)} detail={es.expenses.date} leading={mark('calendar-month-outline')} />
+        <InfoRow label={nameOf(first.createdById)} detail={es.expenses.createdByLabel} leading={mark('account-edit-outline')} />
+        <InfoRow label={nameOf(first.paidById)} detail={es.expenses.paidBy} leading={mark('cash')} />
+        {first.visibility === 'private' && <InfoRow label={es.expenses.private} leading={mark('lock-outline')} />}
       </Group>
       <Group title={es.expenses.split}>
         {selected.shares.map((s) => (
