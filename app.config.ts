@@ -21,7 +21,7 @@ const config: ExpoConfig = {
       monochromeImage: './assets/android-icon-monochrome.png',
     },
   },
-  plugins: ['expo-router', 'expo-localization'],
+  plugins: ['expo-router', 'expo-localization', '@react-native-community/datetimepicker'],
   extra: { eas: { projectId: '71aca218-c648-4766-b611-327fae53cb66' } },
   // Actualizaciones a distancia (docs/entornos.md). La app las busca al abrirse y las usa la vez siguiente.
   updates: { url: 'https://u.expo.dev/71aca218-c648-4766-b611-327fae53cb66' },
