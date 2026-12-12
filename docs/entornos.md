@@ -231,3 +231,22 @@ Qué cambia: una **compra** cargada sin señal queda guardada en el celular y se
 | 11 | Los dos celulares con señal: A carga un gasto | B lo ve sin salir de la pantalla; no se duplica | Pasó |
 
 Hecha el 2026-12-12 en los celulares, contra el remoto, con `api` vuelta a subir (sin migración). Pasaron las 11 pruebas.
+
+## Fase 4, entrega 1 (Saldos): cómo probarla
+
+Hay una **migración nueva** (`20261213000022_balances.sql`: dos consultas de lectura, no toca datos): `npx supabase db push --remote --dry-run` y, con el visto bueno, `npx supabase db push --remote --yes`. **No hay que volver a subir `api`.** Después, un APK nuevo con un nombre que no exista ya en `~/Downloads/hogarly-apk/`. Si el proyecto remoto está pausado, reactivarlo antes ("Restore project" en el panel).
+
+Qué cambia: aparece la pestaña **Saldos** (después de "+"), con "Saldo exigible al período actual": una fila por persona con quien hay deuda ("Beto te debe …" / "Le debés … a Ana"). Tocar una fila abre el detalle gasto por gasto. Si el hogar es abierto, abajo aparece "Para saldar todo" con las menores transferencias. Pagos todavía no hay: es la entrega 2.
+
+| # | Qué hacer | Qué tiene que pasar | Resultado |
+|---|---|---|---|
+| 1 | A: abrir la pestaña **Saldos** | Se ve el título "Saldo exigible al período actual" con las fechas del período; sin deudas dice "Estás al día…" | Pendiente |
+| 2 | A carga un gasto común de 100,00 en efectivo (paga A); B carga uno común de 30,00 en efectivo (paga B). Mirar Saldos en los dos | A ve "B te debe 35,00" y B ve "Le debés 35,00 a A" (50,00 − 15,00) | Pendiente |
+| 3 | Tocar esa fila | Dos renglones (100,00 → 50,00 y 30,00 → −15,00 según quién mire); el total de arriba es 35,00; tocar un renglón abre ese gasto | Pendiente |
+| 4 | A registra un reintegro del gasto de 100,00 (20,00) | El saldo baja 10,00 en los dos celulares, sin salir de la pantalla; el detalle muestra un renglón "Reintegro" con signo negativo | Pendiente |
+| 5 | Con todos los miembros abiertos y sin gastos privados: mirar abajo de Saldos | Aparece "Para saldar todo" con la transferencia (por ejemplo "B le paga 25,00 a A") | Pendiente |
+| 6 | A carga un gasto personal **privado** entre A y B | "Para saldar todo" desaparece (y C, si hay, no ve ese gasto en ningún detalle); los saldos de A y B incluyen el privado | Pendiente |
+| 7 | A: una compra con tarjeta que cae en un período que todavía no empezó (el resumen cierra en el período siguiente) | El saldo **no** cambia (la app ya dice "Cuenta en …" al guardar) | Pendiente |
+| 8 | A: Configuración → apagar "Dividir gastos y saldos" | La pestaña Saldos desaparece; al volver a prenderlo, vuelve con los mismos números | Pendiente |
+| 9 | A (responsable de un miembro sin conexión o del fondo): mirar Saldos | Arriba hay un selector ("Yo" y los nombres de a quienes tiene a cargo); al elegir el fondo se ven sus saldos | Pendiente |
+| 10 | A: abrir Saldos con señal, luego modo avión y volver a abrir la pestaña | Se ven los últimos saldos con "Última lectura: …" | Pendiente |
