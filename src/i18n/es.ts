@@ -20,6 +20,9 @@ export const es = {
     discard: 'Descartar',
     discardAsk: '¿Descartar este gasto? No se va a enviar.',
     discardYes: 'Sí, descartar',
+    signOutAsk: (n: number) => `Tenés ${n === 1 ? '1 gasto sin enviar' : `${n} gastos sin enviar`}. Si cerrás sesión se pierden.`,
+    signOutYes: 'Cerrar sesión y perderlos',
+    signOutBack: 'Volver',
     refundNeedsSignal: 'No hay señal. Los reintegros necesitan conexión: probá de nuevo cuando vuelva.',
   },
   offline: {
