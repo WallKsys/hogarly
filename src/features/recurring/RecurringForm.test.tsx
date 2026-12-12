@@ -11,6 +11,7 @@ import { fetchRecurring, saveRecurring, type Recurring } from '@/features/recurr
 import { es } from '@/i18n/es';
 import { formatDate } from '@/i18n/format';
 import { ApiError } from '@/lib/api';
+import { openRow, pick } from '@/test/form';
 import { renderScreen } from '@/test/renderScreen';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
@@ -94,7 +95,7 @@ describe('crear un fijo', () => {
     await renderScreen(Nuevo);
     await type(es.recurring.name, 'Gym');
     await type(es.recurring.estimated, '40');
-    await choose(es.expenses.partial);
+    await pick(es.expenses.split, es.expenses.partial);
     await press(es.recurring.save);
     await waitFor(() => expect(saveRecurring).toHaveBeenCalled());
     expect(sent()!.split).toMatchObject({ scope: 'partial', basis: 'equal' });
@@ -108,6 +109,20 @@ describe('crear un fijo', () => {
     await press(es.recurring.save);
     expect(await screen.findByText(es.errors.unexpected)).toBeTruthy();
     expect(screen.getByRole('button', { name: es.recurring.save })).toBeEnabled();
+  });
+});
+
+describe('la fecha de un fijo', () => {
+  test('la fila dice la regla y en su hoja se cambia', async () => {
+    await renderScreen(Nuevo);
+    await type(es.recurring.name, 'Alquiler');
+    await type(es.recurring.estimated, '10');
+    expect(screen.getByRole('button', { name: `${es.expenses.date}: ${es.recurring.dayOfMonth(1)}` })).toBeTruthy();
+    await pick(es.expenses.date, es.dateRule.weekOfMonth);
+    await press(es.expenses.done);
+    await press(es.recurring.save);
+    await waitFor(() => expect(saveRecurring).toHaveBeenCalled());
+    expect(sent()!.dateRule).toEqual({ kind: 'week_of_month', week: '1', weekday: 1 });
   });
 });
 
@@ -142,6 +157,31 @@ describe('el detalle: editar y terminar', () => {
     await press(es.recurring.save);
     await waitFor(() => expect(saveRecurring).toHaveBeenCalledTimes(1));
     expect(sent()).toMatchObject({ id: 'r1', version: 3, concept: 'Alquiler', estimated: 120000, split: { scope: 'common' }, startsOn: '2026-11-01' });
+  });
+
+  test('al editar sin tocar el reparto, la fila dice "Sin cambios" y se manda el que tenía', async () => {
+    jest.mocked(fetchRecurring).mockResolvedValue([{
+      ...alquiler, scope: 'partial', splitBasis: 'percentage',
+      shares: [{ memberId: 'ana', weight: 50 }, { memberId: 'beto', weight: 25 }, { memberId: 'caro', weight: 25 }],
+    }]);
+    await open();
+    await press(es.recurring.edit);
+    await openRow(es.expenses.split);
+    await press(es.nav.close);
+    expect(screen.getByRole('button', { name: `${es.expenses.split}: ${es.expenses.splitUnchanged}` })).toBeTruthy();
+    await press(es.recurring.save);
+    await waitFor(() => expect(saveRecurring).toHaveBeenCalled());
+    expect(sent()!.split).toMatchObject({ scope: 'partial', basis: 'percentage' });
+  });
+
+  test('al editar, el reparto elegido reemplaza al que tenía', async () => {
+    await open();
+    await press(es.recurring.edit);
+    await pick(es.expenses.split, es.expenses.partial);
+    await press(es.expenses.done);
+    await press(es.recurring.save);
+    await waitFor(() => expect(saveRecurring).toHaveBeenCalled());
+    expect(sent()!.split).toMatchObject({ scope: 'partial', basis: 'equal' });
   });
 
   test('si alguien lo cambió mientras se editaba, avisa y no pierde lo escrito', async () => {

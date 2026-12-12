@@ -281,6 +281,17 @@ export function ChoiceList<T extends string>({ label, options, value, onChange }
   );
 }
 
+/** Un importe destacado, para leer. */
+export function BigFigure({ label, value }: { label: string; value: string }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.card}>
+      <Text style={styles.help}>{label}</Text>
+      <Text style={styles.figure}>{value}</Text>
+    </View>
+  );
+}
+
 /** El monto, grande, con la moneda al lado. */
 export function AmountField({ label, value, onChangeText, currency, error }: {
   label: string;
@@ -316,6 +327,7 @@ const useStyles = makeStyles((c) => ({
   segmented: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 18, backgroundColor: c.card },
   segment: { flex: 1, minHeight: 48, paddingHorizontal: 10, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   choices: { gap: 8 },
+  figure: { fontSize: 40, fontWeight: '700', fontVariant: ['tabular-nums'], color: c.text },
   amountBox: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 18, borderWidth: 1, borderColor: c.line, backgroundColor: c.card, paddingHorizontal: 14 },
   currency: { fontSize: 18, fontWeight: '700', color: c.muted },
   amount: { flex: 1, minHeight: 72, fontSize: 48, fontVariant: ['tabular-nums'], textAlign: 'right', color: c.text },

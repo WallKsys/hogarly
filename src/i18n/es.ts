@@ -197,7 +197,6 @@ export const es = {
     scopeThis: 'Solo esta cuota',
     scopeFollowing: 'Esta y las siguientes',
     scopeAll: 'Todas',
-    changeSplit: 'Cambiar el reparto',
     moveNext: 'Mover al próximo resumen',
     moveBack: 'Volver al resumen anterior',
     gone: 'Este gasto ya no existe: alguien lo borró.',

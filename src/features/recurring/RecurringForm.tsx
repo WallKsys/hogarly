@@ -2,17 +2,22 @@ import { useState } from 'react';
 import type { Input } from '@/domain/api';
 import type { DateRule } from '@/domain/dateRule';
 import { formatAmount, parseAmount } from '@/domain/purchase';
-import { SplitChoice } from '@/features/expenses/SplitChoice';
+import { MethodPicker } from '@/features/expenses/MethodPicker';
+import { SplitSheetRow } from '@/features/expenses/SplitChoice';
 import { useFormData, type FormData } from '@/features/expenses/useFormData';
 import { useSplitChoice } from '@/features/expenses/useSplitChoice';
+import { gridCategories } from '@/features/household/categoryUsage';
 import { saveRecurring, type Recurring } from '@/features/recurring/api';
+import { ruleText } from '@/features/recurring/ruleText';
 import { existingSplit } from '@/features/recurring/split';
 import { es } from '@/i18n/es';
 import { ApiError, errorText } from '@/lib/api';
 import { newId } from '@/lib/newId';
-import { Button, Chips, ErrorText, Field, Help, InfoRow, LinkButton, YES_NO } from '@/ui/controls';
+import { CategoryGrid } from '@/ui/CategoryGrid';
+import { AmountField, Button, ChoiceList, ErrorText, Field, Help, InfoRow, Label, LinkButton, Segmented, YES_NO } from '@/ui/controls';
 import { DateRulePicker, defaultRule } from '@/ui/DateRulePicker';
 import { QueryStatus } from '@/ui/QueryStatus';
+import { SheetRow } from '@/ui/Sheet';
 import { useOpenedVersion } from '@/ui/useOpenedVersion';
 import { useSave } from '@/ui/useSave';
 
@@ -23,7 +28,7 @@ export function RecurringForm({ onDone, recurring }: { onDone: () => void; recur
 }
 
 function RecurringFields({ data, onDone, recurring }: { data: FormData; onDone: () => void; recurring?: Recurring }) {
-  const { household, methods, categories, info, me } = data;
+  const { household, methods, categories, usage, info, me } = data;
   const [id] = useState(() => recurring?.id ?? newId());
   const opened = useOpenedVersion(recurring?.version ?? 1);
   const [concept, setConcept] = useState(recurring?.concept ?? '');
@@ -42,7 +47,7 @@ function RecurringFields({ data, onDone, recurring }: { data: FormData; onDone: 
 
   const method = methods.find((m) => m.id === methodId) ?? methods[0]!;
   const card = method.cards.find((c) => c.id === cardId) ?? null;
-  const category = categories.find((c) => c.id === categoryId) ?? categories[0]!;
+  const category = categories.find((c) => c.id === categoryId) ?? gridCategories(categories, usage, null).shown[0]!;
   const split = useSplitChoice({ household, me, method, card });
   const persons = household.members.filter((m) => m.kind === 'person');
 
@@ -71,34 +76,58 @@ function RecurringFields({ data, onDone, recurring }: { data: FormData; onDone: 
     });
   }
 
+  function changeMethod(nextMethodId: string, nextCardId: string | null) {
+    if (nextMethodId !== method.id) setPaidById(null);
+    setMethodId(nextMethodId);
+    setCardId(nextCardId);
+  }
+  // Tocar algo adentro de la hoja reemplaza el reparto que tenía.
+  const touching = <A extends unknown[]>(change: (...args: A) => void) => (...args: A) => { setChangeSplit(true); change(...args); };
+
   const payerName = household.members.find((m) => m.id === method.payerId)?.name ?? '';
+  const payerId = paidById ?? me.id;
   return (
     <>
       {(opened.changed || stale) && <Help>{es.expenses.changedWhileEditing}</Help>}
-      <Field label={es.recurring.name} value={concept} onChangeText={setConcept} maxLength={120} error={concept !== '' && !nameOk ? es.recurring.nameRequired : undefined} />
-      <Field
-        label={es.recurring.estimated} value={amountText} onChangeText={setAmountText} keyboardType="decimal-pad"
+      <AmountField
+        label={es.recurring.estimated} value={amountText} onChangeText={setAmountText} currency={info.currencyCode}
         error={amountText !== '' && amountMinor === null ? es.expenses.amountInvalid : undefined}
       />
-      <Chips label={es.expenses.category} options={categories.map((c) => ({ value: c.id, label: c.name }))} value={category.id} onChange={setCategoryId} />
-      <Chips label={es.expenses.method} options={methods.map((m) => ({ value: m.id, label: m.name }))} value={method.id} onChange={setMethodId} />
-      {method.cards.length > 0 && (
-        <Chips
-          label={es.expenses.card}
-          options={[{ value: '', label: es.expenses.noCard }, ...method.cards.map((c) => ({ value: c.id, label: c.label ?? persons.find((p) => p.id === c.holderId)?.name ?? '' }))]}
-          value={card?.id ?? ''}
-          onChange={(value) => setCardId(value || null)}
-        />
-      )}
-      {method.payerId === null
-        ? <Chips label={es.recurring.paidBy} options={household.members.map((m) => ({ value: m.id, label: m.name }))} value={paidById ?? me.id} onChange={setPaidById} />
-        : <InfoRow label={es.expenses.paidByMethod(payerName)} />}
-      <DateRulePicker value={rule} today={info.today} onChange={setRule} />
-      <Chips label={es.recurring.autoConfirm} options={YES_NO} value={auto ? 'on' : 'off'} onChange={(value) => setAuto(value === 'on')} />
+      <Field label={es.recurring.name} value={concept} onChangeText={setConcept} maxLength={120} error={concept !== '' && !nameOk ? es.recurring.nameRequired : undefined} />
+      <CategoryGrid categories={categories} usage={usage} value={category.id} onChange={setCategoryId} />
+      <MethodPicker methods={methods} persons={persons} method={method} card={card} onChange={changeMethod} />
+      {method.payerId === null ? (
+        <SheetRow label={es.recurring.paidBy} value={household.members.find((m) => m.id === payerId)?.name ?? ''}>
+          {(close) => (
+            <ChoiceList
+              label={es.recurring.paidBy}
+              options={household.members.map((m) => ({ value: m.id, label: m.name }))}
+              value={payerId}
+              onChange={(value) => { setPaidById(value); close(); }}
+            />
+          )}
+        </SheetRow>
+      ) : <InfoRow label={es.expenses.paidByMethod(payerName)} />}
+      <SheetRow label={es.expenses.date} value={ruleText(rule)}>
+        {(close) => (
+          <>
+            <DateRulePicker value={rule} today={info.today} onChange={setRule} />
+            <Button label={es.expenses.done} onPress={close} />
+          </>
+        )}
+      </SheetRow>
+      <SplitSheetRow
+        ok={split.ok}
+        unchanged={!changeSplit}
+        props={{
+          ...split.props,
+          onScope: touching(split.props.onScope), onPersonal: touching(split.props.onPersonal),
+          onBasis: touching(split.props.onBasis), onRow: touching(split.props.onRow),
+        }}
+      />
+      <Label>{es.recurring.autoConfirm}</Label>
+      <Segmented label={es.recurring.autoConfirm} options={YES_NO} value={auto ? 'on' : 'off'} onChange={(value) => setAuto(value === 'on')} />
       <Help>{es.recurring.autoHelp}</Help>
-      {changeSplit
-        ? <SplitChoice {...split.props} />
-        : <LinkButton label={es.expenses.changeSplit} onPress={() => setChangeSplit(true)} />}
       {recurring === undefined && <Help>{es.recurring.startsToday}</Help>}
       <ErrorText>{stale ? undefined : errorText(save.error)}</ErrorText>
       <Button label={es.recurring.save} disabled={!valid || save.isPending} onPress={submit} />
