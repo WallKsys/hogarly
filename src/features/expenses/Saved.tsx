@@ -12,3 +12,13 @@ export function Saved({ countsIn, onDone }: { countsIn: { startsOn: string; ends
     </>
   );
 }
+
+/** Lo que se ve al guardar sin señal: queda en el celular y se envía solo. */
+export function SavedOffline({ onDone }: { onDone: () => void }) {
+  return (
+    <>
+      <InfoRow label={es.outbox.savedOffline} />
+      <Button label={es.expenses.done} onPress={onDone} />
+    </>
+  );
+}

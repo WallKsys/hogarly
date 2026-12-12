@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ExpenseList } from '@/features/expenses/ExpenseList';
+import { OutboxBanner } from '@/features/outbox/OutboxBanner';
 import { RecurringList } from '@/features/recurring/RecurringList';
 import { useSyncRecurring } from '@/features/recurring/useSyncRecurring';
 import { es } from '@/i18n/es';
@@ -15,6 +16,7 @@ export default function Gastos() {
   useSyncRecurring();
   return (
     <Screen title={es.expenses.tab}>
+      <OutboxBanner />
       <Chips label={es.recurring.view} options={VIEWS} value={view} onChange={setView} />
       {view === 'movements' ? <ExpenseList /> : <RecurringList />}
     </Screen>

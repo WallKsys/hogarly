@@ -4,6 +4,7 @@ import { Text } from 'react-native';
 import { useSession } from '@/features/auth/SessionProvider';
 import { SignOutButton } from '@/features/auth/SignOutButton';
 import { fetchHouseholdSummary } from '@/features/household/api';
+import { OutboxBanner } from '@/features/outbox/OutboxBanner';
 import { useMembers } from '@/features/members/useMembers';
 import { useMyHousehold } from '@/features/household/useMyHousehold';
 import { es } from '@/i18n/es';
@@ -24,6 +25,7 @@ export default function Home() {
 
   return (
     <Screen title={summary.data?.name ?? es.appName}>
+      <OutboxBanner />
       {isAdmin && <Help>{es.home.administers}</Help>}
       {summary.isError && !summary.data && (
         <>

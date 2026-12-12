@@ -7,6 +7,7 @@ module.exports = {
       displayName: 'app',
       preset: 'jest-expo',
       moduleNameMapper: alias,
+      setupFilesAfterEnv: ['<rootDir>/src/test/asyncStorage.ts'],
       testPathIgnorePatterns: ['/node_modules/', '/android/', '/ios/', '<rootDir>/supabase/'],
     },
     // Las operaciones de la función `api`, en Node contra la base local. `npm run test:api`.

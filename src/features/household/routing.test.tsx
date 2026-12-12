@@ -1,8 +1,9 @@
 import { AppState } from 'react-native';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
 import RootLayout from '../../../app/_layout';
+import { clearCache } from '@/offline/persist';
 import SignIn from '../../../app/(auth)/ingresar';
 import OnboardingLayout from '../../../app/(onboarding)/_layout';
 import Hogar from '../../../app/(onboarding)/hogar';
@@ -25,6 +26,12 @@ import { ApiError } from '@/lib/api';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/lib/realtime', () => ({ useHouseholdChanges: jest.fn() }));
+// La lectura guardada en el celular no se prueba acá: cada prueba arranca sin nada y no deja nada para la siguiente.
+jest.mock('@/offline/persist', () => {
+  const actual = jest.requireActual('@/offline/persist');
+  const persister = { persistClient: async () => {}, restoreClient: async () => undefined, removeClient: async () => {} };
+  return { ...actual, persistOptions: { ...actual.persistOptions, persister }, clearCache: jest.fn(async () => {}) };
+});
 jest.mock('@/features/auth/api', () => ({ signInWithGoogle: jest.fn(), signOut: jest.fn() }));
 jest.mock('@/features/auth/SessionProvider', () => ({
   SessionProvider: ({ children }: { children: unknown }) => children,
@@ -78,6 +85,13 @@ test('sin sesión se ve el ingreso', async () => {
   session.mockReturnValue({ status: 'signed-out', userId: null, retry: async () => {} });
   await open();
   expect(await screen.findByText(es.signIn.button)).toBeTruthy();
+});
+
+test('al quedar sin sesión se borra la lectura guardada en el celular', async () => {
+  session.mockReturnValue({ status: 'signed-out', userId: null, retry: async () => {} });
+  await open();
+  await screen.findByText(es.signIn.button);
+  await waitFor(() => expect(clearCache).toHaveBeenCalled());
 });
 
 test('sin hogar se ve la creación', async () => {

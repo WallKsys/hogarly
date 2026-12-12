@@ -39,6 +39,8 @@ export const purchases = {
         .refine((v) => v.first <= v.count).optional(),
       /** Mueve la compra al resumen siguiente al que le toca. */
       shiftStatement: z.boolean().optional(),
+      /** Se cargó sin señal: se aceptan medio, tarjeta y categoría archivados mientras tanto. */
+      offline: z.boolean().optional(),
       split,
     }),
     output: z.strictObject({

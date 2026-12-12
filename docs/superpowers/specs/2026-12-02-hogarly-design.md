@@ -215,7 +215,7 @@ El estilo final (color, tipografía) queda para la construcción: limpio, minima
 
 ## 8. Sin señal
 
-- Solo gastos nuevos, incluidas cuotas y reintegros [D]. El resto necesita conexión.
+- Solo gastos nuevos, incluidas las cuotas [D]. El resto necesita conexión, también los reintegros (decisión del 2026-12-12: vincular un reintegro a su compra necesita leer lo ya cargado).
 - El celular genera el id de la compra: reenviar no duplica.
 - Se envía la intención (común, porcentajes, persona), no los montos repartidos; `api` calcula con las reglas de `src/domain`. La fecha elegida se conserva.
 - Se envían en orden. Si la base rechaza uno (por ejemplo, ya no sos miembro), queda en "No enviados" con el motivo, para corregir o descartar, y no frena a los demás.

@@ -6,6 +6,25 @@ export const es = {
     button: 'Entrar con Google',
     retry: 'No pudimos entrar. Probá de nuevo.',
   },
+  outbox: {
+    savedOffline: 'Guardado en el celular. Se envía solo cuando haya señal.',
+    waitingBanner: (n: number) => (n === 1 ? '1 gasto esperando señal' : `${n} gastos esperando señal`),
+    rejectedBanner: (n: number) => (n === 1 ? '1 gasto no se pudo enviar' : `${n} gastos no se pudieron enviar`),
+    title: 'Sin enviar',
+    empty: 'No hay nada sin enviar.',
+    help: 'Los gastos cargados sin señal se envían solos cuando vuelve. Si la base rechaza uno, queda acá con el motivo: podés reintentarlo o descartarlo.',
+    waiting: 'Esperando señal',
+    noConcept: 'Sin concepto',
+    sendNow: 'Enviar ahora',
+    retry: 'Reintentar',
+    discard: 'Descartar',
+    discardAsk: '¿Descartar este gasto? No se va a enviar.',
+    discardYes: 'Sí, descartar',
+    signOutAsk: (n: number) => `Tenés ${n === 1 ? '1 gasto sin enviar' : `${n} gastos sin enviar`}. Si cerrás sesión se pierden.`,
+    signOutYes: 'Cerrar sesión y perderlos',
+    signOutBack: 'Volver',
+    refundNeedsSignal: 'No hay señal. Los reintegros necesitan conexión: probá de nuevo cuando vuelva.',
+  },
   offline: {
     title: 'No pudimos conectarnos',
     detail: 'Revisá tu conexión. Al volver la señal, puede tardar hasta un minuto.',
@@ -50,6 +69,7 @@ export const es = {
     stale: 'Alguien lo cambió mientras lo editabas',
     rule: 'Así no se puede guardar.',
     unexpected: 'No pudimos guardar. Probá de nuevo.',
+    noSignal: 'No hay señal. Probá de nuevo cuando vuelva.',
     // Por qué no se puede (`rule`). El cierre cruzado tiene su texto en `statements`.
     reasons: {
       split_total: 'Los porcentajes tienen que sumar 100.',

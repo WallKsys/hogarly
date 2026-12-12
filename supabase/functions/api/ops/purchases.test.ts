@@ -271,6 +271,61 @@ describe('createPurchase: personas y datos ajenos', () => {
   });
 });
 
+describe('createPurchase: cargada sin señal (offline)', () => {
+  const archive = () => asOwner(async (tx) => {
+    await tx`update public.payment_methods set archived_at = now() where id = ${DEBIT}`;
+    await tx`update public.categories set archived_at = now() where id = ${COMIDA}`;
+    await tx`update public.payment_cards set archived_at = now() where id = ${TARJETA}`;
+  });
+
+  test('con offline se acepta un medio, una categoría o una tarjeta archivados; sin offline, archived', async () => {
+    await archive();
+    await as(ANA, async (ctx) => {
+      expect(await failure(create(ctx, { methodId: DEBIT }))).toEqual(rule('archived'));
+      expect(await failure(create(ctx))).toEqual(rule('archived'));
+      const ok = await create(ctx, { methodId: DEBIT, offline: true });
+      expect((await rows(ctx.tx, ok.purchaseId))[0]).toMatchObject({ n: 1, amount: '1000' });
+    });
+  });
+
+  test('con offline también se acepta una tarjeta archivada', async () => {
+    await asOwner(async (tx) => { await tx`update public.payment_cards set archived_at = now() where id = ${TARJETA}`; });
+    await as(ANA, async (ctx) => {
+      expect(await failure(create(ctx, { methodId: VISA, cardId: TARJETA }))).toEqual(rule('archived'));
+      const ok = await create(ctx, { methodId: VISA, cardId: TARJETA, offline: true });
+      expect((await rows(ctx.tx, ok.purchaseId))[0]).toMatchObject({ card_id: TARJETA });
+    });
+  });
+
+  test.each([
+    ['la categoría de otro hogar', { categoryId: AJENA }],
+    ['el medio de otro hogar', { methodId: AJENO }],
+    ['una tarjeta de otro medio', { methodId: VISA, cardId: TARJETA_DE_CASH }],
+    ['un medio inexistente', { methodId: crypto.randomUUID() }],
+  ])('con offline, %s sigue siendo not_found', async (_name, change) => {
+    await as(ANA, async (ctx) => expect(await failure(create(ctx, { ...change, offline: true }))).toEqual({ key: 'not_found' }));
+  });
+
+  test('reenviar el mismo id con offline devuelve lo mismo y deja una sola compra', async () => {
+    await archive();
+    const input = purchase({ methodId: DEBIT, offline: true });
+    await as(ANA, async (ctx) => {
+      const first = await run(ctx, 'createPurchase', input) as Created;
+      expect(await run(ctx, 'createPurchase', input)).toEqual(first);
+      const [count] = await ctx.tx<{ n: number }[]>`select count(*)::int as n from public.purchases where id = ${input.id}`;
+      expect(count!.n).toBe(1);
+    });
+  });
+
+  test('createRefund no acepta offline: el contrato lo rechaza', async () => {
+    await as(ANA, async (ctx) => {
+      const error = await failure((async () => run(ctx, 'createRefund', { id: crypto.randomUUID(), purchasedOn: TODAY, methodId: CASH, amount: 500,
+        categoryId: COMIDA, split: { scope: 'common' }, offline: true }))());
+      expect(error).toMatchObject({ key: 'bad_input' });
+    });
+  });
+});
+
 describe('createPurchase: privacidad', () => {
   const partial = { scope: 'partial', basis: 'equal', parts: [{ memberId: ANA_M, value: 1 }, { memberId: BETO_M, value: 1 }] };
 

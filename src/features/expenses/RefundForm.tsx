@@ -14,7 +14,7 @@ import { useFormData, type FormData } from '@/features/expenses/useFormData';
 import { useSplitChoice } from '@/features/expenses/useSplitChoice';
 import { es } from '@/i18n/es';
 import { formatDate, formatMoney } from '@/i18n/format';
-import { errorText } from '@/lib/api';
+import { errorText, isNoSignal } from '@/lib/api';
 import { newId } from '@/lib/newId';
 import { Button, Chips, ErrorText, Field, Help, InfoRow, LinkButton } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
@@ -129,7 +129,7 @@ function RefundFields({ data, onDone, refundOf }: { data: FormData; onDone: () =
           <SplitChoice {...split.props} />
         </>
       )}
-      <ErrorText>{errorText(save.error)}</ErrorText>
+      <ErrorText>{isNoSignal(save.error) ? es.outbox.refundNeedsSignal : errorText(save.error)}</ErrorText>
       <Button label={es.expenses.save} disabled={!valid || save.isPending} onPress={submit} />
       <LinkButton label={es.expenses.cancel} onPress={onDone} />
     </>

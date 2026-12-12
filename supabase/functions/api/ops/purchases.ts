@@ -122,17 +122,19 @@ export async function createPurchase(ctx: Ctx, input: In<'createPurchase'>): Pro
   const today = await householdToday(ctx, householdId);
   if (input.purchasedOn > today) throw rule('future_date');
 
+  // Cargada sin señal: lo archivado mientras tanto se acepta; lo que no existe o es de otro hogar, no.
+  const lenient = input.offline === true;
   const method = await methodOf(tx, householdId, input.methodId);
-  if (method.archived) throw rule('archived');
+  if (!lenient && method.archived) throw rule('archived');
   const [category] = await tx<{ archived: boolean }[]>`
     select archived_at is not null as archived from public.categories where id = ${input.categoryId} and household_id = ${householdId}`;
   if (!category) throw new DomainError('not_found');
-  if (category.archived) throw rule('archived');
+  if (!lenient && category.archived) throw rule('archived');
   if (input.cardId) {
     const [card] = await tx<{ archived: boolean }[]>`
       select archived_at is not null as archived from public.payment_cards where id = ${input.cardId} and payment_method_id = ${method.id}`;
     if (!card) throw new DomainError('not_found');
-    if (card.archived) throw rule('archived');
+    if (!lenient && card.archived) throw rule('archived');
   }
 
   const count = input.installments?.count ?? 1;
