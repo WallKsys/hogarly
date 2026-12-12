@@ -292,6 +292,21 @@ Para probar, A y B necesitan una deuda entre ellos (B le debe a A). "Sin app" es
 
 Hecha el 2026-12-12 en los celulares, contra el remoto, con las migraciones 000023 y 000024 aplicadas, `api` vuelta a subir y el APK `hogarly-fase-4-entrega-2b`. Pasaron las 12 pruebas.
 
+## Monedas, entrega 1: cómo publicarla
+
+Cada gasto, fijo, pago y tope pasa a guardar su moneda; lo ya cargado queda en la del hogar. En la app no cambia nada a la vista: elegir o corregir la moneda llega en la entrega 2. **En este orden**, porque la app nueva no funciona contra la base vieja. Con el visto bueno de quien es dueño del hogar.
+
+1. En la app, **Saldos**: anotar (o sacar captura de) cada importe.
+2. `npx supabase db push --remote --dry-run`. Tiene que listar solo `20261216000025_currencies.sql`.
+3. `npx supabase db push --remote --yes`. Termina sin errores.
+4. `npx supabase functions deploy api --remote --yes`. Termina sin errores.
+5. La actualización de la app, con los tres comandos de [Actualizaciones a distancia](#actualizaciones-a-distancia) (`-m "monedas, entrega 1"`).
+6. En cada celular: abrir, cerrar del todo y volver a abrir. **Saldos** tiene que mostrar los mismos importes del paso 1.
+
+La app sin actualizar sigue andando mientras el hogar use una sola moneda y no cambie la predeterminada. Antes de usar una segunda moneda, los dos celulares tienen que tener la app nueva (APK `hogarly-rediseno-3.apk` o posterior).
+
+`npm run check:migration` comprueba en local, sobre datos de prueba, que la migración no mueve ningún saldo.
+
 ## Rediseño, entrega 3 (el resto): cómo probarla
 
 Llega con `eas update` (ver "Actualizaciones a distancia"): abrir la app, cerrarla del todo y abrirla de nuevo. No pide APK nuevo. Probar en claro y en oscuro.
