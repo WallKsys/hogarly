@@ -392,6 +392,13 @@ export const es = {
     add: 'Agregar categoría',
     archive: 'Archivar',
     repeated: 'Ya hay una categoría con ese nombre.',
+    icon: 'Ícono',
+    icons: {
+      'food-apple': 'Fruta', cart: 'Compras', 'silverware-fork-knife': 'Cubiertos', coffee: 'Café', home: 'Casa', sofa: 'Sillón',
+      'lightning-bolt': 'Luz', water: 'Agua', fire: 'Gas', wifi: 'Internet', bus: 'Transporte', car: 'Auto', 'gas-station': 'Combustible',
+      'heart-pulse': 'Salud', pill: 'Remedios', school: 'Estudio', 'tshirt-crew': 'Ropa', paw: 'Mascota', 'baby-carriage': 'Bebé',
+      gift: 'Regalo', airplane: 'Viaje', 'glass-cocktail': 'Salida', dumbbell: 'Deporte', 'dots-horizontal': 'Varios',
+    },
   },
   invitations: {
     title: 'Invitaciones',

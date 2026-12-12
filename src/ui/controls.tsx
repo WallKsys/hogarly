@@ -118,11 +118,12 @@ export function LinkButton({ label, onPress, disabled = false }: { label: string
 }
 
 /** Una fila con flecha abre algo. */
-export function Row({ label, detail, onPress }: { label: string; detail?: string; onPress: () => void }) {
+export function Row({ label, detail, leading, onPress }: { label: string; detail?: string; leading?: ReactNode; onPress: () => void }) {
   const styles = useStyles();
   const { colors } = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.row}>
+      {leading}
       <View style={styles.fill}>
         <Text style={styles.rowLabel}>{label}</Text>
         {detail && <Text style={styles.help}>{detail}</Text>}
@@ -151,10 +152,11 @@ export function CheckRow({ label, checked, onToggle }: { label: string; checked:
 }
 
 /** Una fila que solo informa. */
-export function InfoRow({ label, detail }: { label: string; detail?: string }) {
+export function InfoRow({ label, detail, leading }: { label: string; detail?: string; leading?: ReactNode }) {
   const styles = useStyles();
   return (
     <View style={styles.row}>
+      {leading}
       <View style={styles.fill}>
         <Text style={styles.rowLabel}>{label}</Text>
         {detail && <Text style={styles.help}>{detail}</Text>}
