@@ -8,7 +8,7 @@ const concept = z.string().trim().max(120).nullable();
 const alcance = z.enum(['this', 'following', 'all']);
 
 /** A quién corresponde el gasto. Lo que se manda es la intención, no los montos repartidos. */
-const split = z.discriminatedUnion('scope', [
+export const split = z.discriminatedUnion('scope', [
   z.strictObject({ scope: z.literal('common') }),
   z.strictObject({
     scope: z.literal('partial'),

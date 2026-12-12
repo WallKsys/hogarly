@@ -8,6 +8,7 @@ import { members } from './members.ts';
 import { methods } from './methods.ts';
 import { profile } from './profile.ts';
 import { purchases } from './purchases.ts';
+import { recurring } from './recurring.ts';
 
 export const contract = {
   ...profile,
@@ -17,6 +18,7 @@ export const contract = {
   ...methods,
   ...categories,
   ...purchases,
+  ...recurring,
 } satisfies { [op: string]: { input: z.ZodType; output: z.ZodType } };
 
 export type Op = keyof typeof contract;

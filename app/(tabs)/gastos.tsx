@@ -1,11 +1,22 @@
+import { useState } from 'react';
 import { ExpenseList } from '@/features/expenses/ExpenseList';
+import { RecurringList } from '@/features/recurring/RecurringList';
+import { useSyncRecurring } from '@/features/recurring/useSyncRecurring';
 import { es } from '@/i18n/es';
-import { Screen } from '@/ui/controls';
+import { Chips, Screen } from '@/ui/controls';
+
+const VIEWS = [
+  { value: 'movements', label: es.recurring.movements },
+  { value: 'recurring', label: es.recurring.tab },
+] as const;
 
 export default function Gastos() {
+  const [view, setView] = useState<'movements' | 'recurring'>('movements');
+  useSyncRecurring();
   return (
     <Screen title={es.expenses.tab}>
-      <ExpenseList />
+      <Chips label={es.recurring.view} options={VIEWS} value={view} onChange={setView} />
+      {view === 'movements' ? <ExpenseList /> : <RecurringList />}
     </Screen>
   );
 }

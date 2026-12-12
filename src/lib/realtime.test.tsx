@@ -173,3 +173,20 @@ test('un aviso de transactions o de sus partes relee los gastos, no las categorÃ
   }
   expect(categories).not.toHaveBeenCalled();
 });
+
+test('un aviso de recurring_occurrences relee ocurrencias y gastos, y uno de recurring_expenses solo los fijos', async () => {
+  await open('h1');
+  const occurrences = watch('occurrences');
+  const expenses = watch('expenses');
+  const recurring = watch('recurring');
+  await act(async () => {});
+  for (const m of [occurrences, expenses, recurring]) m.mockClear();
+  await act(async () => { notify({ table: 'recurring_occurrences' }); await jest.advanceTimersByTimeAsync(300); });
+  expect(occurrences).toHaveBeenCalledTimes(1);
+  expect(expenses).toHaveBeenCalledTimes(1);
+  expect(recurring).not.toHaveBeenCalled();
+  occurrences.mockClear(); expenses.mockClear();
+  await act(async () => { notify({ table: 'recurring_expenses' }); await jest.advanceTimersByTimeAsync(300); });
+  expect(recurring).toHaveBeenCalledTimes(1);
+  expect(occurrences).not.toHaveBeenCalled();
+});

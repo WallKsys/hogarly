@@ -62,7 +62,7 @@ export async function planSplit(tx: Tx, householdId: string, split: Split): Prom
   return { scope: split.scope, basis, parts, visibility };
 }
 
-async function methodOf(tx: Tx, householdId: string, id: string): Promise<Method> {
+export async function methodOf(tx: Tx, householdId: string, id: string): Promise<Method> {
   const [row] = await tx<Method[]>`
     select id, payer_member_id as "payerId", allows_installments as installments, closing_rule as closing, archived_at is not null as archived
       from public.payment_methods where id = ${id} and household_id = ${householdId}`;
@@ -71,7 +71,7 @@ async function methodOf(tx: Tx, householdId: string, id: string): Promise<Method
 }
 
 /** Lo ya guardado de una compra (un reintento): sin escribir nada. */
-async function savedResult(tx: Tx, purchaseId: string): Promise<Out<'createPurchase'> | null> {
+export async function savedResult(tx: Tx, purchaseId: string): Promise<Out<'createPurchase'> | null> {
   const [saved] = await tx<{ version: number; startsOn: LocalDate; endsOn: LocalDate }[]>`
     select p.version, c.starts_on::text as "startsOn", c.ends_on::text as "endsOn"
       from public.purchases p

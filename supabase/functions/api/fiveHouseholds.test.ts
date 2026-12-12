@@ -120,6 +120,16 @@ test('2. Pareja según ingresos: entra con 0 % y reparten 65/35', async () => {
     id: crypto.randomUUID(), purchasedOn: todayIn(TZ, NOW), methodId: efectivo, amount: 2000, refundOf: compra,
   });
   expect(await seenBy(4, reintegro)).toEqual([{ payer: m4, visibility: 'open', shares: { [m3]: -1300, [m4]: -700 } }]);
+
+  // Un fijo de 100,00 que se confirma solo el día de hoy sigue el reparto 65/35 vigente del hogar.
+  const today = todayIn(TZ, NOW);
+  const { recurringId } = await call<{ recurringId: string }>(4, 'saveRecurring', {
+    id: crypto.randomUUID(), concept: 'Internet', methodId: efectivo, estimated: 10000, autoConfirm: true, split: { scope: 'common' },
+    categoryId: await look(4, async (tx) => (await tx`select id from public.categories order by name limit 1`)[0]!.id as string),
+    dateRule: { kind: 'day_of_month', day: Number(today.slice(8)) }, startsOn: today,
+  });
+  const [fijo] = await look(4, (tx) => tx`select id from public.recurring_occurrences where recurring_id = ${recurringId} and status = 'confirmed'`);
+  expect(await seenBy(4, fijo!.id as string)).toEqual([{ payer: m4, visibility: 'open', shares: { [m3]: 6500, [m4]: 3500 } }]);
 });
 
 test('3. Tres roommates: una privada y cada una paga con su medio', async () => {
