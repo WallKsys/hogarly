@@ -58,7 +58,7 @@ test('arriba aparecen los pagos que esperan mi confirmación', async () => {
   }]);
   await open();
   expect(await screen.findByText(es.payments.line('Beto', 'Ana', 'ARS 50,00'))).toBeTruthy();
-  expect(screen.getByRole('button', { name: es.payments.confirm })).toBeTruthy();
+  expect(screen.getByRole('button', { name: es.payments.confirm(null) })).toBeTruthy();
 });
 
 test('el bloque muestra el neto de lo que veo', async () => {

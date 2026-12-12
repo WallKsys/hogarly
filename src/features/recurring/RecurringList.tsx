@@ -67,12 +67,10 @@ export function RecurringList() {
         const fijo = byId.get(o.recurringId)!;
         return (
           <Card key={o.id}>
-            <Group>
-              <Row
-                label={fijo.concept} detail={`${es.recurring.expected} ${formatDate(o.expectedOn)}`} amount={money(o.estimatedMinor)}
-                leading={mark(fijo)} onPress={() => router.push(`/fijo/${fijo.id}`)}
-              />
-            </Group>
+            <Row
+              label={fijo.concept} detail={`${es.recurring.expected} ${formatDate(o.expectedOn)}`} amount={money(o.estimatedMinor)}
+              leading={mark(fijo)} onPress={() => router.push(`/fijo/${fijo.id}`)}
+            />
             <PendingActions
               fijo={fijo} canSkip={mine(fijo)} asking={asking === o.id} busy={skip.isPending}
               onConfirm={() => router.push(`/fijo/confirmar/${o.id}`)} onAsk={() => setAsking(o.id)} onCancel={() => setAsking(null)}

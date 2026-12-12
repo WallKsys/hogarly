@@ -41,6 +41,12 @@ beforeEach(() => {
 });
 afterEach(async () => { for (let i = 0; i < 50; i++) await Promise.resolve(); });
 
+// El saldo es el título del bloque y, abajo, el número.
+const heading = async (title: string, amount?: string) => {
+  expect(await screen.findByRole('header', { name: title })).toBeTruthy();
+  if (amount) expect(screen.getAllByText(amount).length).toBeGreaterThan(0);
+};
+
 test('un gasto, un reintegro y un pago suman el total que se muestra', async () => {
   jest.mocked(fetchDetail).mockResolvedValue([
     line({ amountMinor: 10000 }),
@@ -48,15 +54,18 @@ test('un gasto, un reintegro y un pago suman el total que se muestra', async () 
     line({ kind: 'payment', purchaseId: null, paymentId: 'pay1', concept: null, amountMinor: -3000 }),
   ]);
   await open();
-  expect(await screen.findByText(es.balances.detailTotalOwes('Beto', 'ARS 45,00'))).toBeTruthy();
+  await heading(es.balances.detailOwesTo('Beto'), 'ARS 45,00');
   expect(screen.getByText(es.balances.payment)).toBeTruthy();
-  expect(screen.getByText(new RegExp(`−ARS 25,00.*${es.balances.refund}`))).toBeTruthy();
+  expect(screen.getByText('−ARS 25,00')).toBeTruthy();
+  expect(screen.getByText(new RegExp(es.balances.refund))).toBeTruthy();
+  expect(screen.getByRole('header', { name: es.balances.sources })).toBeTruthy();
+  expect(screen.getByRole('button', { name: es.nav.back })).toBeTruthy();
 });
 
 test('lo que Beto le debe a Ana se lee al revés', async () => {
   jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: -10000 })]);
   await open();
-  expect(await screen.findByText(es.balances.detailTotalOwed('Beto', 'ARS 100,00'))).toBeTruthy();
+  await heading(es.balances.detailOwedBy('Beto'), 'ARS 100,00');
 });
 
 test('en cero dice que están al día', async () => {
@@ -71,7 +80,7 @@ test('un pago pendiente va aparte y no cambia el total', async () => {
     line({ kind: 'payment', purchaseId: null, paymentId: 'pay1', concept: null, amountMinor: -10000, pending: true }),
   ]);
   await open();
-  expect(await screen.findByText(es.balances.detailTotalOwes('Beto', 'ARS 100,00'))).toBeTruthy();
+  await heading(es.balances.detailOwesTo('Beto'), 'ARS 100,00');
   expect(screen.getByText(es.balances.pendingTitle)).toBeTruthy();
 });
 
@@ -97,7 +106,7 @@ test('un gasto que no se puede ver no se nombra ni se abre', async () => {
 test('para alguien a cargo el total se lee con los dos nombres', async () => {
   jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: 5000 })]);
   await open('m-fondo');
-  expect(await screen.findByText(es.balances.owes('Fondo', 'Beto', 'ARS 50,00'))).toBeTruthy();
+  await heading(es.balances.owesThird('Fondo', 'Beto'), 'ARS 50,00');
 });
 
 test('si la lectura falla se puede reintentar', async () => {
@@ -111,7 +120,7 @@ test('el nombre de un ex miembro sale de la lista de quienes ya no están', asyn
   jest.mocked(fetchMembers).mockResolvedValue({ name: 'Casa', basis: 'equal', splitVersion: 1, members: [member('m-ana', 'Ana', { userId: 'u1' })] } as never);
   jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: 2000 })]);
   await open();
-  expect(await screen.findByText(es.balances.detailTotalOwes('Beto (ex)', 'ARS 20,00'))).toBeTruthy();
+  await heading(es.balances.detailOwesTo('Beto (ex)'), 'ARS 20,00');
 });
 
 // Va al final: navegar deja la ruta abierta para las pruebas que siguen.
@@ -129,7 +138,7 @@ test('si debo, ofrece registrar un pago con lo que debo', async () => {
   jest.mocked(registerPayment).mockResolvedValue({ paymentId: 'x', version: 1, status: 'pending' });
   jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: 10000 })]);
   await open();
-  await screen.findByText(es.balances.detailTotalOwes('Beto', 'ARS 100,00'));
+  await heading(es.balances.detailOwesTo('Beto'));
   expect(screen.queryByRole('button', { name: es.payments.received })).toBeNull();
   await press(es.payments.register);
   expect(screen.getByLabelText(es.payments.amount).props.value).toBe('100,00');
@@ -143,7 +152,7 @@ test('si me deben, ofrece cargar lo que me pagaron', async () => {
   jest.mocked(registerPayment).mockResolvedValue({ paymentId: 'x', version: 1, status: 'confirmed' });
   jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: -10000 })]);
   await open();
-  await screen.findByText(es.balances.detailTotalOwed('Beto', 'ARS 100,00'));
+  await heading(es.balances.detailOwedBy('Beto'));
   expect(screen.queryByRole('button', { name: es.payments.register })).toBeNull();
   await press(es.payments.received);
   await press(es.payments.save);
@@ -166,14 +175,14 @@ test('quien no es parte ni responsable no ve los botones', async () => {
   } as never);
   jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: 10000 })]);
   await open();
-  await screen.findByText(es.balances.owes('Ana', 'Beto', 'ARS 100,00'));
+  await heading(es.balances.owesThird('Ana', 'Beto'));
   expect(screen.queryByRole('button', { name: es.payments.register })).toBeNull();
 });
 
 test('el responsable carga lo que cobró quien tiene a cargo', async () => {
   jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: -10000 })]);
   await open('m-fondo');
-  await screen.findByText(es.balances.owes('Beto', 'Fondo', 'ARS 100,00'));
+  await heading(es.balances.owesThird('Beto', 'Fondo'));
   expect(screen.getByRole('button', { name: es.payments.receivedFor('Fondo') })).toBeTruthy();
 });
 

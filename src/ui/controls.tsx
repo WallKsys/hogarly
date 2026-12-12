@@ -6,6 +6,9 @@ import { es } from '@/i18n/es';
 import { Icon } from '@/ui/Icon';
 import { makeStyles, useTheme } from '@/ui/theme';
 
+/** Dónde está una fila: adentro de un `Group` o de una `Card` no dibuja su propia tarjeta. */
+const Container = createContext<'group' | 'card' | null>(null);
+
 type ScreenProps = {
   title?: string;
   /** Flecha para volver: las pantallas interiores. */
@@ -60,10 +63,15 @@ export function Centered({ children }: { children: ReactNode }) {
   return <View style={styles.centered}>{children}</View>;
 }
 
-/** Un bloque blanco que agrupa. */
+/** Un bloque que agrupa; adentro de un `Group` es un renglón más. */
 export function Card({ children }: { children: ReactNode }) {
   const styles = useStyles();
-  return <View style={styles.card}>{children}</View>;
+  const grouped = use(Container) === 'group';
+  return (
+    <View style={grouped ? styles.groupedCard : styles.card}>
+      <Container value="card">{children}</Container>
+    </View>
+  );
 }
 
 /** El nombre de la app, grande, donde todavía no hay hogar. */
@@ -123,8 +131,6 @@ export function LinkButton({ label, onPress, disabled = false }: { label: string
   );
 }
 
-/** Adentro de un `Group` las filas no llevan su propia tarjeta. */
-const InGroup = createContext(false);
 
 /** Una tarjeta que agrupa filas, separadas por una línea. */
 export function Group({ title, children }: { title?: string; children: ReactNode }) {
@@ -133,9 +139,9 @@ export function Group({ title, children }: { title?: string; children: ReactNode
     <View style={styles.field}>
       {title !== undefined && <Text accessibilityRole="header" style={styles.label}>{title}</Text>}
       <View style={styles.group}>
-        <InGroup value>
+        <Container value="group">
           {Children.toArray(children).map((child, index) => <View key={index} style={index > 0 && styles.divider}>{child}</View>)}
-        </InGroup>
+        </Container>
       </View>
     </View>
   );
@@ -150,6 +156,12 @@ export function Circle({ children }: { children: ReactNode }) {
 export function Initial({ name }: { name: string }) {
   const styles = useStyles();
   return <Circle><Text maxFontSizeMultiplier={1.3} style={styles.initial}>{name.trim().charAt(0).toUpperCase()}</Text></Circle>;
+}
+
+function useRowStyle() {
+  const styles = useStyles();
+  const container = use(Container);
+  return container === 'group' ? styles.groupedRow : container === 'card' ? styles.cardRow : styles.row;
 }
 
 type RowContent = { label: string; detail?: string; leading?: ReactNode; /** El importe, a la derecha. */ amount?: string; /** A favor. */ positive?: boolean };
@@ -172,9 +184,9 @@ function RowBody({ label, detail, leading, amount, positive }: RowContent) {
 export function Row({ action, name, onPress, ...content }: RowContent & { action?: string; name?: string; onPress: () => void }) {
   const styles = useStyles();
   const { colors } = useTheme();
-  const grouped = use(InGroup);
+  const bare = useRowStyle();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={name ?? content.label} onPress={onPress} style={grouped ? styles.groupedRow : styles.row}>
+    <Pressable accessibilityRole="button" accessibilityLabel={name ?? content.label} onPress={onPress} style={bare}>
       <RowBody {...content} />
       {action ? <Text style={styles.linkText}>{action}</Text> : <Icon name="chevron-right" color={colors.muted} />}
     </Pressable>
@@ -202,9 +214,9 @@ export function CheckRow({ label, checked, onToggle }: { label: string; checked:
 /** Una fila que solo informa. */
 export function InfoRow(content: RowContent) {
   const styles = useStyles();
-  const grouped = use(InGroup);
+  const bare = useRowStyle();
   return (
-    <View style={grouped ? styles.groupedRow : styles.row}>
+    <View style={bare}>
       <RowBody {...content} />
     </View>
   );
@@ -410,6 +422,8 @@ const useStyles = makeStyles((c) => ({
   linkText: { color: c.accent, fontSize: 16, fontWeight: '700' },
   row: { minHeight: 48, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, backgroundColor: c.card, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 12, elevation: 1, shadowOpacity: 0.07, shadowRadius: 10, shadowOffset: { width: 0, height: 2 } },
   groupedRow: { minHeight: 56, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12 },
+  cardRow: { minHeight: 48, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
+  groupedCard: { padding: 14, gap: 10 },
   group: { backgroundColor: c.card, borderRadius: 18, overflow: 'hidden', elevation: 1, shadowOpacity: 0.07, shadowRadius: 10, shadowOffset: { width: 0, height: 2 } },
   divider: { borderTopWidth: 1, borderTopColor: c.line },
   circle: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.soft, alignItems: 'center', justifyContent: 'center' },
