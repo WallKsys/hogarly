@@ -1,17 +1,45 @@
+import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
-import { es } from '@/i18n/es';
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { es } from '@/i18n/es';
+import { Icon } from '@/ui/Icon';
+import { makeStyles, useTheme } from '@/ui/theme';
 
-const COLORS = { ink: '#111', soft: '#555', line: '#c9c9c9', brand: '#1f5f4a', error: '#b3261e' };
+type ScreenProps = {
+  title?: string;
+  /** Flecha para volver: las pantallas interiores. */
+  back?: boolean;
+  /** El bloque de color (`Hero`): va a todo el ancho y el contenido lo monta. */
+  hero?: ReactNode;
+  children?: ReactNode;
+};
 
-export function Screen({ title, children }: { title?: string; children: ReactNode }) {
+const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
+export function Screen({ title, back = false, hero, children }: ScreenProps) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={[styles.safe, hero ? styles.safeHero : null]} {...(hero ? { edges: ['top', 'left', 'right'] as const } : {})}>
       <KeyboardAvoidingView behavior="padding" style={styles.fill}>
-        <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
-          {title && <Text accessibilityRole="header" style={styles.title}>{title}</Text>}
-          {children}
+        <ScrollView style={styles.scroll} contentContainerStyle={hero ? styles.withHero : styles.screen} keyboardShouldPersistTaps="handled">
+          {hero}
+          {hero ? <View style={styles.sheet}>{children}</View> : (
+            <>
+              {(back || title !== undefined) && (
+                <View style={styles.header}>
+                  {back && (
+                    <Pressable accessibilityRole="button" accessibilityLabel={es.nav.back} onPress={goBack} style={styles.back}>
+                      <Icon name="arrow-left" size={24} color={colors.text} />
+                    </Pressable>
+                  )}
+                  {title !== undefined && <Text accessibilityRole="header" style={styles.title}>{title}</Text>}
+                </View>
+              )}
+              {children}
+            </>
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -19,22 +47,33 @@ export function Screen({ title, children }: { title?: string; children: ReactNod
 }
 
 export function Spinner() {
-  return <ActivityIndicator color={COLORS.brand} size="large" />;
+  const { colors } = useTheme();
+  return <ActivityIndicator color={colors.accent} size="large" />;
+}
+
+/** Un bloque blanco que agrupa. */
+export function Card({ children }: { children: ReactNode }) {
+  const styles = useStyles();
+  return <View style={styles.card}>{children}</View>;
 }
 
 export function Help({ children }: { children: ReactNode }) {
+  const styles = useStyles();
   return <Text style={styles.help}>{children}</Text>;
 }
 
 export function Label({ children }: { children: ReactNode }) {
+  const styles = useStyles();
   return <Text style={styles.label}>{children}</Text>;
 }
 
 export function ErrorText({ children }: { children: ReactNode }) {
+  const styles = useStyles();
   return children ? <Text accessibilityRole="alert" style={styles.error}>{children}</Text> : null;
 }
 
 export function Button({ label, onPress, disabled = false }: { label: string; onPress: () => void; disabled?: boolean }) {
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="button"
@@ -49,6 +88,7 @@ export function Button({ label, onPress, disabled = false }: { label: string; on
 }
 
 export function LinkButton({ label, onPress, disabled = false }: { label: string; onPress: () => void; disabled?: boolean }) {
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="button"
@@ -64,19 +104,23 @@ export function LinkButton({ label, onPress, disabled = false }: { label: string
 
 /** Una fila con flecha abre algo. */
 export function Row({ label, detail, onPress }: { label: string; detail?: string; onPress: () => void }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.row}>
       <View style={styles.fill}>
         <Text style={styles.rowLabel}>{label}</Text>
         {detail && <Text style={styles.help}>{detail}</Text>}
       </View>
-      <Text style={styles.help}>›</Text>
+      <Icon name="chevron-right" color={colors.muted} />
     </Pressable>
   );
 }
 
 /** Se marca o desmarca ahí mismo. */
 export function CheckRow({ label, checked, onToggle }: { label: string; checked: boolean; onToggle: () => void }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   return (
     <Pressable
       accessibilityRole="checkbox"
@@ -86,13 +130,14 @@ export function CheckRow({ label, checked, onToggle }: { label: string; checked:
       style={styles.row}
     >
       <Text style={[styles.rowLabel, styles.fill]}>{label}</Text>
-      <Text style={styles.rowLabel}>{checked ? '✓' : '–'}</Text>
+      <Icon name={checked ? 'checkbox-marked' : 'checkbox-blank-outline'} size={24} color={checked ? colors.accent : colors.muted} />
     </Pressable>
   );
 }
 
 /** Una fila que solo informa. */
 export function InfoRow({ label, detail }: { label: string; detail?: string }) {
+  const styles = useStyles();
   return (
     <View style={styles.row}>
       <View style={styles.fill}>
@@ -108,10 +153,12 @@ type FieldProps = { label: string; error?: string } & Pick<
 >;
 
 export function Field({ label, error, ...input }: FieldProps) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   return (
     <View style={styles.field}>
       <Label>{label}</Label>
-      <TextInput accessibilityLabel={label} style={styles.input} {...input} />
+      <TextInput accessibilityLabel={label} style={styles.input} placeholderTextColor={colors.muted} {...input} />
       <ErrorText>{error}</ErrorText>
     </View>
   );
@@ -130,6 +177,7 @@ export function Chips<T extends string | number>({ label, options, value, onChan
   value: T | null;
   onChange: (value: T) => void;
 }) {
+  const styles = useStyles();
   return (
     <View style={styles.field}>
       <Label>{label}</Label>
@@ -153,26 +201,33 @@ export function Chips<T extends string | number>({ label, options, value, onChan
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#fff' },
+const useStyles = makeStyles((c) => ({
+  safe: { flex: 1, backgroundColor: c.bg },
+  safeHero: { backgroundColor: c.hero },
   fill: { flex: 1 },
-  screen: { padding: 24, gap: 20, flexGrow: 1 },
-  title: { fontSize: 26, fontWeight: '700', color: COLORS.ink },
-  help: { fontSize: 14, color: COLORS.soft },
-  label: { fontSize: 14, fontWeight: '600', color: COLORS.ink },
-  error: { fontSize: 14, color: COLORS.error },
+  scroll: { flex: 1, backgroundColor: c.bg },
+  screen: { padding: 16, gap: 14, flexGrow: 1 },
+  withHero: { flexGrow: 1 },
+  sheet: { flexGrow: 1, marginTop: -22, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: c.bg, padding: 16, gap: 14 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  back: { minHeight: 48, minWidth: 48, justifyContent: 'center', alignItems: 'center', marginLeft: -12 },
+  title: { flex: 1, fontSize: 22, fontWeight: '700', color: c.text },
+  card: { backgroundColor: c.card, borderRadius: 18, padding: 14, gap: 10, elevation: 1, shadowOpacity: 0.07, shadowRadius: 10, shadowOffset: { width: 0, height: 2 } },
+  help: { fontSize: 14, color: c.muted },
+  label: { fontSize: 14, fontWeight: '700', color: c.text },
+  error: { fontSize: 14, color: c.error },
   field: { gap: 6 },
-  input: { minHeight: 48, borderWidth: 1, borderColor: COLORS.line, borderRadius: 12, paddingHorizontal: 12, fontSize: 16, color: COLORS.ink },
-  button: { minHeight: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.brand },
+  input: { minHeight: 48, borderWidth: 1, borderColor: c.line, borderRadius: 14, paddingHorizontal: 14, fontSize: 16, color: c.text, backgroundColor: c.card },
+  button: { minHeight: 48, paddingHorizontal: 14, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accent },
   disabled: { opacity: 0.5 },
-  buttonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  buttonText: { color: c.onAccent, fontSize: 16, fontWeight: '700', textAlign: 'center' },
   link: { minHeight: 48, justifyContent: 'center' },
-  linkText: { color: COLORS.brand, fontSize: 16, fontWeight: '600' },
-  row: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  rowLabel: { fontSize: 16, color: COLORS.ink },
+  linkText: { color: c.accent, fontSize: 16, fontWeight: '700' },
+  row: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: c.card, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 12, elevation: 1, shadowOpacity: 0.07, shadowRadius: 10, shadowOffset: { width: 0, height: 2 } },
+  rowLabel: { fontSize: 16, color: c.text },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { minHeight: 48, minWidth: 48, paddingHorizontal: 14, borderRadius: 24, borderWidth: 1, borderColor: COLORS.line, alignItems: 'center', justifyContent: 'center' },
-  chipSelected: { backgroundColor: COLORS.brand, borderColor: COLORS.brand },
-  chipText: { fontSize: 15, color: COLORS.ink },
-  chipTextSelected: { color: '#fff' },
-});
+  chip: { minHeight: 48, minWidth: 48, paddingHorizontal: 14, borderRadius: 24, borderWidth: 1, borderColor: c.line, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center' },
+  chipSelected: { backgroundColor: c.accent, borderColor: c.accent },
+  chipText: { fontSize: 15, color: c.text },
+  chipTextSelected: { color: c.onAccent },
+}));
