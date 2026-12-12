@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { SignOutButton } from '@/features/auth/SignOutButton';
 import { useMembers } from '@/features/members/useMembers';
 import { es } from '@/i18n/es';
+import { AppVersion } from '@/ui/AppVersion';
 import { Row, Screen } from '@/ui/controls';
 
 export default function Settings() {
@@ -18,6 +19,7 @@ export default function Settings() {
       <Row label={es.categories.title} onPress={() => router.push('/configuracion/categorias')} />
       <Row label={es.leave.title} onPress={() => router.push('/configuracion/salir')} />
       <SignOutButton />
+      <AppVersion />
     </Screen>
   );
 }
