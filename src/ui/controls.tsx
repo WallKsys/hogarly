@@ -340,7 +340,7 @@ export function BigFigure({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.card}>
       <Text style={styles.help}>{label}</Text>
-      <Text style={styles.figure}>{value}</Text>
+      <Text maxFontSizeMultiplier={1.3} style={styles.figure}>{value}</Text>
     </View>
   );
 }

@@ -191,7 +191,7 @@ export const es = {
     edit: 'Editar',
     delete: 'Borrar',
     confirmDelete: 'Sí, borrar',
-    createdBy: (name: string) => `Cargó ${name}`,
+    createdByLabel: 'Cargado por',
     installment: 'Cuota',
     scope: 'Qué cuotas',
     scopeThis: 'Solo esta cuota',

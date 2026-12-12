@@ -9,13 +9,16 @@ import {
 } from '@/features/expenses/api';
 import { EditPurchase } from '@/features/expenses/EditPurchase';
 import { scopeChoices, type EditScope } from '@/features/expenses/scopes';
+import { categoriesKey, fetchCategories } from '@/features/household/categories';
 import { useMembers } from '@/features/members/useMembers';
 import { fetchMethods, methodsKey } from '@/features/payment-methods/api';
 import { es } from '@/i18n/es';
 import { formatDate, formatMoney } from '@/i18n/format';
 import { errorText } from '@/lib/api';
-import { Button, Chips, ErrorText, Help, InfoRow, Label, LinkButton } from '@/ui/controls';
+import { CategoryMark } from '@/ui/CategoryMark';
+import { BigFigure, Button, Chips, Circle, ErrorText, Group, Help, InfoRow, Initial, LinkButton } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
+import { useTheme } from '@/ui/theme';
 import { useSave } from '@/ui/useSave';
 
 const scopeLabel: Record<EditScope, string> = { this: es.expenses.scopeThis, following: es.expenses.scopeFollowing, all: es.expenses.scopeAll };
@@ -31,6 +34,9 @@ export function ExpenseDetail({ purchaseId, onDone }: { purchaseId: string; onDo
   const refundOfId = list.data?.[0]?.refundOfId ?? null;
   const original = useQuery({ queryKey: expenseKey(userId, refundOfId), queryFn: () => fetchPurchase(refundOfId!), enabled: refundOfId !== null });
   const methods = useQuery({ queryKey: methodsKey(userId), queryFn: fetchMethods });
+  // Solo para el ícono: sin ellas la fila se ve igual, con la inicial.
+  const categories = useQuery({ queryKey: categoriesKey(userId), queryFn: fetchCategories });
+  const { colors } = useTheme();
   const info = useQuery({ queryKey: householdInfoKey(userId), queryFn: fetchHouseholdInfo });
   const [mode, setMode] = useState<'view' | 'edit' | 'delete'>('view');
   const [picked, setPicked] = useState<number | null>(null);
@@ -95,13 +101,10 @@ export function ExpenseDetail({ purchaseId, onDone }: { purchaseId: string; onDo
       </>
     );
   }
+  const category = categories.data?.find((c) => c.id === first.categoryId) ?? { name: first.categoryName };
   return (
     <>
-      <InfoRow label={first.concept ?? first.categoryName} detail={`${first.categoryName} · ${first.methodName}`} />
-      {first.isRefund && refundOfId !== null && (original.data?.length
-        ? <LinkButton label={es.expenses.refundOf(original.data[0]!.concept ?? original.data[0]!.categoryName)} onPress={() => router.push(`/gasto/${refundOfId}`)} />
-        : original.data ? <Help>{es.expenses.refundOfHidden}</Help> : null)}
-      <InfoRow label={es.expenses.createdBy(nameOf(first.createdById))} detail={`${es.expenses.paidBy}: ${nameOf(first.paidById)} · ${formatDate(first.purchasedOn)}${first.visibility === 'private' ? ` · ${es.expenses.private}` : ''}`} />
+      <BigFigure label={first.concept ?? first.categoryName} value={money(selected.amountMinor)} />
       {expenses.length > 1 && (
         <Chips
           label={es.expenses.installment}
@@ -110,19 +113,35 @@ export function ExpenseDetail({ purchaseId, onDone }: { purchaseId: string; onDo
           onChange={setPicked}
         />
       )}
-      <InfoRow label={money(selected.amountMinor)} detail={selected.shares.map((s) => `${nameOf(s.memberId)} ${money(s.amountMinor)}`).join(' · ')} />
+      {first.isRefund && refundOfId !== null && (original.data?.length
+        ? <LinkButton label={es.expenses.refundOf(original.data[0]!.concept ?? original.data[0]!.categoryName)} onPress={() => router.push(`/gasto/${refundOfId}`)} />
+        : original.data ? <Help>{es.expenses.refundOfHidden}</Help> : null)}
+      <Group>
+        <InfoRow label={first.categoryName} detail={es.expenses.category} leading={<Circle><CategoryMark category={category} color={colors.accent} /></Circle>} />
+        <InfoRow label={first.methodName} detail={es.expenses.method} />
+        <InfoRow label={formatDate(first.purchasedOn)} detail={es.expenses.date} />
+        <InfoRow label={nameOf(first.createdById)} detail={es.expenses.createdByLabel} />
+        <InfoRow label={nameOf(first.paidById)} detail={es.expenses.paidBy} />
+        {first.visibility === 'private' && <InfoRow label={es.expenses.private} />}
+      </Group>
+      <Group title={es.expenses.split}>
+        {selected.shares.map((s) => (
+          <InfoRow key={s.memberId} label={nameOf(s.memberId)} leading={<Initial name={nameOf(s.memberId)} />} amount={money(s.amountMinor)} />
+        ))}
+      </Group>
       {!first.isRefund && refundList.length > 0 && (
         <>
-          <Label>{es.expenses.refunds}</Label>
-          {refundList.map((e) => <InfoRow key={e.id} label={e.concept ?? e.categoryName} detail={`${money(e.amountMinor)} · ${formatDate(e.purchasedOn)}`} />)}
+          <Group title={es.expenses.refunds}>
+            {refundList.map((e) => <InfoRow key={e.id} label={e.concept ?? e.categoryName} detail={formatDate(e.purchasedOn)} amount={money(e.amountMinor)} />)}
+          </Group>
           <Help>{es.expenses.refundedTotal(money(refundedMinor))}</Help>
           {refundExceeds(cost, refundList.map((e) => -e.amountMinor), 0) && <Help>{es.expenses.refundsExceed}</Help>}
         </>
       )}
+      {canEdit && <Button label={es.expenses.edit} onPress={() => setMode('edit')} />}
       {!first.isRefund && <LinkButton label={es.expenses.registerRefund} onPress={() => router.push(`/carga?refundOf=${purchaseId}`)} />}
       {canEdit && (
         <>
-          <Button label={es.expenses.edit} onPress={() => setMode('edit')} />
           {hasStatements && (
             <LinkButton
               label={first.shifted ? es.expenses.moveBack : es.expenses.moveNext} disabled={move.isPending}

@@ -122,10 +122,15 @@ describe('la lista', () => {
 });
 
 describe('el detalle', () => {
-  test('muestra autor, reparto en plata y las cuotas', async () => {
+  test('muestra el monto grande, los datos en filas, el reparto en plata y las cuotas', async () => {
     await openDetail();
-    expect(await screen.findByText(es.expenses.createdBy('Ana'))).toBeTruthy();
-    expect(screen.getByText(/Ana ARS 16,67/)).toBeTruthy();
+    expect(await screen.findByText(es.expenses.createdByLabel)).toBeTruthy();
+    expect(screen.getByText('ARS 33,33')).toBeTruthy();
+    expect(screen.getByText(es.expenses.category)).toBeTruthy();
+    expect(screen.getByText(es.expenses.method)).toBeTruthy();
+    expect(screen.getByRole('header', { name: es.expenses.split })).toBeTruthy();
+    expect(screen.getByText('ARS 16,67')).toBeTruthy();
+    expect(screen.getByText('Beto')).toBeTruthy();
     expect(screen.getByRole('radio', { name: '1/3' })).toBeTruthy();
     expect(screen.getByRole('radio', { name: '3/3' })).toBeTruthy();
   });
@@ -133,7 +138,7 @@ describe('el detalle', () => {
   test('un miembro común no ve Editar ni Borrar de lo que cargó otro (y sí un administrador lo común)', async () => {
     asMe('u3');
     await openDetail();
-    await screen.findByText(es.expenses.createdBy('Ana'));
+    await screen.findByText(es.expenses.createdByLabel);
     expect(screen.queryByRole('button', { name: es.expenses.edit })).toBeNull();
     expect(screen.queryByRole('button', { name: es.expenses.delete })).toBeNull();
   });
