@@ -82,6 +82,12 @@ export function Label({ children }: { children: ReactNode }) {
   return <Text style={styles.label}>{children}</Text>;
 }
 
+/** El título de una sección. */
+export function SectionTitle({ children }: { children: ReactNode }) {
+  const styles = useStyles();
+  return <Text accessibilityRole="header" style={styles.label}>{children}</Text>;
+}
+
 export function ErrorText({ children }: { children: ReactNode }) {
   const styles = useStyles();
   return children ? <Text accessibilityRole="alert" style={styles.error}>{children}</Text> : null;

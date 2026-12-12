@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { canEditExpense } from '@/domain/permissions';
 import { useSession } from '@/features/auth/SessionProvider';
 import { cyclesKey, fetchCycles, fetchHouseholdInfo, householdInfoKey } from '@/features/expenses/api';
@@ -12,8 +12,11 @@ import { ruleText } from '@/features/recurring/ruleText';
 import { es } from '@/i18n/es';
 import { formatDate, formatMoney } from '@/i18n/format';
 import { errorText } from '@/lib/api';
-import { Button, ErrorText, Help, Label, LinkButton, Row } from '@/ui/controls';
+import { categoriesKey, fetchCategories } from '@/features/household/categories';
+import { CategoryMark } from '@/ui/CategoryMark';
+import { Button, Card, Circle, Empty, ErrorText, Group, Help, InfoRow, LinkButton, Row, SectionTitle } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
+import { useTheme } from '@/ui/theme';
 import { useSave } from '@/ui/useSave';
 
 /** Los fijos: lo que toca confirmar este período y todos los que hay. */
@@ -32,6 +35,9 @@ export function RecurringList() {
   });
   const pendingQuery = useQuery({ queryKey: occurrencesKey(userId, 'pending'), queryFn: fetchPendingOccurrences });
   const [asking, setAsking] = useState<string | null>(null);
+  // Solo para el ícono: sin ellas la fila se ve igual, con la inicial.
+  const categories = useQuery({ queryKey: categoriesKey(userId), queryFn: fetchCategories });
+  const { colors } = useTheme();
   const skip = useSave((id: string) => skipOccurrence({ occurrenceId: id }), () => setAsking(null));
 
   if (!info.data || !recurring.data || !members.data || !pendingQuery.data) {
@@ -49,42 +55,61 @@ export function RecurringList() {
   const open = pendingQuery.data.filter((o) => byId.has(o.recurringId));
   const closed = list.filter((o) => o.status !== 'pending' && byId.has(o.recurringId));
 
+  const mark = (fijo: Recurring) => (
+    <Circle><CategoryMark category={categories.data?.find((c) => c.id === fijo.categoryId) ?? { name: fijo.categoryName }} color={colors.accent} /></Circle>
+  );
+
   return (
     <>
-      <Label>{es.recurring.toConfirm}</Label>
-      {open.length === 0 && <Help>{es.recurring.nothingToConfirm}</Help>}
+      <SectionTitle>{es.recurring.toConfirm}</SectionTitle>
+      {open.length === 0 && <Empty>{es.recurring.nothingToConfirm}</Empty>}
       {open.map((o) => {
         const fijo = byId.get(o.recurringId)!;
         return (
-          <Fragment key={o.id}>
-            <Row
-              label={fijo.concept} detail={`${money(o.estimatedMinor)} · ${es.recurring.expected} ${formatDate(o.expectedOn)}`}
-              onPress={() => router.push(`/fijo/${fijo.id}`)}
-            />
+          <Card key={o.id}>
+            <Group>
+              <Row
+                label={fijo.concept} detail={`${es.recurring.expected} ${formatDate(o.expectedOn)}`} amount={money(o.estimatedMinor)}
+                leading={mark(fijo)} onPress={() => router.push(`/fijo/${fijo.id}`)}
+              />
+            </Group>
             <PendingActions
               fijo={fijo} canSkip={mine(fijo)} asking={asking === o.id} busy={skip.isPending}
               onConfirm={() => router.push(`/fijo/confirmar/${o.id}`)} onAsk={() => setAsking(o.id)} onCancel={() => setAsking(null)}
               onSkip={() => skip.mutate(o.id)}
             />
-          </Fragment>
+          </Card>
         );
       })}
       <ErrorText>{errorText(skip.error)}</ErrorText>
-      {closed.map((o) => {
-        const fijo = byId.get(o.recurringId)!;
-        const status = o.status === 'confirmed' ? es.recurring.confirmed : es.recurring.skipped;
-        return <Row key={o.id} label={fijo.concept} detail={`${status} · ${money(o.estimatedMinor)}`} onPress={() => router.push(`/fijo/${fijo.id}`)} />;
-      })}
+      {closed.length > 0 && (
+        <Group>
+          {closed.map((o) => {
+            const fijo = byId.get(o.recurringId)!;
+            const status = o.status === 'confirmed' ? es.recurring.confirmed : es.recurring.skipped;
+            return (
+              <Row
+                key={o.id} label={fijo.concept} detail={status} amount={money(o.estimatedMinor)} leading={mark(fijo)}
+                onPress={() => router.push(`/fijo/${fijo.id}`)}
+              />
+            );
+          })}
+        </Group>
+      )}
 
-      <Label>{es.recurring.all}</Label>
-      {recurring.data.length === 0 && <Help>{es.recurring.none}</Help>}
-      {recurring.data.map((r) => (
-        <Row
-          key={r.id} label={r.concept} onPress={() => router.push(`/fijo/${r.id}`)}
-          detail={[money(r.estimatedMinor), ruleText(r.dateRule), r.autoConfirm ? es.recurring.auto : null, r.visibility === 'private' ? es.recurring.private : null]
-            .filter(Boolean).join(' · ')}
-        />
-      ))}
+      {recurring.data.length === 0 ? (
+        <Group title={es.recurring.all}><InfoRow label={es.recurring.none} /></Group>
+      ) : (
+        <Group title={es.recurring.all}>
+          {recurring.data.map((r) => (
+            <Row
+              key={r.id} label={r.concept} onPress={() => router.push(`/fijo/${r.id}`)} amount={money(r.estimatedMinor)} leading={mark(r)}
+              detail={[ruleText(r.dateRule), r.autoConfirm ? es.recurring.auto : null, r.visibility === 'private' ? es.recurring.private : null]
+                .filter(Boolean).join(' · ')}
+            />
+          ))}
+        </Group>
+      )}
       <Button label={es.recurring.add} onPress={() => router.push('/fijo/nuevo')} />
     </>
   );

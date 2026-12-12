@@ -89,6 +89,15 @@ describe('Fijos: para confirmar', () => {
     expect(await screen.findByText('PANTALLA CONFIRMAR')).toBeTruthy();
   });
 
+  test('cada pendiente trae su importe aparte y sus acciones', async () => {
+    await openFijos();
+    expect((await screen.findAllByText('ARS 1.000,00')).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: es.recurring.confirm })).toBeTruthy();
+    expect(screen.getByRole('button', { name: es.recurring.skip })).toBeTruthy();
+    expect(screen.getByRole('header', { name: es.recurring.toConfirm })).toBeTruthy();
+    expect(screen.getByRole('header', { name: es.recurring.all })).toBeTruthy();
+  });
+
   test('saltear pregunta primero y después llama a la operación', async () => {
     await openFijos();
     await press(es.recurring.skip);
