@@ -37,13 +37,9 @@ export function PurchaseForm({ title, onDone, refundOf }: { title: string; onDon
       onChange={setMode}
     />
   );
-  if (mode === 'purchase') return <NewPurchase title={title} top={top} onDone={onDone} />;
-  return (
-    <Screen back title={title}>
-      {top}
-      <RefundForm onDone={onDone} {...(refundOf && { refundOf })} />
-    </Screen>
-  );
+  return mode === 'purchase'
+    ? <NewPurchase title={title} top={top} onDone={onDone} />
+    : <RefundForm title={title} top={top} onDone={onDone} {...(refundOf && { refundOf })} />;
 }
 
 type PurchaseProps = { title: string; top: ReactNode; onDone: () => void };

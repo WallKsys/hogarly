@@ -6,7 +6,8 @@ import { ChoiceList, Label, Row } from '@/ui/controls';
 import { Sheet } from '@/ui/Sheet';
 
 /** Con qué se paga. La tarjeta adicional se elige en la misma hoja. */
-export function MethodPicker({ methods, persons, method, card, onChange }: {
+export function MethodPicker({ label = es.expenses.paidWith, methods, persons, method, card, onChange }: {
+  label?: string;
   methods: Method[];
   persons: Member[];
   method: Method;
@@ -19,8 +20,8 @@ export function MethodPicker({ methods, persons, method, card, onChange }: {
   const chosen = card ? `${method.name} · ${cardName(card)}` : method.name;
   return (
     <>
-      <Row label={es.expenses.paidWith} detail={chosen} name={`${es.expenses.paidWith}: ${chosen}`} action={es.expenses.change} onPress={() => setOpen(true)} />
-      <Sheet title={es.expenses.paidWith} visible={open} onClose={close}>
+      <Row label={label} detail={chosen} name={`${label}: ${chosen}`} action={es.expenses.change} onPress={() => setOpen(true)} />
+      <Sheet title={label} visible={open} onClose={close}>
         <ChoiceList
           label={es.expenses.method}
           options={methods.map((m) => ({ value: m.id, label: m.name }))}

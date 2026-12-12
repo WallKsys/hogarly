@@ -318,9 +318,9 @@ describe('reintegro', () => {
 
   test('en modo Reintegro no hay cuotas, aunque el medio las permita', async () => {
     await asRefund();
-    await choose('Visa');
+    await pick(es.expenses.method, 'Visa');
     expect(await screen.findByLabelText(es.expenses.amount)).toBeTruthy();
-    expect(screen.queryByLabelText(es.expenses.installments)).toBeNull();
+    expect(screen.queryByRole('button', { name: new RegExp(`^${es.expenses.installments}:`) })).toBeNull();
   });
 
   test('sin vincular: pide categoría y reparto y manda el monto en positivo, sin refundOf', async () => {
@@ -335,6 +335,7 @@ describe('reintegro', () => {
 
   test('buscar la compra: sin escribir se ven las recientes; escribiendo, las que coinciden aunque sean viejas', async () => {
     await asRefund();
+    await openRow(es.expenses.original);
     expect(await screen.findByRole('radio', { name: /Heladera/ })).toBeTruthy();
     await type(es.expenses.searchOriginal, 'verd');
     expect(await screen.findByRole('radio', { name: /Verdulería de verano/ })).toBeTruthy();
@@ -345,6 +346,7 @@ describe('reintegro', () => {
   test('sin coincidencias dice que no la encontró', async () => {
     jest.mocked(fetchLinkable).mockResolvedValue([]);
     await asRefund();
+    await openRow(es.expenses.original);
     await type(es.expenses.searchOriginal, 'zzz');
     expect(await screen.findByText(es.expenses.noMatch)).toBeTruthy();
   });
@@ -420,10 +422,15 @@ describe('reintegro: elegir la compra de la lista', () => {
   test('vinculado: no pide categoría ni reparto, trae el medio de la original y manda refundOf', async () => {
     await asRefund();
     await type(es.expenses.amount, '40');
+    await openRow(es.expenses.original);
     await type(es.expenses.searchOriginal, 'verd');
     const r = await screen.findByRole('radio', { name: /Verdulería · / });
     fireEvent.press(r);
     expect(await screen.findByText(es.expenses.copies)).toBeTruthy();
+    // La hoja se cierra y la fila dice cuál quedó.
+    expect(screen.queryByLabelText(es.expenses.searchOriginal)).toBeNull();
+    expect(screen.getByRole('button', { name: `${es.expenses.original}: Verdulería` })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: new RegExp(`^${es.expenses.split}:`) })).toBeNull();
     expect(screen.queryByRole('radio', { name: es.expenses.partial })).toBeNull();
     await waitFor(() => expect(screen.getByRole('button', { name: es.expenses.save })).toBeEnabled());
     await save();
