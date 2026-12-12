@@ -199,3 +199,35 @@ describe('una cola por persona', () => {
     expect(store.getItems()).toEqual([]);
   });
 });
+
+describe('al abrir y al cerrar sesión', () => {
+  test('guardar un gasto antes de que termine de leerse lo guardado no pisa lo que había', async () => {
+    const offline = open(jest.fn().mockRejectedValue(noSignal()));
+    await offline.submit(entry(1));
+
+    const send = okSend();
+    const store = open(send);
+    const loading = store.load();
+    const submitted = store.submit(entry(2));
+    await loading;
+    expect(await submitted).toEqual({ kind: 'sent', output: OUTPUT });
+    expect(sentIds(send)).toEqual([id(1), id(2)]);
+    expect(store.getItems()).toEqual([]);
+  });
+
+  test('clear con un envío en curso no deja nada guardado cuando el envío termina', async () => {
+    let finish: (value: unknown) => void = () => {};
+    const send: Send = jest.fn().mockRejectedValueOnce(noSignal()).mockRejectedValueOnce(noSignal())
+      .mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    const store = open(send);
+    await store.submit(entry(1));
+    await store.submit(entry(2));
+    const flushing = store.flush();
+    while (send.mock.calls.length < 3) await Promise.resolve(); // el envío ya salió
+    await store.clear();
+    finish(OUTPUT);
+    await flushing;
+    expect(store.getItems()).toEqual([]);
+    expect(await AsyncStorage.getItem('hogarly-outbox:u1')).toBeNull();
+  });
+});

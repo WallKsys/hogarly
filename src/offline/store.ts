@@ -26,6 +26,10 @@ export function createOutboxStore({ userId, send, now }: {
   const errors = new Map<string, ApiError>();
   let running: Promise<void> | null = null;
   let again = false;
+  /** Mientras se lee lo guardado nada se agrega ni se envía: se pisaría lo que había. */
+  let ready: Promise<void> = Promise.resolve();
+  /** Sube al borrar todo: lo que estaba en vuelo no vuelve a guardar nada. */
+  let generation = 0;
 
   async function set(next: OutboxItem[]) {
     items = next;
@@ -35,12 +39,15 @@ export function createOutboxStore({ userId, send, now }: {
 
   /** Un recorrido: el primero en espera, hasta que no quede ninguno o falte la señal. */
   async function pass() {
+    const current = generation;
     for (let item = nextWaiting(items); item; item = nextWaiting(items)) {
       try {
         const input = item.offline ? { ...item.input, offline: true } : item.input;
         sent.set(item.id, await send({ ...item, input }));
+        if (current !== generation) return;
         await set(remove(items, item.id));
       } catch (error) {
+        if (current !== generation) return;
         const failure = failureOf(error);
         // Lo que el servidor contestó (a diferencia de la falta de señal) se le muestra a quien está cargando.
         if (!failure.noSignal) errors.set(item.id, error instanceof ApiError ? error : new ApiError('unexpected'));
@@ -62,7 +69,8 @@ export function createOutboxStore({ userId, send, now }: {
     } while (again);
   }
 
-  function flush(): Promise<void> {
+  async function flush(): Promise<void> {
+    await ready;
     if (running) {
       again = true; // algo se agregó mientras se enviaba: otro recorrido al terminar
       return running;
@@ -77,14 +85,18 @@ export function createOutboxStore({ userId, send, now }: {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
     },
-    async load() {
-      items = await loadOutbox(userId);
-      listeners.forEach((listener) => listener());
+    load() {
+      ready = (async () => {
+        items = await loadOutbox(userId);
+        listeners.forEach((listener) => listener());
+      })();
+      return ready;
     },
     flush,
     async submit(entry: Entry): Promise<SubmitResult> {
       const id = entry.input.id;
       errors.delete(id);
+      await ready;
       await set(enqueue(items, entry, now()));
       await flush();
       const item = items.find((i) => i.id === id);
@@ -98,9 +110,10 @@ export function createOutboxStore({ userId, send, now }: {
       if (item.status === 'waiting' && !item.offline) await set(markOffline(items, id));
       return { kind: 'queued' };
     },
-    async retry(id: string) { await set(retryItem(items, id)); },
-    async discard(id: string) { await set(remove(items, id)); },
+    async retry(id: string) { await ready; await set(retryItem(items, id)); },
+    async discard(id: string) { await ready; await set(remove(items, id)); },
     async clear() {
+      generation += 1;
       items = [];
       await clearOutbox(userId);
       listeners.forEach((listener) => listener());
