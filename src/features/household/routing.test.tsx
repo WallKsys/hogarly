@@ -1,4 +1,4 @@
-import { AppState } from 'react-native';
+import { AppState, StyleSheet } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
@@ -315,7 +315,7 @@ test('si quita a los demás con un porcentaje a medias, queda sola y se crea en 
 test('desde el inicio se llega a la configuración', async () => {
   householdId.mockResolvedValue('h1');
   await open();
-  await press(es.settings.title);
+  await fireEvent.press(await screen.findByLabelText(es.settings.title));
   expect(await screen.findByRole('button', { name: es.settings.profile })).toBeTruthy();
 });
 
@@ -435,8 +435,18 @@ test('entrar a una pantalla no pide dos veces lo mismo', async () => {
   });
   jest.mocked(fetchMethods).mockResolvedValue([]);
   await open();
-  await press(es.settings.title);
+  await fireEvent.press(await screen.findByLabelText(es.settings.title));
   await press(es.methods.title);
   await screen.findByRole('button', { name: es.methods.add });
   expect(fetchMethods).toHaveBeenCalledTimes(1);
+});
+
+test('un nombre de hogar largo deja el engranaje a la vista', async () => {
+  householdId.mockResolvedValue('h1');
+  const name = 'La casa de la familia en el barrio norte';
+  jest.mocked(fetchHouseholdSummary).mockResolvedValue({ name, cycle: { startsOn: '2026-11-25', endsOn: '2026-12-24' }, members: [] });
+  await open();
+  const title = await screen.findByRole('header', { name });
+  expect(StyleSheet.flatten(title.props.style)).toMatchObject({ flexShrink: 1 });
+  expect(screen.getByLabelText(es.settings.title)).toBeTruthy();
 });

@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { Text } from 'react-native';
 import { useSession } from '@/features/auth/SessionProvider';
 import { SignOutButton } from '@/features/auth/SignOutButton';
 import { fetchHouseholdSummary } from '@/features/household/api';
@@ -9,7 +8,8 @@ import { useMembers } from '@/features/members/useMembers';
 import { useMyHousehold } from '@/features/household/useMyHousehold';
 import { es } from '@/i18n/es';
 import { formatDate } from '@/i18n/format';
-import { Button, ErrorText, Help, Label, Row, Screen } from '@/ui/controls';
+import { Button, ErrorText, Help, InfoRow, Label, Screen } from '@/ui/controls';
+import { Hero, HeroAction } from '@/ui/Hero';
 
 export default function Home() {
   const router = useRouter();
@@ -23,8 +23,17 @@ export default function Home() {
     enabled: householdId !== null,
   });
 
+  const cycle = summary.data?.cycle;
   return (
-    <Screen title={summary.data?.name ?? es.appName}>
+    <Screen
+      hero={(
+        <Hero
+          title={summary.data?.name ?? es.appName}
+          {...(cycle && { caption: `${formatDate(cycle.startsOn)} – ${formatDate(cycle.endsOn)}` })}
+          action={<HeroAction icon="cog-outline" label={es.settings.title} onPress={() => router.push('/configuracion')} />}
+        />
+      )}
+    >
       <OutboxBanner />
       {isAdmin && <Help>{es.home.administers}</Help>}
       {summary.isError && !summary.data && (
@@ -35,13 +44,10 @@ export default function Home() {
       )}
       {summary.data && (
         <>
-          <Label>{es.home.period}</Label>
-          <Help>{`${formatDate(summary.data.cycle.startsOn)} – ${formatDate(summary.data.cycle.endsOn)}`}</Help>
           <Label>{es.home.members}</Label>
-          {summary.data.members.map((member) => <Text key={member.id}>{member.display_name}</Text>)}
+          {summary.data.members.map((member) => <InfoRow key={member.id} label={member.display_name} />)}
         </>
       )}
-      <Row label={es.settings.title} onPress={() => router.push('/configuracion')} />
       <SignOutButton />
     </Screen>
   );

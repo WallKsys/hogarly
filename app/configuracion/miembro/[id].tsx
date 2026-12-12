@@ -97,7 +97,7 @@ export default function MemberScreen() {
   const { query, me, isAdmin } = useMembers();
   const member = query.data?.members.find((m) => m.id === id);
   return (
-    <Screen title={member?.name ?? es.members.title}>
+    <Screen back title={member?.name ?? es.members.title}>
       {query.data && me && member && isAdmin ? (
         <MemberForm key={member.id} member={member} household={query.data} me={me} />
       ) : query.data ? (

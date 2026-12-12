@@ -14,7 +14,7 @@ export default function MethodsScreen() {
   const { query, me, isAdmin } = useMembers();
   const methods = useQuery({ queryKey: methodsKey(userId), queryFn: fetchMethods });
   if (!query.data || !me || !methods.data) {
-    return <Screen title={es.methods.title}><QueryStatus query={query.data ? methods : query} /></Screen>;
+    return <Screen back title={es.methods.title}><QueryStatus query={query.data ? methods : query} /></Screen>;
   }
   const { members } = query.data;
   const payer = (id: string | null) => es.methods.paidBy(members.find((m) => m.id === id)?.name ?? es.methods.whoLoads);
@@ -23,7 +23,7 @@ export default function MethodsScreen() {
     return mine.length > 0 ? `${payer(method.payerId)} · ${es.methods.yourCards(mine)}` : payer(method.payerId);
   };
   return (
-    <Screen title={es.methods.title}>
+    <Screen back title={es.methods.title}>
       {methods.data.map((method) =>
         canManage(method.payerId, me, members) ? (
           <Row key={method.id} label={method.name} detail={detail(method)} onPress={() => router.push(`/configuracion/medio/${method.id}`)} />

@@ -96,7 +96,7 @@ export default function LeaveScreen() {
   const { query, me } = useMembers();
   const alone = query.data?.members.filter((m) => m.userId !== null).length === 1;
   return (
-    <Screen title={es.leave.title}>
+    <Screen back title={es.leave.title}>
       {!query.data || !me ? <QueryStatus query={query} />
         : alone ? <DeleteHousehold household={query.data} me={me} />
         : <Leave household={query.data} me={me} />}

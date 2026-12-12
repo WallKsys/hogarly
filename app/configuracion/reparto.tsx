@@ -102,7 +102,7 @@ function Settlement() {
 export default function SplitScreen() {
   const { query, isAdmin } = useMembers();
   return (
-    <Screen title={es.split.title}>
+    <Screen back title={es.split.title}>
       {!query.data ? <QueryStatus query={query} />
         : !isAdmin ? <Help>{es.members.unavailable}</Help>
         : (

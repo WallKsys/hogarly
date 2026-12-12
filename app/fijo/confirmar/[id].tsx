@@ -6,7 +6,7 @@ import { Screen } from '@/ui/controls';
 export default function ConfirmarFijo() {
   const { id } = useLocalSearchParams<{ id: string }>();
   return (
-    <Screen title={es.recurring.confirmTitle}>
+    <Screen back title={es.recurring.confirmTitle}>
       <ConfirmOccurrence occurrenceId={id} onDone={() => (router.canGoBack() ? router.back() : router.replace('/gastos'))} />
     </Screen>
   );

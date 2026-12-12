@@ -1,8 +1,9 @@
 import { useIsFocused } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import type { ReactNode } from 'react';
-import { Text, View } from 'react-native';
-import { makeStyles } from '@/ui/theme';
+import { Pressable, Text, View } from 'react-native';
+import { Icon, type IconName } from '@/ui/Icon';
+import { makeStyles, useTheme } from '@/ui/theme';
 
 /** El bloque de color de arriba. Va en `Screen hero`. */
 export function Hero({ title, caption, action }: { title: string; caption?: string; action?: ReactNode }) {
@@ -21,9 +22,21 @@ export function Hero({ title, caption, action }: { title: string; caption?: stri
   );
 }
 
+/** Un botón de ícono sobre el bloque (el engranaje). */
+export function HeroAction({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.action}>
+      <Icon name={icon} size={24} color={colors.onHero} />
+    </Pressable>
+  );
+}
+
 const useStyles = makeStyles((c) => ({
   hero: { backgroundColor: c.hero, paddingHorizontal: 18, paddingTop: 12, paddingBottom: 42, gap: 4 },
   top: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12 },
   title: { flex: 1, flexShrink: 1, fontSize: 22, fontWeight: '700', color: c.onHero },
   caption: { fontSize: 14, color: c.onHero },
+  action: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
 }));

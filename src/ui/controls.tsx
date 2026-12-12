@@ -51,10 +51,22 @@ export function Spinner() {
   return <ActivityIndicator color={colors.accent} size="large" />;
 }
 
+/** El contenido al medio de la pantalla. */
+export function Centered({ children }: { children: ReactNode }) {
+  const styles = useStyles();
+  return <View style={styles.centered}>{children}</View>;
+}
+
 /** Un bloque blanco que agrupa. */
 export function Card({ children }: { children: ReactNode }) {
   const styles = useStyles();
   return <View style={styles.card}>{children}</View>;
+}
+
+/** El nombre de la app, grande, donde todavía no hay hogar. */
+export function Brand({ children }: { children: ReactNode }) {
+  const styles = useStyles();
+  return <Text accessibilityRole="header" style={styles.brand}>{children}</Text>;
 }
 
 export function Help({ children }: { children: ReactNode }) {
@@ -72,12 +84,12 @@ export function ErrorText({ children }: { children: ReactNode }) {
   return children ? <Text accessibilityRole="alert" style={styles.error}>{children}</Text> : null;
 }
 
-export function Button({ label, onPress, disabled = false }: { label: string; onPress: () => void; disabled?: boolean }) {
+export function Button({ label, onPress, disabled = false, busy }: { label: string; onPress: () => void; disabled?: boolean; busy?: boolean }) {
   const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled }}
+      accessibilityState={{ disabled, ...(busy !== undefined && { busy }) }}
       disabled={disabled}
       onPress={onPress}
       style={[styles.button, disabled && styles.disabled]}
@@ -213,6 +225,8 @@ const useStyles = makeStyles((c) => ({
   back: { minHeight: 48, minWidth: 48, justifyContent: 'center', alignItems: 'center', marginLeft: -12 },
   title: { flex: 1, fontSize: 22, fontWeight: '700', color: c.text },
   card: { backgroundColor: c.card, borderRadius: 18, padding: 14, gap: 10, elevation: 1, shadowOpacity: 0.07, shadowRadius: 10, shadowOffset: { width: 0, height: 2 } },
+  brand: { fontSize: 32, fontWeight: '700', color: c.accent },
+  centered: { flex: 1, justifyContent: 'center', gap: 16 },
   help: { fontSize: 14, color: c.muted },
   label: { fontSize: 14, fontWeight: '700', color: c.text },
   error: { fontSize: 14, color: c.error },

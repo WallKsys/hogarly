@@ -1,27 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { router, Tabs } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { Tabs } from 'expo-router';
 import { useSession } from '@/features/auth/SessionProvider';
 import { fetchSettlement, settlementKey } from '@/features/household/settlement';
 import { es } from '@/i18n/es';
 import { Icon, type IconName } from '@/ui/Icon';
-import { makeStyles, useTheme } from '@/ui/theme';
+import { LoadButton } from '@/ui/LoadButton';
+import { useTheme } from '@/ui/theme';
 
 const icon = (name: IconName) => ({ color }: { color: unknown }) => <Icon name={name} color={color as string} />;
-
-/** El botón destacado: cargar no es una pestaña, abre la carga. */
-function LoadButton() {
-  const styles = useStyles();
-  const { colors } = useTheme();
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={es.nav.load} onPress={() => router.push('/carga')} style={styles.slot}>
-      <View style={styles.pill}>
-        <Icon name="plus" size={20} color={colors.onAccent} />
-        <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={styles.label}>{es.nav.load}</Text>
-      </View>
-    </Pressable>
-  );
-}
 
 export default function TabsLayout() {
   const { userId } = useSession();
@@ -43,9 +29,3 @@ export default function TabsLayout() {
     </Tabs>
   );
 }
-
-const useStyles = makeStyles((c) => ({
-  slot: { flex: 1.3, alignItems: 'center', justifyContent: 'center' },
-  pill: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 14, borderRadius: 18, backgroundColor: c.accent },
-  label: { fontSize: 14, fontWeight: '700', color: c.onAccent },
-}));

@@ -303,7 +303,6 @@ export const es = {
   home: {
     administers: 'Administrás este hogar.',
     tab: 'Inicio',
-    period: 'Período en curso',
     members: 'Miembros',
     signOut: 'Cerrar sesión',
     signOutFailed: 'No pudimos cerrar la sesión. Probá de nuevo.',

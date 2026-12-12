@@ -5,7 +5,7 @@ import { Screen } from '@/ui/controls';
 
 export default function NuevoFijo() {
   return (
-    <Screen title={es.recurring.add}>
+    <Screen back title={es.recurring.add}>
       <RecurringForm onDone={() => (router.canGoBack() ? router.back() : router.replace('/gastos'))} />
     </Screen>
   );

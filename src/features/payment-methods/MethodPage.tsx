@@ -14,8 +14,8 @@ import { QueryStatus } from '@/ui/QueryStatus';
 type Base = { members: Member[]; me: Member; today: LocalDate };
 type Page = Base & { method: Method };
 
-const pending = (query: UseQueryResult) => <Screen title={es.methods.title}><QueryStatus query={query} /></Screen>;
-const unavailable = <Screen title={es.methods.title}><Help>{es.members.unavailable}</Help></Screen>;
+const pending = (query: UseQueryResult) => <Screen back title={es.methods.title}><QueryStatus query={query} /></Screen>;
+const unavailable = <Screen back title={es.methods.title}><Help>{es.members.unavailable}</Help></Screen>;
 
 /** Lo que necesita cualquier pantalla de medios: quién es quién y la fecha de hoy. */
 function BaseLoader({ children }: { children: (base: Base) => ReactNode }) {
@@ -43,7 +43,7 @@ export function MethodPage({ title, children }: { title?: string; children: (pag
     <BaseLoader>
       {(base) => (
         <MethodLoader base={base}>
-          {(page) => <Screen title={title ?? page.method.name}>{children(page)}</Screen>}
+          {(page) => <Screen back title={title ?? page.method.name}>{children(page)}</Screen>}
         </MethodLoader>
       )}
     </BaseLoader>
@@ -52,5 +52,5 @@ export function MethodPage({ title, children }: { title?: string; children: (pag
 
 /** Crear un medio no depende de la lista de medios. */
 export function NewMethodPage({ children }: { children: (base: Base) => ReactNode }) {
-  return <BaseLoader>{(base) => <Screen title={es.methods.newTitle}>{children(base)}</Screen>}</BaseLoader>;
+  return <BaseLoader>{(base) => <Screen back title={es.methods.newTitle}>{children(base)}</Screen>}</BaseLoader>;
 }

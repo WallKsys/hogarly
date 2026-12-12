@@ -34,7 +34,7 @@ export default function PeriodScreen() {
   const { query, isAdmin } = useMembers();
   const settings = useQuery({ queryKey: periodKey(userId), queryFn: fetchPeriodSettings });
   return (
-    <Screen title={es.settings.period}>
+    <Screen back title={es.settings.period}>
       {!query.data ? <QueryStatus query={query} />
         : !isAdmin ? <Help>{es.members.unavailable}</Help>
         : settings.data ? <PeriodForm settings={settings.data} />
