@@ -42,10 +42,10 @@ export default function CategoriesScreen() {
   const categories = useQuery({ queryKey: categoriesKey(userId), queryFn: fetchCategories });
   const [editing, setEditing] = useState<string | null>(null);
   if (!query.data || !categories.data) {
-    return <Screen title={es.categories.title}><QueryStatus query={query.data ? categories : query} /></Screen>;
+    return <Screen back title={es.categories.title}><QueryStatus query={query.data ? categories : query} /></Screen>;
   }
   return (
-    <Screen title={es.categories.title}>
+    <Screen back title={es.categories.title}>
       {categories.data.map((category) =>
         !isAdmin ? <InfoRow key={category.id} label={category.name} />
           : editing === category.id ? <EditCategory key={category.id} category={category} onClose={() => setEditing(null)} />

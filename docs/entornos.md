@@ -291,3 +291,26 @@ Para probar, A y B necesitan una deuda entre ellos (B le debe a A). "Sin app" es
 | 12 | A: con "sin app" debiéndole a A, Saldos → "sin app" → "Me pagaron" | Nace "Confirmado" y el saldo baja, sin pedirle nada a B | Pasó |
 
 Hecha el 2026-12-12 en los celulares, contra el remoto, con las migraciones 000023 y 000024 aplicadas, `api` vuelta a subir y el APK `hogarly-fase-4-entrega-2b`. Pasaron las 12 pruebas.
+
+## Rediseño, entrega 1 (estilo base): cómo probarla
+
+Pide un APK nuevo (`hogarly-rediseno-3.apk`): suma librerías nativas, el ícono y la pantalla de arranque. Instalarlo **en los dos celulares, encima del anterior** (sin desinstalar). El APK viejo deja de recibir actualizaciones a distancia.
+
+Antes de instalar, en un celular: modo avión, cargar un gasto y dejarlo en "Sin enviar".
+
+| # | Caso | Qué tiene que pasar | Resultado |
+|---|---|---|---|
+| 1 | Instalar encima | Abre con la misma cuenta y el mismo hogar | |
+| 2 | El gasto cargado sin señal | Sigue en "Sin enviar" y sale al recuperar la señal | |
+| 3 | Celular en claro | Inicio, Gastos, Cargar, Saldos, un detalle, Configuración: verde y tarjetas, todo se lee | |
+| 4 | Celular en oscuro | Las mismas, en oscuro; ningún texto negro sobre fondo oscuro, al escribir se ve el cursor, y no hay destellos blancos al cambiar de pantalla | |
+| 5 | Cambiar el modo con la app abierta | La app cambia sola, también la barra de botones de Android (si no, cerrar y abrir) | |
+| 6 | Ir a Inicio y volver a otra pestaña | La hora y la batería se leen en las dos | |
+| 7 | Letra del celular al máximo | Inicio y la barra de abajo se ven enteros, y el botón Cargar no toca el borde | |
+| 8 | Pantallas interiores | La flecha de arriba vuelve a la anterior | |
+| 9 | Hogar sin "Dividir gastos y saldos" | La barra no tiene Saldos | |
+| 10 | Cargar un gasto | Pide los mismos toques que antes | |
+| 11 | Ingreso (cerrar sesión y entrar) | La pantalla de ingreso se ve con el estilo nuevo y entra | |
+| 12 | Ícono en el celular | La H con techo, sobre verde; entera dentro del círculo, y se llama Hogarly | |
+| 13 | Abrir la app cerrada, en claro y en oscuro | Pantalla verde con el ícono al centro, sin destello blanco, y después la app | |
+| 14 | Abrir la app sin señal | La pantalla verde se va y se ve el aviso con "Reintentar" | |

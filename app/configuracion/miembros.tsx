@@ -22,10 +22,10 @@ export default function MembersScreen() {
   const add = useSave(addUnconnectedMember, () => setName(''));
   const fund = useSave(enableFund);
   const members = query.data?.members;
-  if (!members || !me) return <Screen title={es.members.title}><QueryStatus query={query} /></Screen>;
+  if (!members || !me) return <Screen back title={es.members.title}><QueryStatus query={query} /></Screen>;
 
   return (
-    <Screen title={es.members.title}>
+    <Screen back title={es.members.title}>
       {members.map((member) =>
         isAdmin ? (
           <Row key={member.id} label={member.name} detail={detail(member, members)} onPress={() => router.push(`/configuracion/miembro/${member.id}`)} />

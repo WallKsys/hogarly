@@ -9,7 +9,7 @@ export default function Saldo() {
   const { otherId, member } = useLocalSearchParams<{ otherId: string; member?: string }>();
   const { me, query } = useMembers();
   return (
-    <Screen title={es.balances.tab}>
+    <Screen back title={es.balances.tab}>
       {me ? <PairDetail memberId={member ?? me.id} otherId={otherId} /> : <QueryStatus query={query} />}
       <LinkButton label={es.expenses.back} onPress={() => (router.canGoBack() ? router.back() : router.replace('/saldos'))} />
     </Screen>

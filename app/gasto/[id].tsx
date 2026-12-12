@@ -6,7 +6,7 @@ import { Screen } from '@/ui/controls';
 export default function Gasto() {
   const { id } = useLocalSearchParams<{ id: string }>();
   return (
-    <Screen title={es.expenses.tab}>
+    <Screen back title={es.expenses.tab}>
       <ExpenseDetail purchaseId={id} onDone={() => (router.canGoBack() ? router.back() : router.replace('/gastos'))} />
     </Screen>
   );

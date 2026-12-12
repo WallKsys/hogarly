@@ -80,7 +80,7 @@ function Sent() {
 export default function InvitationsScreen() {
   const { query, isAdmin } = useMembers();
   return (
-    <Screen title={es.invitations.title}>
+    <Screen back title={es.invitations.title}>
       {!query.data ? <QueryStatus query={query} />
         : !isAdmin ? <Help>{es.members.unavailable}</Help>
         : (

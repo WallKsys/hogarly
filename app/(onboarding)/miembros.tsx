@@ -33,7 +33,7 @@ export default function MembersStep() {
     update({ others: [...form.others, { id: Math.random().toString(36), name: '', participates: true, percentText: '0' }] });
 
   return (
-    <Screen title={es.onboarding.membersTitle}>
+    <Screen back title={es.onboarding.membersTitle}>
       <Help>{es.onboarding.membersHelp}</Help>
       {form.others.map((other) => (
         <View key={other.id}>

@@ -6,7 +6,7 @@ import { Screen } from '@/ui/controls';
 export default function CargaScreen() {
   const { refundOf } = useLocalSearchParams<{ refundOf?: string }>();
   return (
-    <Screen title={es.expenses.add}>
+    <Screen back title={es.expenses.add}>
       <PurchaseForm onDone={() => (router.canGoBack() ? router.back() : router.replace('/'))} {...(refundOf && { refundOf })} />
     </Screen>
   );

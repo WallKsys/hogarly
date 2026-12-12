@@ -296,10 +296,13 @@ export const es = {
     back: 'Volver',
     needsSignal: 'No hay señal. Los pagos necesitan conexión: probá de nuevo cuando vuelva.',
   },
+  nav: {
+    back: 'Atrás',
+    load: 'Cargar',
+  },
   home: {
     administers: 'Administrás este hogar.',
     tab: 'Inicio',
-    period: 'Período en curso',
     members: 'Miembros',
     signOut: 'Cerrar sesión',
     signOutFailed: 'No pudimos cerrar la sesión. Probá de nuevo.',

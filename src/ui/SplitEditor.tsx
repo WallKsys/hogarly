@@ -1,8 +1,9 @@
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 import { parsePercent, type SplitBasis } from '@/domain/split';
 import { es } from '@/i18n/es';
 import { splitMessage } from '@/i18n/format';
 import { Button, CheckRow, Chips, ErrorText } from '@/ui/controls';
+import { makeStyles } from '@/ui/theme';
 
 export type SplitRow = { id: string; label: string; participates: boolean; percentText: string };
 
@@ -29,6 +30,7 @@ export function rowValue(basis: SplitBasis, row: Pick<SplitRow, 'participates' |
 }
 
 export function SplitEditor({ basis, rows, busy = false, continueLabel, onBasisChange, onRowChange, onContinue }: Props) {
+  const styles = useStyles();
   const values = rows.map((row) => rowValue(basis, row)).filter((value) => value !== null);
   const message = values.length < rows.length ? es.split.invalid : splitMessage(basis, values);
 
@@ -63,9 +65,9 @@ export function SplitEditor({ basis, rows, busy = false, continueLabel, onBasisC
   );
 }
 
-const styles = StyleSheet.create({
-  editor: { gap: 16 },
-  row: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  name: { fontSize: 16, color: '#111' },
-  percent: { minWidth: 80, minHeight: 48, borderWidth: 1, borderColor: '#c9c9c9', borderRadius: 12, paddingHorizontal: 12, fontSize: 16, color: '#111', textAlign: 'right' },
-});
+const useStyles = makeStyles((c) => ({
+  editor: { gap: 14 },
+  row: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, backgroundColor: c.card, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 8 },
+  name: { flex: 1, fontSize: 16, color: c.text },
+  percent: { minWidth: 80, minHeight: 48, borderWidth: 1, borderColor: c.line, borderRadius: 14, paddingHorizontal: 12, fontSize: 16, color: c.text, textAlign: 'right' },
+}));

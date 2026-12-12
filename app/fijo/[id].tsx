@@ -6,7 +6,7 @@ import { Screen } from '@/ui/controls';
 export default function Fijo() {
   const { id } = useLocalSearchParams<{ id: string }>();
   return (
-    <Screen title={es.recurring.tab}>
+    <Screen back title={es.recurring.tab}>
       <RecurringDetail id={id} onDone={() => (router.canGoBack() ? router.back() : router.replace('/gastos'))} />
     </Screen>
   );

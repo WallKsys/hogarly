@@ -1,0 +1,63 @@
+import { fireEvent, screen } from '@testing-library/react-native';
+import { act } from '@testing-library/react-native';
+import { router } from 'expo-router';
+import { StyleSheet } from 'react-native';
+import { es } from '@/i18n/es';
+import { renderScreen } from '@/test/renderScreen';
+import { Button, Field, Row, Screen } from '@/ui/controls';
+import { Hero } from '@/ui/Hero';
+import { palettes } from '@/ui/theme';
+import { useScheme } from '@/ui/useScheme';
+
+jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/ui/useScheme', () => ({ useScheme: jest.fn(() => 'light') }));
+// Cada barra de estado montada deja su marca: así se ve cuál manda.
+jest.mock('expo-status-bar', () => {
+  const { View } = require('react-native');
+  return { StatusBar: ({ style }: { style: string }) => <View testID={`barra-${style}`} /> };
+});
+
+beforeEach(() => {
+  jest.mocked(useScheme).mockReturnValue('light');
+});
+
+const styleOf = (element: { props: { style?: unknown } }) => StyleSheet.flatten(element.props.style as never) as Record<string, unknown>;
+
+test('la flecha vuelve a la pantalla anterior', async () => {
+  await renderScreen(() => <Screen back title="X" />);
+  await fireEvent.press(screen.getByLabelText(es.nav.back));
+  expect(screen).toHavePathname('/');
+});
+
+test('sin back no hay flecha', async () => {
+  await renderScreen(() => <Screen title="X" />);
+  expect(screen.queryByLabelText(es.nav.back)).toBeNull();
+});
+
+test('en oscuro las pantallas usan la paleta oscura', async () => {
+  jest.mocked(useScheme).mockReturnValue('dark');
+  await renderScreen(() => <Screen title="X" />);
+  expect(styleOf(screen.getByRole('header', { name: 'X' })).color).toBe(palettes.dark.text);
+});
+
+test('el bloque de arriba aclara la barra de estado solo mientras se mira', async () => {
+  await renderScreen(() => <Screen hero={<Hero title="Casa" caption="25 nov" />} />, { otra: () => <Screen title="Otra" /> });
+  expect(screen.getByText('25 nov')).toBeTruthy();
+  expect(screen.getByTestId('barra-light')).toBeTruthy();
+  await act(async () => router.push('/otra' as never));
+  expect(screen.queryByTestId('barra-light', { includeHiddenElements: true })).toBeNull();
+});
+
+test('las filas, los botones y los campos crecen con la letra', async () => {
+  await renderScreen(() => (
+    <Screen>
+      <Row label="Fila" onPress={() => {}} />
+      <Button label="Botón" onPress={() => {}} />
+      <Field label="Campo" value="" onChangeText={() => {}} />
+    </Screen>
+  ));
+  for (const element of [screen.getByRole('button', { name: 'Fila' }), screen.getByRole('button', { name: 'Botón' }), screen.getByLabelText('Campo')]) {
+    expect(styleOf(element).minHeight).toBeGreaterThanOrEqual(48);
+    expect(styleOf(element).height).toBeUndefined();
+  }
+});

@@ -4,7 +4,7 @@ import { Screen } from '@/ui/controls';
 
 export default function NoEnviadosScreen() {
   return (
-    <Screen title={es.outbox.title}>
+    <Screen back title={es.outbox.title}>
       <NoEnviados />
     </Screen>
   );

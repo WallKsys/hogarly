@@ -1,4 +1,4 @@
-import { AppState } from 'react-native';
+import { AppState, StyleSheet } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
@@ -65,6 +65,9 @@ async function open() {
     '(tabs)/_layout': TabsLayout,
     '(tabs)/index': Home,
     '(tabs)/saldos': SaldosTab,
+    '(tabs)/gastos': () => null,
+    '(tabs)/nuevo': () => null,
+    'carga/index': () => null,
     'configuracion/_layout': SettingsLayout,
     'configuracion/index': Settings,
     'configuracion/medios': Medios,
@@ -117,6 +120,18 @@ test('la pestaña Saldos aparece si el hogar divide gastos', async () => {
   expect(await screen.findByText(es.balances.tab)).toBeTruthy();
 });
 
+test('la barra ofrece Cargar al final y abre la carga', async () => {
+  householdId.mockResolvedValue('h1');
+  await open();
+  await screen.findByText(es.balances.tab);
+  const bar = JSON.stringify(screen.toJSON());
+  for (const tab of [es.home.tab, es.expenses.tab, es.balances.tab]) {
+    expect(bar.lastIndexOf(`"${es.nav.load}"`)).toBeGreaterThan(bar.lastIndexOf(`"${tab}"`));
+  }
+  await fireEvent.press(screen.getByRole('button', { name: es.nav.load }));
+  expect(screen).toHavePathname('/carga');
+});
+
 test('con "Dividir gastos y saldos" apagado no hay pestaña Saldos', async () => {
   householdId.mockResolvedValue('h1');
   jest.mocked(fetchSettlement).mockResolvedValue(false);
@@ -124,6 +139,7 @@ test('con "Dividir gastos y saldos" apagado no hay pestaña Saldos', async () =>
   await screen.findByText('Casa de prueba');
   await waitFor(() => expect(fetchSettlement).toHaveBeenCalled());
   expect(screen.queryByText(es.balances.tab)).toBeNull();
+  expect(screen.getByText(es.nav.load)).toBeTruthy();
 });
 
 test('si api responde que ya no hay hogar (lo sacaron), relee el hogar y lleva a la pantalla sin hogar', async () => {
@@ -299,7 +315,7 @@ test('si quita a los demás con un porcentaje a medias, queda sola y se crea en 
 test('desde el inicio se llega a la configuración', async () => {
   householdId.mockResolvedValue('h1');
   await open();
-  await press(es.settings.title);
+  await fireEvent.press(await screen.findByLabelText(es.settings.title));
   expect(await screen.findByRole('button', { name: es.settings.profile })).toBeTruthy();
 });
 
@@ -419,8 +435,32 @@ test('entrar a una pantalla no pide dos veces lo mismo', async () => {
   });
   jest.mocked(fetchMethods).mockResolvedValue([]);
   await open();
-  await press(es.settings.title);
+  await fireEvent.press(await screen.findByLabelText(es.settings.title));
   await press(es.methods.title);
   await screen.findByRole('button', { name: es.methods.add });
   expect(fetchMethods).toHaveBeenCalledTimes(1);
+});
+
+test('un nombre de hogar largo deja el engranaje a la vista', async () => {
+  householdId.mockResolvedValue('h1');
+  const name = 'La casa de la familia en el barrio norte';
+  jest.mocked(fetchHouseholdSummary).mockResolvedValue({ name, cycle: { startsOn: '2026-11-25', endsOn: '2026-12-24' }, members: [] });
+  await open();
+  const title = await screen.findByRole('header', { name });
+  expect(StyleSheet.flatten(title.props.style)).toMatchObject({ flexShrink: 1 });
+  expect(screen.getByLabelText(es.settings.title)).toBeTruthy();
+});
+
+test('la casilla de Cargar es más ancha que las otras, para que la pastilla no se corte', async () => {
+  householdId.mockResolvedValue('h1');
+  await open();
+  await screen.findByText(es.balances.tab);
+  // El ancho lo decide el envoltorio que pone la barra, no el botón.
+  let node = screen.getByRole('button', { name: es.nav.load }).parent;
+  const flexes: unknown[] = [];
+  while (node) {
+    flexes.push((StyleSheet.flatten(node.props.style) as { flex?: number } | undefined)?.flex);
+    node = node.parent;
+  }
+  expect(flexes).toContain(1.3);
 });

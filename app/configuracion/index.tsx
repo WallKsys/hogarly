@@ -9,7 +9,7 @@ export default function Settings() {
   const router = useRouter();
   const { isAdmin } = useMembers();
   return (
-    <Screen title={es.settings.title}>
+    <Screen back title={es.settings.title}>
       <Row label={es.settings.profile} onPress={() => router.push('/configuracion/perfil')} />
       <Row label={es.members.title} onPress={() => router.push('/configuracion/miembros')} />
       {isAdmin && <Row label={es.split.title} onPress={() => router.push('/configuracion/reparto')} />}

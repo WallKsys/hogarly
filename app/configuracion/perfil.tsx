@@ -64,7 +64,7 @@ export default function ProfileScreen() {
     enabled: userId !== null,
   });
   return (
-    <Screen title={es.settings.profile}>
+    <Screen back title={es.settings.profile}>
       {profile.data ? <ProfileForm initial={profile.data} /> : <QueryStatus query={profile} />}
     </Screen>
   );
