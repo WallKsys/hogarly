@@ -269,15 +269,17 @@ Para probar, A y B necesitan una deuda entre ellos (B le debe a A). "Sin app" es
 
 | # | Qué hacer | Qué tiene que pasar | Resultado |
 |---|---|---|---|
-| 1 | B: Saldos → A → "Registrar un pago". Guardar sin cambiar nada | El monto viene con lo que debe; dice "Falta que lo confirmen"; el saldo **no** cambia; en los dos celulares, arriba de Saldos, aparece "Pago de B a A" por confirmar; en el detalle, B ve "Ya hay … por confirmar" | |
-| 2 | B: en ese pago tocar "Editar", cambiar el monto a la mitad y la nota, guardar | Se ve el monto y la nota nuevos en los dos | |
-| 3 | A: tocar "Confirmar" | El saldo baja esa mitad en los dos, sin salir de la pantalla; el pago deja la sección "Pagos" y queda en el detalle como "Confirmado" | |
-| 4 | A: en el detalle, "Deshacer confirmación" | El saldo vuelve a subir y el pago vuelve a "Por confirmar" | |
-| 5 | A: "Rechazar" y escribir por qué | B ve "Rechazado: …" con la nota, arriba de Saldos; A ya no lo ve ahí; el saldo no cambia | |
-| 6 | B: registrar otro pago y tocar "Cancelar el pago" | Pregunta antes; al confirmar, desaparece de los dos | |
-| 7 | A: Saldos → B → "Me pagaron", guardar | Nace "Confirmado" y el saldo baja en los dos al momento | |
-| 8 | B: "Registrar un pago", fecha "Otra" con una de mañana | Dice que la fecha no puede ser futura y "Guardar" queda apagado | |
-| 9 | B en modo avión: registrar un pago y guardar | "No hay señal. Los pagos necesitan conexión…"; no se guarda nada | |
-| 10 | A carga un gasto común en efectivo eligiendo que **pagó "sin app"**. B registra un pago a "sin app" | A (responsable) ve "Confirmar" y al tocarlo baja el saldo de B con "sin app" | |
-| 11 | A: con A debiéndole a "sin app", Saldos → "sin app" → "Registrar un pago" | A **no** ve "Confirmar" en ese pago; B sí, y al tocarlo baja el saldo | |
-| 12 | A: con "sin app" debiéndole a A, Saldos → "sin app" → "Me pagaron" | Nace "Confirmado" y el saldo baja, sin pedirle nada a B | |
+| 1 | B: Saldos → A → "Registrar un pago". Guardar sin cambiar nada | El monto viene con lo que debe; dice "Falta que lo confirmen"; el saldo **no** cambia; en los dos celulares, arriba de Saldos, aparece "Pago de B a A" por confirmar; en el detalle, B ve "Ya hay … por confirmar" | Pasó |
+| 2 | B: en ese pago tocar "Editar", cambiar el monto a la mitad y la nota, guardar | Se ve el monto y la nota nuevos en los dos | Pasó |
+| 3 | A: tocar "Confirmar" | El saldo baja esa mitad en los dos, sin salir de la pantalla; el pago deja la sección "Pagos" y queda en el detalle como "Confirmado" | Pasó |
+| 4 | A: en el detalle, "Deshacer confirmación" | El saldo vuelve a subir y el pago vuelve a "Por confirmar" | Pasó |
+| 5 | A: "Rechazar" y escribir por qué | B ve "Rechazado: …" con la nota, arriba de Saldos; A ya no lo ve ahí; el saldo no cambia | Pasó |
+| 6 | B: registrar otro pago y tocar "Cancelar el pago" | Pregunta antes; al confirmar, desaparece de los dos | Pasó |
+| 7 | A: Saldos → B → "Me pagaron", guardar | Nace "Confirmado" y el saldo baja en los dos al momento | Pasó |
+| 8 | B: "Registrar un pago", fecha "Otra" con una de mañana | Dice que la fecha no puede ser futura y "Guardar" queda apagado | Pasó |
+| 9 | B en modo avión: registrar un pago y guardar | "No hay señal. Los pagos necesitan conexión…"; no se guarda nada | Pasó |
+| 10 | A carga un gasto común en efectivo eligiendo que **pagó "sin app"**. B registra un pago a "sin app" | A (responsable) ve "Confirmar" y al tocarlo baja el saldo de B con "sin app" | Pasó |
+| 11 | A: con A debiéndole a "sin app", Saldos → "sin app" → "Registrar un pago" | A **no** ve "Confirmar" en ese pago; B sí, y al tocarlo baja el saldo | Pasó |
+| 12 | A: con "sin app" debiéndole a A, Saldos → "sin app" → "Me pagaron" | Nace "Confirmado" y el saldo baja, sin pedirle nada a B | Pasó |
+
+Hecha el 2026-12-12 en los celulares, contra el remoto, con las migraciones 000023 y 000024 aplicadas, `api` vuelta a subir y el APK `hogarly-fase-4-entrega-2b`. Pasaron las 12 pruebas.
