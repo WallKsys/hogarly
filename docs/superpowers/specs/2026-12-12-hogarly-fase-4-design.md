@@ -22,7 +22,7 @@ Avisos push (fase 5), importar resúmenes, ingresos. Los reintegros siguen sin i
 
 1. **Saldos (lectura).** Detallada abajo.
 2. **Pagos.** Las seis operaciones (`registerPayment`, `updatePayment`, `cancelPayment`, `confirmPayment`, `rejectPayment`, `undoConfirmation`), el estado en `src/domain` (quién puede cada paso, versión para `stale`), "Registrar un pago", pagos por confirmar en Saldos. Se detalla al llegar.
-3. **Inicio completo.** Gasto común, fijos sin confirmar, lo que queda del tope, tu saldo, próximos tres períodos, últimos movimientos, tarjetas de pagos por confirmar. Se detalla al llegar.
+3. **Inicio completo.** Lo primero que el dueño quiere ver al abrir (2026-12-12): *el resumen de cómo vienen los gastos contra el objetivo (el tope), y poder cargar un gasto o reintegro, o buscar uno*. La **búsqueda de gastos y reintegros no está en el diseño general**: se agrega acá. Gasto común, fijos sin confirmar, lo que queda del tope, tu saldo, próximos tres períodos, últimos movimientos, tarjetas de pagos por confirmar. Se detalla al llegar.
 4. **Análisis.** `category_totals`, `cycle_totals`, `cycle_summary`; barras por categoría y seis períodos contra el tope; "Común" o "Mis gastos". Se detalla al llegar.
 
 ## Entrega 1: Saldos (lectura)
