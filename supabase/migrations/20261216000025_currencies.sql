@@ -64,3 +64,131 @@ returns boolean language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function private.has_live_refunds(uuid) from public, anon, authenticated;
 grant execute on function private.has_live_refunds(uuid) to hogarly_api;
+
+-- ---------------------------------------------------------------------------
+-- Saldos por moneda: las mismas reglas de 000000 y 000022, con la moneda al final y sin compensar una con otra.
+-- ---------------------------------------------------------------------------
+drop function public.my_balances(uuid), public.balance_breakdown(uuid, uuid), public.household_transfers();
+
+create function public.my_balances(p_member uuid default null)
+returns table (other_member_id uuid, owed_minor bigint, currency_code text)
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  me    uuid := coalesce(p_member, private.my_member_id());
+  hh    uuid := private.my_household_id();
+  today date;
+begin
+  if me is null or not (me = any (private.my_payable_ids())) then
+    raise exception 'Sin acceso a ese saldo' using errcode = 'insufficient_privilege';
+  end if;
+  today := private.household_today(hh);
+
+  return query
+  with movements as (
+    select s.member_id as debtor, t.paid_by_member_id as creditor, s.amount_minor as amount, t.currency_code as currency
+      from public.transactions t
+      join public.transaction_shares s on s.transaction_id = t.id
+      join public.billing_cycles c on c.id = t.cycle_id
+     where t.household_id = hh and t.deleted_at is null
+       and c.starts_on <= today
+       and s.member_id <> t.paid_by_member_id
+       and (s.member_id = me or t.paid_by_member_id = me)
+    union all
+    select p.from_member_id, p.to_member_id, -p.amount_minor, p.currency_code
+      from public.settlement_payments p
+     where p.household_id = hh and p.status = 'confirmed'
+       and (p.from_member_id = me or p.to_member_id = me)
+  )
+  select case when m.debtor = me then m.creditor else m.debtor end,
+         sum(case when m.debtor = me then m.amount else -m.amount end)::bigint,
+         m.currency::text
+    from movements m
+   group by 1, m.currency
+  having sum(case when m.debtor = me then m.amount else -m.amount end) <> 0;
+end $$;
+
+create function public.balance_breakdown(p_member uuid, p_other uuid)
+returns table (kind text, purchase_id uuid, payment_id uuid, occurred_on date, concept text, amount_minor bigint,
+               installment_number smallint, installment_count smallint, status text, currency_code text)
+language plpgsql stable security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  hh    uuid := private.my_household_id();
+  today date;
+begin
+  if p_member is null or not (p_member = any (private.my_payable_ids()))
+     or not exists (select 1 from public.household_members m where m.id = p_other and m.household_id = hh) then
+    raise exception 'Sin acceso a ese saldo' using errcode = 'insufficient_privilege';
+  end if;
+  today := private.household_today(hh);
+
+  return query
+  select x.kind, x.purchase_id, x.payment_id, x.occurred_on, x.concept, x.amount_minor,
+         x.installment_number, x.installment_count, x.status, x.currency
+    from (
+      select case when t.is_refund then 'refund' else 'expense' end as kind,
+             case when v.ok then t.purchase_id end as purchase_id, null::uuid as payment_id, t.purchased_on as occurred_on,
+             case when v.ok then coalesce(t.concept, k.name) end as concept,
+             case when s.member_id = p_member then s.amount_minor else -s.amount_minor end as amount_minor,
+             t.installment_number, t.installment_count, 'counted'::text as status, t.created_at, t.currency_code::text as currency
+        from public.transactions t
+        join public.transaction_shares s on s.transaction_id = t.id
+        join public.billing_cycles c on c.id = t.cycle_id
+        join public.categories k on k.id = t.category_id
+        cross join lateral (select private.can_see_transaction(t.id) as ok) v
+       where t.household_id = hh and t.deleted_at is null
+         and c.starts_on <= today
+         and s.member_id <> t.paid_by_member_id
+         and ((s.member_id = p_member and t.paid_by_member_id = p_other)
+              or (s.member_id = p_other and t.paid_by_member_id = p_member))
+      union all
+      select 'payment', null::uuid, p.id, p.paid_on, null::text,
+             case when p.from_member_id = p_member then -p.amount_minor else p.amount_minor end,
+             1::smallint, 1::smallint,
+             case p.status when 'confirmed' then 'counted' else 'pending' end, p.created_at, p.currency_code::text
+        from public.settlement_payments p
+       where p.household_id = hh and p.status in ('confirmed', 'pending')
+         and ((p.from_member_id = p_member and p.to_member_id = p_other)
+              or (p.from_member_id = p_other and p.to_member_id = p_member))
+    ) x
+   order by x.occurred_on desc, x.created_at desc;
+end $$;
+
+create function public.household_transfers()
+returns table (debtor_id uuid, creditor_id uuid, owed_minor bigint, currency_code text)
+language plpgsql stable security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  hh    uuid := private.my_household_id();
+  today date;
+begin
+  if hh is null or not private.household_is_open() then return; end if;
+  today := private.household_today(hh);
+
+  return query
+  with movements as (
+    select s.member_id as debtor, t.paid_by_member_id as creditor, s.amount_minor as amount, t.currency_code as currency
+      from public.transactions t
+      join public.transaction_shares s on s.transaction_id = t.id
+      join public.billing_cycles c on c.id = t.cycle_id
+     where t.household_id = hh and t.deleted_at is null
+       and c.starts_on <= today
+       and s.member_id <> t.paid_by_member_id
+    union all
+    select p.from_member_id, p.to_member_id, -p.amount_minor, p.currency_code
+      from public.settlement_payments p
+     where p.household_id = hh and p.status = 'confirmed'
+  ), pairs as (
+    select least(m.debtor, m.creditor) as a, greatest(m.debtor, m.creditor) as b, m.currency,
+           sum(case when m.debtor < m.creditor then m.amount else -m.amount end) as net
+      from movements m group by 1, 2, m.currency
+  )
+  select case when p.net > 0 then p.a else p.b end,
+         case when p.net > 0 then p.b else p.a end,
+         abs(p.net)::bigint,
+         p.currency::text
+    from pairs p where p.net <> 0;
+end $$;
+
+revoke all on function public.my_balances(uuid), public.balance_breakdown(uuid, uuid), public.household_transfers() from public, anon;
+grant execute on function public.my_balances(uuid), public.balance_breakdown(uuid, uuid), public.household_transfers() to authenticated, hogarly_api;

@@ -27,14 +27,14 @@ isOneToOne: false
                   ]
                 },"budget_configs": {
                   Row: {
-                    "amount_minor": number,"household_id": string,"thresholds": (number)[]
+                    "amount_minor": number,"currency_code": string,"household_id": string,"thresholds": (number)[]
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_minor": number,"household_id": string,"thresholds"?: (number)[]
+                    "amount_minor": number,"currency_code": string,"household_id": string,"thresholds"?: (number)[]
                   }
                   Update: {
-                    "amount_minor"?: number,"household_id"?: string,"thresholds"?: (number)[]
+                    "amount_minor"?: number,"currency_code"?: string,"household_id"?: string,"thresholds"?: (number)[]
                   }
                   Relationships: [
                     {
@@ -241,14 +241,14 @@ isOneToOne: false
                   ]
                 },"purchases": {
                   Row: {
-                    "created_at": string,"created_by_member_id": string,"first_installment": number,"household_id": string,"id": string,"installment_count": number,"payment_method_id": string,"purchased_on": string,"statement_shift": number,"version": number
+                    "created_at": string,"created_by_member_id": string,"currency_code": string,"first_installment": number,"household_id": string,"id": string,"installment_count": number,"payment_method_id": string,"purchased_on": string,"statement_shift": number,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by_member_id": string,"first_installment"?: number,"household_id": string,"id": string,"installment_count"?: number,"payment_method_id": string,"purchased_on": string,"statement_shift"?: number,"version"?: number
+                    "created_at"?: string,"created_by_member_id": string,"currency_code": string,"first_installment"?: number,"household_id": string,"id": string,"installment_count"?: number,"payment_method_id": string,"purchased_on": string,"statement_shift"?: number,"version"?: number
                   }
                   Update: {
-                    "created_at"?: string,"created_by_member_id"?: string,"first_installment"?: number,"household_id"?: string,"id"?: string,"installment_count"?: number,"payment_method_id"?: string,"purchased_on"?: string,"statement_shift"?: number,"version"?: number
+                    "created_at"?: string,"created_by_member_id"?: string,"currency_code"?: string,"first_installment"?: number,"household_id"?: string,"id"?: string,"installment_count"?: number,"payment_method_id"?: string,"purchased_on"?: string,"statement_shift"?: number,"version"?: number
                   }
                   Relationships: [
                     {
@@ -287,14 +287,14 @@ isOneToOne: false
                   ]
                 },"recurring_expenses": {
                   Row: {
-                    "auto_confirm": boolean,"card_id": string | null,"category_id": string,"concept": string,"created_at": string,"created_by_member_id": string,"date_rule": NonNullable<Json>,"ends_on": string | null,"estimated_minor": number,"household_id": string,"id": string,"paid_by_member_id": string,"payment_method_id": string,"scope": Database["public"]['Enums']["split_scope"],"split_basis": Database["public"]['Enums']["split_basis"] | null,"starts_on": string,"version": number,"visibility": Database["public"]['Enums']["visibility"]
+                    "auto_confirm": boolean,"card_id": string | null,"category_id": string,"concept": string,"created_at": string,"created_by_member_id": string,"currency_code": string,"date_rule": NonNullable<Json>,"ends_on": string | null,"estimated_minor": number,"household_id": string,"id": string,"paid_by_member_id": string,"payment_method_id": string,"scope": Database["public"]['Enums']["split_scope"],"split_basis": Database["public"]['Enums']["split_basis"] | null,"starts_on": string,"version": number,"visibility": Database["public"]['Enums']["visibility"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "auto_confirm"?: boolean,"card_id"?: string | null,"category_id": string,"concept": string,"created_at"?: string,"created_by_member_id": string,"date_rule": NonNullable<Json>,"ends_on"?: string | null,"estimated_minor": number,"household_id": string,"id"?: string,"paid_by_member_id": string,"payment_method_id": string,"scope": Database["public"]['Enums']["split_scope"],"split_basis"?: Database["public"]['Enums']["split_basis"] | null,"starts_on": string,"version"?: number,"visibility": Database["public"]['Enums']["visibility"]
+                    "auto_confirm"?: boolean,"card_id"?: string | null,"category_id": string,"concept": string,"created_at"?: string,"created_by_member_id": string,"currency_code": string,"date_rule": NonNullable<Json>,"ends_on"?: string | null,"estimated_minor": number,"household_id": string,"id"?: string,"paid_by_member_id": string,"payment_method_id": string,"scope": Database["public"]['Enums']["split_scope"],"split_basis"?: Database["public"]['Enums']["split_basis"] | null,"starts_on": string,"version"?: number,"visibility": Database["public"]['Enums']["visibility"]
                   }
                   Update: {
-                    "auto_confirm"?: boolean,"card_id"?: string | null,"category_id"?: string,"concept"?: string,"created_at"?: string,"created_by_member_id"?: string,"date_rule"?: NonNullable<Json>,"ends_on"?: string | null,"estimated_minor"?: number,"household_id"?: string,"id"?: string,"paid_by_member_id"?: string,"payment_method_id"?: string,"scope"?: Database["public"]['Enums']["split_scope"],"split_basis"?: Database["public"]['Enums']["split_basis"] | null,"starts_on"?: string,"version"?: number,"visibility"?: Database["public"]['Enums']["visibility"]
+                    "auto_confirm"?: boolean,"card_id"?: string | null,"category_id"?: string,"concept"?: string,"created_at"?: string,"created_by_member_id"?: string,"currency_code"?: string,"date_rule"?: NonNullable<Json>,"ends_on"?: string | null,"estimated_minor"?: number,"household_id"?: string,"id"?: string,"paid_by_member_id"?: string,"payment_method_id"?: string,"scope"?: Database["public"]['Enums']["split_scope"],"split_basis"?: Database["public"]['Enums']["split_basis"] | null,"starts_on"?: string,"version"?: number,"visibility"?: Database["public"]['Enums']["visibility"]
                   }
                   Relationships: [
                     {
@@ -407,14 +407,14 @@ isOneToOne: false
                   ]
                 },"settlement_payments": {
                   Row: {
-                    "amount_minor": number,"created_at": string,"created_by_member_id": string,"from_member_id": string,"household_id": string,"id": string,"note": string | null,"paid_on": string,"rejection_note": string | null,"resolved_at": string | null,"resolved_by_member_id": string | null,"resolved_by_payer": boolean,"resolved_on_behalf": boolean,"status": Database["public"]['Enums']["payment_status"],"to_member_id": string,"version": number
+                    "amount_minor": number,"created_at": string,"created_by_member_id": string,"currency_code": string,"from_member_id": string,"household_id": string,"id": string,"note": string | null,"paid_on": string,"rejection_note": string | null,"resolved_at": string | null,"resolved_by_member_id": string | null,"resolved_by_payer": boolean,"resolved_on_behalf": boolean,"status": Database["public"]['Enums']["payment_status"],"to_member_id": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_minor": number,"created_at"?: string,"created_by_member_id": string,"from_member_id": string,"household_id": string,"id"?: string,"note"?: string | null,"paid_on": string,"rejection_note"?: string | null,"resolved_at"?: string | null,"resolved_by_member_id"?: string | null,"resolved_by_payer"?: boolean,"resolved_on_behalf"?: boolean,"status"?: Database["public"]['Enums']["payment_status"],"to_member_id": string,"version"?: number
+                    "amount_minor": number,"created_at"?: string,"created_by_member_id": string,"currency_code": string,"from_member_id": string,"household_id": string,"id"?: string,"note"?: string | null,"paid_on": string,"rejection_note"?: string | null,"resolved_at"?: string | null,"resolved_by_member_id"?: string | null,"resolved_by_payer"?: boolean,"resolved_on_behalf"?: boolean,"status"?: Database["public"]['Enums']["payment_status"],"to_member_id": string,"version"?: number
                   }
                   Update: {
-                    "amount_minor"?: number,"created_at"?: string,"created_by_member_id"?: string,"from_member_id"?: string,"household_id"?: string,"id"?: string,"note"?: string | null,"paid_on"?: string,"rejection_note"?: string | null,"resolved_at"?: string | null,"resolved_by_member_id"?: string | null,"resolved_by_payer"?: boolean,"resolved_on_behalf"?: boolean,"status"?: Database["public"]['Enums']["payment_status"],"to_member_id"?: string,"version"?: number
+                    "amount_minor"?: number,"created_at"?: string,"created_by_member_id"?: string,"currency_code"?: string,"from_member_id"?: string,"household_id"?: string,"id"?: string,"note"?: string | null,"paid_on"?: string,"rejection_note"?: string | null,"resolved_at"?: string | null,"resolved_by_member_id"?: string | null,"resolved_by_payer"?: boolean,"resolved_on_behalf"?: boolean,"status"?: Database["public"]['Enums']["payment_status"],"to_member_id"?: string,"version"?: number
                   }
                   Relationships: [
                     {
@@ -483,14 +483,14 @@ isOneToOne: false
                   ]
                 },"transactions": {
                   Row: {
-                    "amount_minor": number,"card_id": string | null,"category_id": string,"concept": string | null,"created_at": string,"created_by_member_id": string,"cycle_id": string,"deleted_at": string | null,"deleted_by_member_id": string | null,"household_id": string,"id": string,"installment_count": number,"installment_number": number,"is_refund": boolean,"paid_by_member_id": string,"payment_method_id": string,"purchase_id": string,"purchased_on": string,"refund_of_purchase_id": string | null,"scope": Database["public"]['Enums']["split_scope"],"statement_id": string | null,"updated_at": string | null,"updated_by_member_id": string | null,"visibility": Database["public"]['Enums']["visibility"]
+                    "amount_minor": number,"card_id": string | null,"category_id": string,"concept": string | null,"created_at": string,"created_by_member_id": string,"currency_code": string,"cycle_id": string,"deleted_at": string | null,"deleted_by_member_id": string | null,"household_id": string,"id": string,"installment_count": number,"installment_number": number,"is_refund": boolean,"paid_by_member_id": string,"payment_method_id": string,"purchase_id": string,"purchased_on": string,"refund_of_purchase_id": string | null,"scope": Database["public"]['Enums']["split_scope"],"statement_id": string | null,"updated_at": string | null,"updated_by_member_id": string | null,"visibility": Database["public"]['Enums']["visibility"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_minor": number,"card_id"?: string | null,"category_id": string,"concept"?: string | null,"created_at"?: string,"created_by_member_id": string,"cycle_id": string,"deleted_at"?: string | null,"deleted_by_member_id"?: string | null,"household_id": string,"id"?: string,"installment_count"?: number,"installment_number"?: number,"is_refund"?: boolean,"paid_by_member_id": string,"payment_method_id": string,"purchase_id": string,"purchased_on": string,"refund_of_purchase_id"?: string | null,"scope": Database["public"]['Enums']["split_scope"],"statement_id"?: string | null,"updated_at"?: string | null,"updated_by_member_id"?: string | null,"visibility": Database["public"]['Enums']["visibility"]
+                    "amount_minor": number,"card_id"?: string | null,"category_id": string,"concept"?: string | null,"created_at"?: string,"created_by_member_id": string,"currency_code": string,"cycle_id": string,"deleted_at"?: string | null,"deleted_by_member_id"?: string | null,"household_id": string,"id"?: string,"installment_count"?: number,"installment_number"?: number,"is_refund"?: boolean,"paid_by_member_id": string,"payment_method_id": string,"purchase_id": string,"purchased_on": string,"refund_of_purchase_id"?: string | null,"scope": Database["public"]['Enums']["split_scope"],"statement_id"?: string | null,"updated_at"?: string | null,"updated_by_member_id"?: string | null,"visibility": Database["public"]['Enums']["visibility"]
                   }
                   Update: {
-                    "amount_minor"?: number,"card_id"?: string | null,"category_id"?: string,"concept"?: string | null,"created_at"?: string,"created_by_member_id"?: string,"cycle_id"?: string,"deleted_at"?: string | null,"deleted_by_member_id"?: string | null,"household_id"?: string,"id"?: string,"installment_count"?: number,"installment_number"?: number,"is_refund"?: boolean,"paid_by_member_id"?: string,"payment_method_id"?: string,"purchase_id"?: string,"purchased_on"?: string,"refund_of_purchase_id"?: string | null,"scope"?: Database["public"]['Enums']["split_scope"],"statement_id"?: string | null,"updated_at"?: string | null,"updated_by_member_id"?: string | null,"visibility"?: Database["public"]['Enums']["visibility"]
+                    "amount_minor"?: number,"card_id"?: string | null,"category_id"?: string,"concept"?: string | null,"created_at"?: string,"created_by_member_id"?: string,"currency_code"?: string,"cycle_id"?: string,"deleted_at"?: string | null,"deleted_by_member_id"?: string | null,"household_id"?: string,"id"?: string,"installment_count"?: number,"installment_number"?: number,"is_refund"?: boolean,"paid_by_member_id"?: string,"payment_method_id"?: string,"purchase_id"?: string,"purchased_on"?: string,"refund_of_purchase_id"?: string | null,"scope"?: Database["public"]['Enums']["split_scope"],"statement_id"?: string | null,"updated_at"?: string | null,"updated_by_member_id"?: string | null,"visibility"?: Database["public"]['Enums']["visibility"]
                   }
                   Relationships: [
                     {
@@ -565,6 +565,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "payment_cards"
       referencedColumns: ["payment_method_id","id"]
+    },{
+      foreignKeyName: "transactions_purchase_currency_fkey"
+      columns: ["household_id","purchase_id","currency_code"]
+isOneToOne: false
+      referencedRelation: "purchases"
+      referencedColumns: ["household_id","id","currency_code"]
     }
                   ]
                 }
@@ -575,17 +581,17 @@ isOneToOne: false
           Functions: {
             "balance_breakdown":
 { Args: { "p_member": string,"p_other": string }; Returns: {
-              "amount_minor": number,"concept": string,"installment_count": number,"installment_number": number,"kind": string,"occurred_on": string,"payment_id": string,"purchase_id": string,"status": string
+              "amount_minor": number,"concept": string,"currency_code": string,"installment_count": number,"installment_number": number,"kind": string,"occurred_on": string,"payment_id": string,"purchase_id": string,"status": string
             }[]
                            },
 "household_transfers":
 { Args: Record<PropertyKey, never>; Returns: {
-              "creditor_id": string,"debtor_id": string,"owed_minor": number
+              "creditor_id": string,"currency_code": string,"debtor_id": string,"owed_minor": number
             }[]
                            },
 "my_balances":
 { Args: { "p_member"?: string }; Returns: {
-              "other_member_id": string,"owed_minor": number
+              "currency_code": string,"other_member_id": string,"owed_minor": number
             }[]
                            },
 "preview_invitation":
