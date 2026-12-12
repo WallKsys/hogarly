@@ -7,6 +7,7 @@ import { counts, type OutboxItem } from '@/domain/outbox';
 import { useSession } from '@/features/auth/SessionProvider';
 import { createPurchase } from '@/features/expenses/api';
 import { ApiError } from '@/lib/api';
+import { clearCache } from '@/offline/persist';
 import { createOutboxStore, type SubmitResult } from '@/offline/store';
 
 const RETRY_EVERY_MS = 30_000;
@@ -22,7 +23,7 @@ export type Outbox = {
   flush: () => Promise<void>;
   retry: (id: string) => Promise<void>;
   discard: (id: string) => Promise<void>;
-  /** Borra la cola de esta persona (al cerrar sesión). */
+  /** Borra la cola de esta persona y la lectura guardada (al cerrar sesión). */
   wipe: () => Promise<void>;
 };
 
@@ -92,7 +93,7 @@ export function OutboxProvider({ children, send = defaultSend }: { children: Rea
     flush: store.flush,
     retry: store.retry,
     discard: store.discard,
-    wipe: store.clear,
+    wipe: async () => { await store.clear(); await clearCache(); },
   }), [store, items, waiting, rejected]);
 
   return <OutboxContext value={value}>{children}</OutboxContext>;
