@@ -12,7 +12,7 @@ import { plain } from '@/ui/plain';
 import { Sheet } from '@/ui/Sheet';
 import { makeStyles, useTheme } from '@/ui/theme';
 
-/** Las categorías en grilla. Con muchas, las más usadas y "Todas", que abre una lista con buscador. Quien administra crea desde "Nueva". */
+/** Las categorías en grilla. Con muchas, las más usadas y "Todas", que abre una lista con buscador. Quien administra crea desde "Nueva", en el título. */
 export function CategoryGrid({ categories, usage, value, onChange }: {
   categories: Category[];
   usage: Record<string, number> | undefined;
@@ -28,40 +28,45 @@ export function CategoryGrid({ categories, usage, value, onChange }: {
   const { isAdmin } = useMembers();
   const { shown, more } = gridCategories(categories, usage, value);
   const found = catchAllLast(categories).filter((c) => plain(c.name).includes(plain(search)));
-  const cellStyle = [styles.cell, fontScale > 1.3 ? styles.third : styles.quarter];
+  const slot = fontScale > 1.3 ? styles.third : styles.quarter;
   const close = () => { setOpen(false); setSearch(''); };
 
   return (
     <View style={styles.field}>
-      <Label>{es.expenses.category}</Label>
+      <View style={styles.header}>
+        <Label>{es.expenses.category}</Label>
+        {isAdmin && (
+          <Pressable accessibilityRole="button" accessibilityLabel={es.categories.new} onPress={() => setCreating(true)} style={styles.create}>
+            <Icon name="plus" size={20} color={colors.accent} />
+            <Text style={styles.createText}>{es.categories.new}</Text>
+          </Pressable>
+        )}
+      </View>
       <View accessibilityRole="radiogroup" accessibilityLabel={es.expenses.category} style={styles.grid}>
         {shown.map((category) => {
           const selected = category.id === value;
           return (
-            <Pressable
-              key={category.id}
-              accessibilityRole="radio"
-              accessibilityLabel={category.name}
-              accessibilityState={{ checked: selected }}
-              onPress={() => onChange(category.id)}
-              style={[cellStyle, selected && styles.selected]}
-            >
-              <CategoryMark category={category} color={selected ? colors.onAccent : colors.accent} />
-              <Text style={[styles.name, selected && styles.selectedName]}>{category.name}</Text>
-            </Pressable>
+            <View key={category.id} style={slot}>
+              <Pressable
+                accessibilityRole="radio"
+                accessibilityLabel={category.name}
+                accessibilityState={{ checked: selected }}
+                onPress={() => onChange(category.id)}
+                style={[styles.cell, selected && styles.selected]}
+              >
+                <CategoryMark category={category} color={selected ? colors.onAccent : colors.accent} />
+                <Text style={[styles.name, selected && styles.selectedName]}>{category.name}</Text>
+              </Pressable>
+            </View>
           );
         })}
         {more && (
-          <Pressable accessibilityRole="button" accessibilityLabel={es.categories.all} onPress={() => setOpen(true)} style={cellStyle}>
-            <Icon name="dots-grid" size={24} color={colors.muted} />
-            <Text style={styles.name}>{es.categories.all}</Text>
-          </Pressable>
-        )}
-        {isAdmin && (
-          <Pressable accessibilityRole="button" accessibilityLabel={es.categories.new} onPress={() => setCreating(true)} style={[cellStyle, styles.create]}>
-            <Icon name="plus" size={24} color={colors.accent} />
-            <Text style={styles.name}>{es.categories.new}</Text>
-          </Pressable>
+          <View style={slot}>
+            <Pressable accessibilityRole="button" accessibilityLabel={es.categories.all} onPress={() => setOpen(true)} style={styles.cell}>
+              <Icon name="dots-grid" size={24} color={colors.muted} />
+              <Text style={styles.name}>{es.categories.all}</Text>
+            </Pressable>
+          </View>
         )}
       </View>
       <Sheet tall title={es.expenses.category} visible={open} onClose={close}>
@@ -83,12 +88,15 @@ export function CategoryGrid({ categories, usage, value, onChange }: {
 
 const useStyles = makeStyles((c) => ({
   field: { gap: 6 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  cell: { minHeight: 68, paddingHorizontal: 4, paddingVertical: 8, gap: 4, borderRadius: 16, borderWidth: 1, borderColor: c.line, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center' },
-  quarter: { width: '23%', flexGrow: 0 },
-  third: { width: '31%', flexGrow: 0 },
+  header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12 },
+  // El margen negativo compensa el relleno de cada casilla: la fila llega de borde a borde.
+  grid: { flexDirection: 'row', flexWrap: 'wrap', margin: -3 },
+  cell: { flex: 1, minHeight: 68, paddingHorizontal: 4, paddingVertical: 8, gap: 4, borderRadius: 16, borderWidth: 1, borderColor: c.line, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center' },
+  quarter: { width: '25%', padding: 3 },
+  third: { width: '33.33%', padding: 3 },
   selected: { backgroundColor: c.accent, borderColor: c.accent },
-  create: { borderStyle: 'dashed', borderColor: c.accent },
+  create: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 12 },
+  createText: { fontSize: 14, fontWeight: '600', color: c.accent },
   name: { fontSize: 13, color: c.text, textAlign: 'center' },
   selectedName: { color: c.onAccent },
 }));

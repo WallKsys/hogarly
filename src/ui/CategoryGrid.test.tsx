@@ -1,4 +1,5 @@
 import { fireEvent, screen, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { useState } from 'react';
 import { es } from '@/i18n/es';
 import { renderScreen } from '@/test/renderScreen';
@@ -6,6 +7,7 @@ import { CategoryGrid } from '@/ui/CategoryGrid';
 import { Screen } from '@/ui/controls';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/features/members/useMembers', () => ({ useMembers: () => ({ isAdmin: true }) }));
 
 const all = ['Arte', 'Bazar', 'Café', 'Comida', 'Deporte', 'Estudio', 'Flete', 'Gas', 'Higiene', 'Jardín'].map((name) => ({ id: name, name }));
 const onPick = jest.fn();
@@ -51,4 +53,21 @@ test('en "Todas", "Otros" también va al final', async () => {
   await fireEvent.press(screen.getByRole('button', { name: es.categories.all }));
   const list = within(screen.getByTestId('hoja')).getAllByRole('radio');
   expect(list.at(-1)).toHaveAccessibleName('Otros');
+});
+
+const grid = () => screen.getByLabelText(es.expenses.category);
+
+test('"Nueva" va en el título: no ocupa lugar en la grilla', async () => {
+  await renderScreen(() => <Grid categories={all.slice(0, 8)} />);
+  expect(screen.getByRole('button', { name: es.categories.new })).toBeTruthy();
+  expect(within(grid()).queryByRole('button', { name: es.categories.new })).toBeNull();
+});
+
+test.each([[1, '25%'], [2, '33.33%']])('con letra %s las casillas llenan la fila (%s cada una), sin margen de sobra', async (fontScale, width) => {
+  const spy = jest.spyOn(require('react-native/Libraries/Utilities/useWindowDimensions'), 'default')
+    .mockReturnValue({ width: 400, height: 800, scale: 2, fontScale });
+  await renderScreen(() => <Grid categories={all.slice(0, 8)} />);
+  const [cell] = grid().children;
+  expect(StyleSheet.flatten((cell as unknown as { props: { style: never } }).props.style)).toMatchObject({ width });
+  spy.mockRestore();
 });

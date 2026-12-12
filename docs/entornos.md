@@ -313,7 +313,7 @@ Llega con `eas update` (ver "Actualizaciones a distancia"): abrir la app, cerrar
 | 13 | Sin señal | Se carga un gasto y queda en "Sin enviar" | |
 | 14 | Letra del celular al máximo | Grilla y filas se leen enteras | |
 | 15 | Saldos → Registrar un pago | La fecha usa la misma fila y el calendario | |
-| 16 | "Nueva" en la grilla (quien administra) | Se crea con nombre e ícono y queda elegida, sin perder lo que ya se había escrito | |
+| 16 | "+ Nueva", arriba de la grilla (quien administra) | Se crea con nombre e ícono y queda elegida, sin perder lo que ya se había escrito | |
 
 ## Rediseño, entrega 1 (estilo base): cómo probarla
 
