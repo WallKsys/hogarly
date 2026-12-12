@@ -292,6 +292,27 @@ Para probar, A y B necesitan una deuda entre ellos (B le debe a A). "Sin app" es
 
 Hecha el 2026-12-12 en los celulares, contra el remoto, con las migraciones 000023 y 000024 aplicadas, `api` vuelta a subir y el APK `hogarly-fase-4-entrega-2b`. Pasaron las 12 pruebas.
 
+## Rediseño, entrega 3 (el resto): cómo probarla
+
+Llega con `eas update` (ver "Actualizaciones a distancia"): abrir la app, cerrarla del todo y abrirla de nuevo. No pide APK nuevo. Probar en claro y en oscuro.
+
+| # | Caso | Qué tiene que pasar | Resultado |
+|---|---|---|---|
+| 1 | Gastos → Movimientos | Agrupados por día ("Hoy", "Ayer", fecha), con ícono, e importe a la derecha. Las flechas cambian de período | |
+| 2 | Un reintegro y un gasto privado | El reintegro en negativo y los dos con su etiqueta | |
+| 3 | Gastos → Fijos | Cada pendiente en una tarjeta con "Confirmar" y "Saltear" adentro | |
+| 4 | Detalle de un gasto en cuotas | Monto grande, datos en filas y el reparto por persona. Editar, mover, reintegro y borrar siguen | |
+| 5 | Saldos | Bloque de color con "Te deben", "Debés", "Están a mano" o "En total quedás en cero", y una tarjeta por persona | |
+| 6 | Saldos de alguien a cargo | El bloque habla de esa persona | |
+| 7 | Detalle con una persona | Saldo arriba, botón de pago, pagos por confirmar y "De dónde sale" | |
+| 8 | Registrar un pago y confirmarlo desde el otro celular | Dice "Lo recibí" y "No lo recibí" (o "{nombre} lo recibió" si se confirma por otro) | |
+| 9 | Configuración como administrador y como miembro | "Tu cuenta" y "El hogar"; el miembro no ve Reparto, Invitaciones ni Período | |
+| 10 | Miembros, Invitaciones, Medios, Categorías | Listas en tarjetas; se puede dar de alta y editar como antes | |
+| 11 | Un resumen de tarjeta | Las fechas se eligen en el calendario; se confirma o se guardan como antes | |
+| 12 | Cerrar sesión y volver a entrar | La pantalla de ingreso y la sesión funcionan | |
+| 13 | Sin señal | Saldos dice cuándo se leyó; "Sin enviar" muestra cada gasto con sus botones | |
+| 14 | Letra del celular al máximo | Los importes bajan de renglón; nada se corta | |
+
 ## Rediseño, entrega 2 (Cargar): cómo probarla
 
 Llega con `eas update` (ver "Actualizaciones a distancia"): abrir la app, cerrarla del todo y abrirla de nuevo. Los dos celulares necesitan el APK `hogarly-rediseno-3.apk`. Probar en claro y en oscuro.
