@@ -44,3 +44,11 @@ test('la búsqueda no distingue acentos ni mayúsculas', async () => {
   expect(found).toHaveLength(1);
   expect(found[0]).toHaveAccessibleName('Café');
 });
+
+test('en "Todas", "Otros" también va al final', async () => {
+  const categories = [...all.slice(0, 3), { id: 'Otros', name: 'Otros' }, ...all.slice(3)];
+  await renderScreen(() => <Grid categories={categories} />);
+  await fireEvent.press(screen.getByRole('button', { name: es.categories.all }));
+  const list = within(screen.getByTestId('hoja')).getAllByRole('radio');
+  expect(list.at(-1)).toHaveAccessibleName('Otros');
+});

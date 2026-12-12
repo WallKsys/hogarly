@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useSession } from '@/features/auth/SessionProvider';
 import type { Category } from '@/features/household/categories';
 import { supabase } from '@/lib/supabase';
+import { isCatchAll } from '@/ui/categoryIcons';
 
 /** Con más categorías activas que esto, se muestran las más usadas y "Todas". */
 export const GRID_SIZE = 8;
@@ -31,14 +32,17 @@ export async function fetchCategoryUsage(memberId: string): Promise<Record<strin
   return countByCategory(data);
 }
 
+/** "Otros" al final, donde se la busca; el resto queda como viene. */
+export const catchAllLast = (list: Category[]): Category[] => [...list].sort((a, b) => Number(isCatchAll(a)) - Number(isCatchAll(b)));
+
 /** Lo que va en la grilla. `all` viene ordenada por nombre, y ese orden se conserva: así no cambian de lugar. */
 export function gridCategories(all: Category[], usage: Record<string, number> | undefined, selectedId: string | null): { shown: Category[]; more: boolean } {
-  if (all.length <= GRID_SIZE) return { shown: all, more: false };
+  if (all.length <= GRID_SIZE) return { shown: catchAllLast(all), more: false };
   const most = new Set([...all].sort((a, b) => (usage?.[b.id] ?? 0) - (usage?.[a.id] ?? 0)).slice(0, GRID_SIZE - 1));
   const shown = all.filter((c) => most.has(c));
   const selected = all.find((c) => c.id === selectedId);
   if (selected && !shown.includes(selected)) shown[shown.length - 1] = selected;
-  return { shown, more: true };
+  return { shown: catchAllLast(shown), more: true };
 }
 
 /**

@@ -20,3 +20,8 @@ test.each([
 test('las ocho categorías de ejemplo tienen ícono', () => {
   for (const name of es.defaults.categories) expect({ name, icon: categoryIcon({ name }) !== null }).toEqual({ name, icon: true });
 });
+
+test('"Otros" no usa puntos suspensivos, que se leen como "ver más"', () => {
+  expect(categoryIcon({ name: 'Otros' })).toBe('shape');
+  expect(CATEGORY_ICONS.map((i) => i.name)).not.toContain('dots-horizontal');
+});

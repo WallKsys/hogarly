@@ -38,3 +38,20 @@ test('la elegida que no estaba reemplaza a la última', () => {
 test('el uso se guarda en el celular, para elegir sin señal', () => {
   expect(PERSISTED_KEYS).toContain('category-usage');
 });
+
+const withOtros = ['Comida', 'Casa', 'Otros', 'Ropa', 'Salud'].map((name) => ({ id: name, name }));
+
+test('"Otros" va al final aunque por nombre quede antes', () => {
+  expect(names(gridCategories(withOtros, undefined, null))).toEqual(['Comida', 'Casa', 'Ropa', 'Salud', 'Otros']);
+});
+
+test('también la que lleva su ícono, con otro nombre', () => {
+  const list = [{ id: 'v', name: 'Varios', icon: 'shape' }, { id: 'z', name: 'Zapatos' }];
+  expect(names(gridCategories(list, undefined, null))).toEqual(['Zapatos', 'Varios']);
+});
+
+test('con muchas, "Otros" entre las más usadas también va al final', () => {
+  const many = [...all, { id: 'Otros', name: 'Otros' }, { id: 'Zoo', name: 'Zoo' }];
+  const grid = gridCategories(many, { Otros: 9, Zoo: 8 }, null);
+  expect(names(grid).slice(-2)).toEqual(['Zoo', 'Otros']);
+});

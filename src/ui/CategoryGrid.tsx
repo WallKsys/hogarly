@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import type { Category } from '@/features/household/categories';
-import { gridCategories } from '@/features/household/categoryUsage';
+import { catchAllLast, gridCategories } from '@/features/household/categoryUsage';
 import { es } from '@/i18n/es';
 import { CategoryMark } from '@/ui/CategoryMark';
 import { ChoiceList, Field, Help, Label } from '@/ui/controls';
@@ -23,7 +23,7 @@ export function CategoryGrid({ categories, usage, value, onChange }: {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const { shown, more } = gridCategories(categories, usage, value);
-  const found = categories.filter((c) => plain(c.name).includes(plain(search)));
+  const found = catchAllLast(categories).filter((c) => plain(c.name).includes(plain(search)));
   const cellStyle = [styles.cell, fontScale > 1.3 ? styles.third : styles.quarter];
   const close = () => { setOpen(false); setSearch(''); };
 
