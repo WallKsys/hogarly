@@ -19,7 +19,7 @@ test('solo se guardan las lecturas que usa el formulario, y las que salieron bie
     expect(shouldPersist(await fetched(client, [name, 'u1'], [1]))).toBe(false);
   }
   expect(shouldPersist(await failed(client, ['categories', 'u9']))).toBe(false);
-  expect(PERSISTED_KEYS).toEqual(['my-household', 'members', 'payment-methods', 'categories', 'household-info', 'balances', 'settlement']);
+  expect(PERSISTED_KEYS).toEqual(['my-household', 'members', 'payment-methods', 'categories', 'category-usage', 'household-info', 'balances', 'settlement']);
 });
 
 test('lo guardado vuelve en un cliente nuevo con los mismos datos, y solo esas lecturas', async () => {

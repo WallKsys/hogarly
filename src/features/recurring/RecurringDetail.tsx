@@ -12,7 +12,7 @@ import { toInput } from '@/features/recurring/split';
 import { es } from '@/i18n/es';
 import { formatDate, formatMoney } from '@/i18n/format';
 import { errorText } from '@/lib/api';
-import { Button, ErrorText, Help, InfoRow, LinkButton } from '@/ui/controls';
+import { BigFigure, Button, ErrorText, Help, InfoRow, LinkButton } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
 
@@ -37,7 +37,7 @@ export function RecurringDetail({ id, onDone }: { id: string; onDone: () => void
   return (
     <>
       <InfoRow label={fijo.concept} detail={`${fijo.categoryName} · ${fijo.methodName}`} />
-      <InfoRow label={es.recurring.estimated} detail={money} />
+      <BigFigure label={es.recurring.estimated} value={money} />
       <InfoRow label={ruleText(fijo.dateRule)} detail={fijo.autoConfirm ? es.recurring.auto : undefined} />
       <InfoRow label={es.recurring.paidBy} detail={payer} />
       <Help>{fijo.splitBasis === null ? es.recurring.sameSplit : es.recurring.ownSplit}</Help>

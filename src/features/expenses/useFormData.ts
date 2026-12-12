@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useSession } from '@/features/auth/SessionProvider';
 import { fetchHouseholdInfo, householdInfoKey } from '@/features/expenses/api';
 import { categoriesKey, fetchCategories } from '@/features/household/categories';
+import { useCategoryUsage } from '@/features/household/categoryUsage';
 import { useMembers } from '@/features/members/useMembers';
 import { fetchMethods, methodsKey } from '@/features/payment-methods/api';
 
@@ -16,10 +17,11 @@ export function useFormData() {
   const methods = methodsQuery.data;
   const categories = categoriesQuery.data;
   const info = infoQuery.data;
-  if (!household || !methods || !categories || !info || !me || methods.length === 0 || categories.length === 0) {
-    return { ready: false as const, pending: [membersQuery, methodsQuery, categoriesQuery, infoQuery].find((q) => !q.data) ?? membersQuery };
+  const { usage, query: usageQuery } = useCategoryUsage(me?.id, categories);
+  if (!household || !methods || !categories || !info || !me || !usage || methods.length === 0 || categories.length === 0) {
+    return { ready: false as const, pending: [membersQuery, methodsQuery, categoriesQuery, infoQuery, usageQuery].find((q) => !q.data) ?? membersQuery };
   }
-  return { ready: true as const, household, methods, categories, info, me };
+  return { ready: true as const, household, methods, categories, usage, info, me };
 }
 
 export type FormData = Extract<ReturnType<typeof useFormData>, { ready: true }>;

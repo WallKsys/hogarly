@@ -29,10 +29,16 @@ export function rowValue(basis: SplitBasis, row: Pick<SplitRow, 'participates' |
   return basis === 'equal' ? Number(row.participates) : parsePercent(row.percentText);
 }
 
+/** Qué le falta a un reparto entre algunas personas; `null` si está bien. */
+export function splitError(basis: SplitBasis, rows: SplitRow[]): string | null {
+  const values = rows.map((row) => rowValue(basis, row)).filter((value) => value !== null);
+  return values.length < rows.length ? es.split.invalid : splitMessage(basis, values);
+}
+
 export function SplitEditor({ basis, rows, busy = false, continueLabel, onBasisChange, onRowChange, onContinue }: Props) {
   const styles = useStyles();
   const values = rows.map((row) => rowValue(basis, row)).filter((value) => value !== null);
-  const message = values.length < rows.length ? es.split.invalid : splitMessage(basis, values);
+  const message = splitError(basis, rows);
 
   return (
     <View style={styles.editor}>

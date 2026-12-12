@@ -292,6 +292,29 @@ Para probar, A y B necesitan una deuda entre ellos (B le debe a A). "Sin app" es
 
 Hecha el 2026-12-12 en los celulares, contra el remoto, con las migraciones 000023 y 000024 aplicadas, `api` vuelta a subir y el APK `hogarly-fase-4-entrega-2b`. Pasaron las 12 pruebas.
 
+## Rediseño, entrega 2 (Cargar): cómo probarla
+
+Llega con `eas update` (ver "Actualizaciones a distancia"): abrir la app, cerrarla del todo y abrirla de nuevo. Los dos celulares necesitan el APK `hogarly-rediseno-3.apk`. Probar en claro y en oscuro.
+
+| # | Caso | Qué tiene que pasar | Resultado |
+|---|---|---|---|
+| 1 | Un gasto común de hoy | Monto, categoría y Guardar. La fecha dice "Hoy" y el medio es el de siempre | |
+| 2 | Con el teclado abierto | "Guardar" sigue a la vista. En las hojas de Cuotas, Reparto, "Todas" y compra original se ve lo que se escribe | |
+| 3 | Configuración → Categorías | Se elige un ícono al crear y al editar, y se ve en la grilla | |
+| 4 | Más de 8 categorías | La grilla muestra 7 y "Todas"; en "Todas" se busca sin acentos y la elegida queda marcada | |
+| 5 | Fecha: Ayer y "Otra fecha" | Se abre el calendario, no deja elegir días futuros y la fila muestra el día | |
+| 6 | Pagado con → Cambiar | Se elige el medio y, si tiene, la tarjeta adicional | |
+| 7 | Cuotas | La fila dice cuántas y debajo se ven los montos | |
+| 8 | Reparto "Algunas personas" mal completado | La fila lo dice en rojo y Guardar queda apagado | |
+| 9 | Reintegro de una compra | Se busca y se elige en la hoja; no pide categoría ni reparto | |
+| 10 | Editar un gasto sin tocar el reparto | Dice "Sin cambios" y el reparto no cambia | |
+| 11 | Un fijo: alta, edición y confirmación | Mismas piezas que Cargar | |
+| 12 | Botón atrás del celular con una hoja abierta | Cierra la hoja, no la pantalla | |
+| 13 | Sin señal | Se carga un gasto y queda en "Sin enviar" | |
+| 14 | Letra del celular al máximo | Grilla y filas se leen enteras | |
+| 15 | Saldos → Registrar un pago | La fecha usa la misma fila y el calendario | |
+| 16 | "+ Nueva", arriba de la grilla (quien administra) | Se crea con nombre e ícono y queda elegida, sin perder lo que ya se había escrito | |
+
 ## Rediseño, entrega 1 (estilo base): cómo probarla
 
 Pide un APK nuevo (`hogarly-rediseno-3.apk`): suma librerías nativas, el ícono y la pantalla de arranque. Instalarlo **en los dos celulares, encima del anterior** (sin desinstalar). El APK viejo deja de recibir actualizaciones a distancia.

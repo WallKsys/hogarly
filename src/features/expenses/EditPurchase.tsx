@@ -5,13 +5,16 @@ import { amountFits, formatAmount, parseAmount } from '@/domain/purchase';
 import { checkSplit, type SplitBasis } from '@/domain/split';
 import { updatePurchase, type Expense, type HouseholdInfo } from '@/features/expenses/api';
 import { scopeChoices, type EditScope } from '@/features/expenses/scopes';
-import { SplitChoice } from '@/features/expenses/SplitChoice';
+import { SplitSheetRow } from '@/features/expenses/SplitChoice';
 import { categoriesKey, fetchCategories } from '@/features/household/categories';
+import { useCategoryUsage } from '@/features/household/categoryUsage';
 import type { Household } from '@/features/members/api';
+import { useMembers } from '@/features/members/useMembers';
 import { useSession } from '@/features/auth/SessionProvider';
 import { es } from '@/i18n/es';
 import { ApiError, errorText } from '@/lib/api';
-import { Button, Chips, ErrorText, Field, Help, LinkButton } from '@/ui/controls';
+import { CategoryGrid } from '@/ui/CategoryGrid';
+import { AmountField, Button, Chips, ErrorText, Field, Help, LinkButton } from '@/ui/controls';
 import { rowValue, type SplitRow } from '@/ui/SplitEditor';
 import { useOpenedVersion } from '@/ui/useOpenedVersion';
 import { useSave } from '@/ui/useSave';
@@ -38,6 +41,8 @@ export function EditPurchase({ expenses, selected, household, info, onClose }: {
   const { userId } = useSession();
   const categories = useQuery({ queryKey: categoriesKey(userId), queryFn: fetchCategories });
   const opened = useOpenedVersion(selected.version);
+  const { me } = useMembers();
+  const { usage } = useCategoryUsage(me?.id, categories.data);
   const choices = scopeChoices(selected.installmentNumber, selected.installmentCount);
   const [scope, setScope] = useState<EditScope>(choices[0]!);
   // Un reintegro se guarda negativo, pero se escribe (y se manda) en positivo.
@@ -46,7 +51,7 @@ export function EditPurchase({ expenses, selected, household, info, onClose }: {
   const [categoryId, setCategoryId] = useState(selected.categoryId);
   const [amountText, setAmountText] = useState(initialAmount);
   const [kind, setKind] = useState<'total' | 'perInstallment'>('perInstallment');
-  const [changeSplit, setChangeSplit] = useState(false);
+  // `null`: no se tocó, y el reparto queda como estaba.
   const [splitScope, setSplitScope] = useState<Scope | null>(null);
   const [personalId, setPersonalId] = useState<string | null>(null);
   const [basis, setBasis] = useState<SplitBasis>('equal');
@@ -73,14 +78,14 @@ export function EditPurchase({ expenses, selected, household, info, onClose }: {
     ...((selected.concept ?? '') !== concept.trim() && { concept: concept.trim() || null }),
     ...(!copied && categoryId !== selected.categoryId && { categoryId }),
     ...(amountChanged && amountMinor !== null && { amount: { kind: reached > 1 ? kind : 'total', minor: amountMinor } }),
-    ...(changeSplit && splitScope !== null && splitOk && {
+    ...(splitScope !== null && splitOk && {
       split: splitScope === 'common' ? { scope: splitScope }
         : splitScope === 'personal' ? { scope: splitScope, memberId: personalId! }
         : { scope: splitScope, basis, parts: rows.map((r, i) => ({ memberId: r.id, value: values[i]! })) },
     }),
   };
   const fits = !amountChanged || amountMinor === null || amountFits({ kind: reached > 1 ? kind : 'total', minor: amountMinor }, reached);
-  const valid = Object.keys(changes).length > 0 && (!amountChanged || amountMinor !== null) && fits && (!changeSplit || splitOk);
+  const valid = Object.keys(changes).length > 0 && (!amountChanged || amountMinor !== null) && fits && (splitScope === null || splitOk);
   const stale = save.error instanceof ApiError && save.error.key === 'stale';
 
   return (
@@ -90,23 +95,25 @@ export function EditPurchase({ expenses, selected, household, info, onClose }: {
       {choices.length > 1 && (
         <Chips label={es.expenses.scope} options={choices.map((value) => ({ value, label: scopeLabel[value] }))} value={scope} onChange={setScope} />
       )}
-      <Field label={es.expenses.concept} value={concept} onChangeText={setConcept} maxLength={120} />
-      {categories.data && !copied && (
-        <Chips label={es.expenses.category} options={categories.data.map((c) => ({ value: c.id, label: c.name }))} value={categoryId} onChange={setCategoryId} />
-      )}
-      <Field
-        label={es.expenses.amount} value={amountText} onChangeText={setAmountText} keyboardType="decimal-pad"
+      <AmountField
+        label={es.expenses.amount} value={amountText} onChangeText={setAmountText} currency={info.currencyCode}
         error={amountMinor === null ? es.expenses.amountInvalid : undefined}
       />
+      <Field label={es.expenses.concept} value={concept} onChangeText={setConcept} maxLength={120} />
+      {categories.data && usage && !copied && (
+        <CategoryGrid categories={categories.data} usage={usage} value={categoryId} onChange={setCategoryId} />
+      )}
       {!fits && <ErrorText>{es.errors.reasons.amount_too_small}</ErrorText>}
       {reached > 1 && amountChanged && <Chips label={es.expenses.amountIs} options={KINDS} value={kind} onChange={setKind} />}
-      {copied ? null : changeSplit ? (
-        <SplitChoice
-          scope={splitScope} onScope={setSplitScope} persons={persons} personalId={personalId} onPersonal={setPersonalId}
-          basis={basis} onBasis={setBasis} rows={rows}
-          onRow={(rowId, change) => setRowStates((state) => ({ ...state, [rowId]: { ...state[rowId], ...change } }))}
+      {!copied && (
+        <SplitSheetRow
+          ok={splitOk} unchanged={splitScope === null}
+          props={{
+            scope: splitScope, onScope: setSplitScope, persons, personalId, onPersonal: setPersonalId, basis, onBasis: setBasis, rows,
+            onRow: (rowId, change) => setRowStates((state) => ({ ...state, [rowId]: { ...state[rowId], ...change } })),
+          }}
         />
-      ) : <LinkButton label={es.expenses.changeSplit} onPress={() => setChangeSplit(true)} />}
+      )}
       <ErrorText>{stale ? undefined : errorText(save.error)}</ErrorText>
       <Button
         label={es.expenses.save} disabled={!valid || save.isPending}

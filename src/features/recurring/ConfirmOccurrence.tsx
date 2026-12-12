@@ -11,7 +11,7 @@ import { confirmOccurrence, fetchOccurrence, fetchRecurring, occurrenceKey, recu
 import { es } from '@/i18n/es';
 import { formatDate } from '@/i18n/format';
 import { errorText } from '@/lib/api';
-import { Button, Chips, ErrorText, Field, Help, InfoRow, LinkButton, YES_NO } from '@/ui/controls';
+import { AmountField, Button, ErrorText, Help, InfoRow, LinkButton, Segmented, YES_NO } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
 
@@ -46,14 +46,14 @@ export function ConfirmOccurrence({ occurrenceId, onDone }: { occurrenceId: stri
   return (
     <>
       <InfoRow label={fijo.concept} detail={`${es.recurring.expected} ${formatDate(found.expectedOn)}`} />
-      <Field
-        label={es.recurring.amountThisTime} value={text} onChangeText={setAmountText} keyboardType="decimal-pad"
+      <AmountField
+        label={es.recurring.amountThisTime} value={text} onChangeText={setAmountText} currency={info.data.currencyCode}
         error={amountMinor === null ? es.expenses.amountInvalid : undefined}
       />
       {changed && (
         <>
           <Help>{es.recurring.updateEstimate}</Help>
-          <Chips label={es.recurring.estimated} options={YES_NO} value={updateEstimate ? 'on' : 'off'} onChange={(value) => setUpdateEstimate(value === 'on')} />
+          <Segmented label={es.recurring.updateEstimate} options={YES_NO} value={updateEstimate ? 'on' : 'off'} onChange={(value) => setUpdateEstimate(value === 'on')} />
         </>
       )}
       <ErrorText>{errorText(save.error)}</ErrorText>

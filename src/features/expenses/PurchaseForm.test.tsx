@@ -6,17 +6,19 @@ import { useSession } from '@/features/auth/SessionProvider';
 import {
   createPurchase, createRefund, fetchHouseholdInfo, fetchLinkable, fetchPurchase, fetchRefundsOf, type Expense,
 } from '@/features/expenses/api';
-import { fetchCategories } from '@/features/household/categories';
+import { fetchCategories, saveCategory } from '@/features/household/categories';
 import { fetchMembers } from '@/features/members/api';
 import { fetchMethods, type Method } from '@/features/payment-methods/api';
 import { es } from '@/i18n/es';
 import { ApiError } from '@/lib/api';
+import { openRow, pick, pickDay } from '@/test/form';
 import { renderScreen } from '@/test/renderScreen';
+import { fromDate } from '@/ui/calendarDate';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/features/auth/SessionProvider', () => ({ useSession: jest.fn() }));
 jest.mock('@/features/members/api', () => ({ ...jest.requireActual('@/features/members/api'), fetchMembers: jest.fn() }));
-jest.mock('@/features/household/categories', () => ({ ...jest.requireActual('@/features/household/categories'), fetchCategories: jest.fn() }));
+jest.mock('@/features/household/categories', () => ({ ...jest.requireActual('@/features/household/categories'), fetchCategories: jest.fn(), saveCategory: jest.fn() }));
 jest.mock('@/features/payment-methods/api', () => ({ ...jest.requireActual('@/features/payment-methods/api'), fetchMethods: jest.fn() }));
 jest.mock('@/features/expenses/api', () => ({ ...jest.requireActual('@/features/expenses/api'), fetchHouseholdInfo: jest.fn(), createPurchase: jest.fn(),
   createRefund: jest.fn(), fetchLinkable: jest.fn(), fetchPurchase: jest.fn(), fetchRefundsOf: jest.fn(),
@@ -46,6 +48,7 @@ const reciente = original({ id: 'r', purchaseId: 'p3', concept: 'Heladera', cate
 
 const type = async (label: string, text: string) => fireEvent.changeText(await screen.findByLabelText(label), text);
 const choose = async (name: string | RegExp) => fireEvent.press(await screen.findByRole('radio', { name }));
+const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
 const save = async () => fireEvent.press(await screen.findByRole('button', { name: es.expenses.save }));
 const sent = () => jest.mocked(createPurchase).mock.calls[0]?.[0];
 
@@ -90,8 +93,9 @@ test('el botón espera un monto válido', async () => {
 
 test('con un medio con cuotas se ven los montos de cada una (33,33 + 33,33 + 33,34)', async () => {
   await renderScreen(Carga);
-  await choose('Visa');
+  await pick(es.expenses.paidWith, 'Visa');
   await type(es.expenses.amount, '100');
+  await openRow(es.expenses.installments);
   await type(es.expenses.installments, '3');
   expect(await screen.findByText(es.expenses.preview(3, '33,33 · 33,33 · 33,34'))).toBeTruthy();
   await save();
@@ -101,8 +105,9 @@ test('con un medio con cuotas se ven los montos de cada una (33,33 + 33,33 + 33,
 
 test('un total que no alcanza para un centavo por cuota no deja guardar', async () => {
   await renderScreen(Carga);
-  await choose('Visa');
+  await pick(es.expenses.paidWith, 'Visa');
   await type(es.expenses.amount, '0,05');
+  await openRow(es.expenses.installments);
   await type(es.expenses.installments, '12');
   expect(await screen.findByRole('button', { name: es.expenses.save })).toBeDisabled();
   expect(await screen.findByText(es.errors.reasons.amount_too_small)).toBeTruthy();
@@ -111,12 +116,12 @@ test('un total que no alcanza para un centavo por cuota no deja guardar', async 
 test('un medio que no permite cuotas no muestra esa fila', async () => {
   await renderScreen(Carga);
   expect(await screen.findByLabelText(es.expenses.amount)).toBeTruthy();
-  expect(screen.queryByLabelText(es.expenses.installments)).toBeNull();
+  expect(screen.queryByRole('button', { name: new RegExp(`^${es.expenses.installments}:`) })).toBeNull();
 });
 
 test('un medio de una persona fija trae a esa persona', async () => {
   await renderScreen(Carga);
-  await choose('De Beto');
+  await pick(es.expenses.paidWith, 'De Beto');
   await type(es.expenses.amount, '10');
   await save();
   await waitFor(() => expect(createPurchase).toHaveBeenCalled());
@@ -125,33 +130,30 @@ test('un medio de una persona fija trae a esa persona', async () => {
 
 test('un medio que pregunta no deja guardar hasta elegir el reparto', async () => {
   await renderScreen(Carga);
-  await choose('Pregunta');
+  await pick(es.expenses.paidWith, 'Pregunta');
   await type(es.expenses.amount, '10');
   const button = await screen.findByRole('button', { name: es.expenses.save });
   expect(button).toBeDisabled();
-  await choose(es.expenses.common);
+  await pick(es.expenses.split, es.expenses.common);
   expect(button).toBeEnabled();
 });
 
 test('algunas personas: porcentajes que no suman 100 no dejan guardar', async () => {
   await renderScreen(Carga);
   await type(es.expenses.amount, '10');
-  await choose(es.expenses.partial);
+  await pick(es.expenses.split, es.expenses.partial);
   await choose(es.split.percentage);
   const button = await screen.findByRole('button', { name: es.expenses.save });
   expect(button).toBeDisabled();
 });
 
-test('una fecha futura no deja guardar; ayer sí', async () => {
+test('el calendario no deja elegir días futuros; ayer se guarda', async () => {
   await renderScreen(Carga);
   await type(es.expenses.amount, '10');
-  await choose(es.expenses.otherDate);
-  await type(es.expenses.dateText, '04/12/2026');
-  const button = await screen.findByRole('button', { name: es.expenses.save });
-  expect(button).toBeDisabled();
-  expect(await screen.findByText(es.expenses.futureDate)).toBeTruthy();
-  await choose(es.expenses.yesterday);
-  expect(button).toBeEnabled();
+  await pick(es.expenses.date, es.expenses.otherDate);
+  expect(fromDate(screen.getByTestId('calendario').props.maximumDate)).toBe('2026-12-03');
+  await fireEvent(screen.getByTestId('calendario'), 'dismiss');
+  await pick(es.expenses.date, es.expenses.yesterday);
   await save();
   await waitFor(() => expect(createPurchase).toHaveBeenCalled());
   expect(sent()?.purchasedOn).toBe('2026-12-02');
@@ -159,8 +161,7 @@ test('una fecha futura no deja guardar; ayer sí', async () => {
 
 test('una fecha de un período anterior avisa antes de guardar', async () => {
   await renderScreen(Carga);
-  await choose(es.expenses.otherDate);
-  await type(es.expenses.dateText, '10/11/2026');
+  await pickDay('2026-11-10');
   expect(await screen.findByText(es.expenses.pastPeriod)).toBeTruthy();
 });
 
@@ -184,8 +185,154 @@ test('al reintentar tras un error se manda el mismo id', async () => {
 
 test('un medio con pagador muestra quién paga y no pregunta', async () => {
   await renderScreen(Carga);
-  await choose('Visa');
+  await pick(es.expenses.paidWith, 'Visa');
   expect(await screen.findByText(es.expenses.paidByMethod('Ana'))).toBeTruthy();
+});
+
+const outsideScroll = (element: ReturnType<typeof screen.getByRole>) => {
+  let node: typeof element | null = element;
+  while (node && node.type !== 'RCTScrollView') node = node.parent;
+  return node === null;
+};
+const inFooter = (name: string) => outsideScroll(screen.getByRole('button', { name }));
+const row = (label: string, value: string) => screen.queryByRole('button', { name: `${label}: ${value}` });
+
+test('el error al guardar se lee junto a Guardar, sin desplazar', async () => {
+  jest.mocked(createPurchase).mockRejectedValueOnce(new ApiError('unexpected'));
+  await renderScreen(Carga);
+  await type(es.expenses.amount, '10');
+  await save();
+  expect(outsideScroll(await screen.findByText(es.errors.unexpected))).toBe(true);
+});
+
+test('tocar el medio ya elegido no saca la tarjeta adicional', async () => {
+  const conTarjeta: Method = { ...visa, cards: [{ id: 'ad', holderId: 'beto', label: null, splitMode: null, assignedId: null, version: 1 }] };
+  jest.mocked(fetchMethods).mockResolvedValue([cash, conTarjeta]);
+  await renderScreen(Carga);
+  await pick(es.expenses.paidWith, 'Visa');
+  await choose('Beto');
+  await openRow(es.expenses.paidWith);
+  await choose('Visa');
+  await press(es.nav.close);
+  expect(row(es.expenses.paidWith, 'Visa · Beto')).toBeTruthy();
+});
+
+const conGatos = [{ id: 'comida', name: 'Comida' }, { id: 'casa', name: 'Casa' }, { id: 'gatos', name: 'Gatos' }];
+const newCategory = async (name: string) => {
+  await press(es.categories.new);
+  await type(es.categories.name, name);
+  await press(es.categories.add);
+};
+
+test('crear una categoría desde la carga la deja elegida, y el gasto va con ella', async () => {
+  jest.mocked(saveCategory).mockResolvedValue('gatos');
+  jest.mocked(fetchCategories).mockResolvedValueOnce(conGatos.slice(0, 2)).mockResolvedValue(conGatos);
+  await renderScreen(Carga);
+  await type(es.expenses.amount, '10');
+  await newCategory('Gatos');
+  expect(await screen.findByRole('radio', { name: 'Gatos' })).toBeChecked();
+  expect(screen.queryByTestId('hoja')).toBeNull();
+  expect(jest.mocked(saveCategory).mock.calls[0]?.[0]).toEqual({ id: null, name: 'Gatos' });
+  await save();
+  await waitFor(() => expect(createPurchase).toHaveBeenCalled());
+  expect(sent()).toMatchObject({ categoryId: 'gatos', amount: { kind: 'total', minor: 1000 } });
+});
+
+test('si la lista no se puede releer, la categoría creada igual queda elegida', async () => {
+  jest.mocked(saveCategory).mockResolvedValue('gatos');
+  jest.mocked(fetchCategories).mockResolvedValueOnce(conGatos.slice(0, 2)).mockRejectedValue(new Error('sin señal'));
+  await renderScreen(Carga);
+  await screen.findByRole('radio', { name: 'Casa' });
+  await newCategory('Gatos');
+  expect(await screen.findByRole('radio', { name: 'Gatos' })).toBeChecked();
+});
+
+test('un nombre repetido se avisa en la hoja, que queda abierta', async () => {
+  jest.mocked(saveCategory).mockRejectedValue(new ApiError('already_exists'));
+  await renderScreen(Carga);
+  await newCategory('Casa');
+  expect(await screen.findByText(es.categories.repeated)).toBeTruthy();
+  expect(screen.getByTestId('hoja')).toBeTruthy();
+});
+
+test('quien no administra el hogar no ve "Nueva"', async () => {
+  jest.mocked(useSession).mockReturnValue({ status: 'signed-in', userId: 'u2', retry: async () => {} });
+  await renderScreen(Carga);
+  await screen.findByRole('radio', { name: 'Casa' });
+  expect(screen.queryByRole('button', { name: es.categories.new })).toBeNull();
+});
+
+test('un gasto común de hoy: monto, categoría y Guardar', async () => {
+  await renderScreen(Carga);
+  await type(es.expenses.amount, '10');
+  await choose('Casa');
+  expect(row(es.expenses.date, es.expenses.today)).toBeTruthy();
+  expect(inFooter(es.expenses.save)).toBe(true);
+  await save();
+  await waitFor(() => expect(createPurchase).toHaveBeenCalled());
+  expect(sent()).toEqual({
+    id: expect.any(String), purchasedOn: '2026-12-03', methodId: 'cash', categoryId: 'casa', paidById: 'ana',
+    amount: { kind: 'total', minor: 1000 }, split: { scope: 'common' },
+  });
+});
+
+test('cambiar de medio no arrastra cuotas ni pagador del anterior', async () => {
+  await renderScreen(Carga);
+  await type(es.expenses.amount, '10');
+  await pick(es.expenses.paidBy, 'Beto');
+  await pick(es.expenses.paidWith, 'Visa');
+  await openRow(es.expenses.installments);
+  await type(es.expenses.installments, '3');
+  await press(es.expenses.done);
+  expect(row(es.expenses.installments, es.expenses.installmentCount(3))).toBeTruthy();
+  await pick(es.expenses.paidWith, 'Efectivo');
+  expect(row(es.expenses.paidBy, 'Ana')).toBeTruthy();
+  await pick(es.expenses.paidWith, 'Visa');
+  expect(row(es.expenses.installments, es.expenses.noInstallments)).toBeTruthy();
+  await pick(es.expenses.paidWith, 'Efectivo');
+  await save();
+  await waitFor(() => expect(createPurchase).toHaveBeenCalled());
+  expect(sent()).toMatchObject({ methodId: 'cash', paidById: 'ana' });
+  expect(sent()).not.toHaveProperty('installments');
+});
+
+test('la tarjeta adicional se elige en la hoja de medios y se manda', async () => {
+  const conTarjeta: Method = { ...visa, cards: [{ id: 'ad', holderId: 'beto', label: null, splitMode: null, assignedId: null, version: 1 }] };
+  jest.mocked(fetchMethods).mockResolvedValue([cash, conTarjeta]);
+  await renderScreen(Carga);
+  await type(es.expenses.amount, '10');
+  await pick(es.expenses.paidWith, 'Visa');
+  await choose('Beto');
+  expect(row(es.expenses.paidWith, 'Visa · Beto')).toBeTruthy();
+  await save();
+  await waitFor(() => expect(createPurchase).toHaveBeenCalled());
+  expect(sent()).toMatchObject({ methodId: 'visa', cardId: 'ad' });
+});
+
+test('las cuotas inválidas se avisan en la fila y Guardar queda apagado', async () => {
+  await renderScreen(Carga);
+  await type(es.expenses.amount, '10');
+  await pick(es.expenses.paidWith, 'Visa');
+  await openRow(es.expenses.installments);
+  await type(es.expenses.installments, '121');
+  await press(es.expenses.done);
+  expect(screen.getByText(es.expenses.installmentsInvalid)).toBeTruthy();
+  expect(screen.getByRole('button', { name: es.expenses.save })).toBeDisabled();
+});
+
+test('un medio que pregunta muestra "Elegir" en Reparto', async () => {
+  await renderScreen(Carga);
+  await pick(es.expenses.paidWith, 'Pregunta');
+  expect(row(es.expenses.split, es.expenses.choose)).toBeTruthy();
+  expect(screen.getByText(es.expenses.chooseSplit)).toBeTruthy();
+});
+
+test('algo mal en el reparto se lee en la fila con la hoja cerrada', async () => {
+  await renderScreen(Carga);
+  await pick(es.expenses.split, es.expenses.partial);
+  await choose(es.split.percentage);
+  await press(es.expenses.done);
+  expect(screen.getByRole('alert')).toHaveTextContent(es.split.invalid);
 });
 
 const noSignal = () => new ApiError('unexpected', { noSignal: true });
@@ -237,9 +384,9 @@ describe('reintegro', () => {
 
   test('en modo Reintegro no hay cuotas, aunque el medio las permita', async () => {
     await asRefund();
-    await choose('Visa');
+    await pick(es.expenses.method, 'Visa');
     expect(await screen.findByLabelText(es.expenses.amount)).toBeTruthy();
-    expect(screen.queryByLabelText(es.expenses.installments)).toBeNull();
+    expect(screen.queryByRole('button', { name: new RegExp(`^${es.expenses.installments}:`) })).toBeNull();
   });
 
   test('sin vincular: pide categoría y reparto y manda el monto en positivo, sin refundOf', async () => {
@@ -254,6 +401,7 @@ describe('reintegro', () => {
 
   test('buscar la compra: sin escribir se ven las recientes; escribiendo, las que coinciden aunque sean viejas', async () => {
     await asRefund();
+    await openRow(es.expenses.original);
     expect(await screen.findByRole('radio', { name: /Heladera/ })).toBeTruthy();
     await type(es.expenses.searchOriginal, 'verd');
     expect(await screen.findByRole('radio', { name: /Verdulería de verano/ })).toBeTruthy();
@@ -264,19 +412,18 @@ describe('reintegro', () => {
   test('sin coincidencias dice que no la encontró', async () => {
     jest.mocked(fetchLinkable).mockResolvedValue([]);
     await asRefund();
+    await openRow(es.expenses.original);
     await type(es.expenses.searchOriginal, 'zzz');
     expect(await screen.findByText(es.expenses.noMatch)).toBeTruthy();
   });
 
-  test('el botón espera un monto válido y una fecha que no sea futura', async () => {
+  test('el botón espera un monto válido', async () => {
     await asRefund();
     const button = await screen.findByRole('button', { name: es.expenses.save });
     expect(button).toBeDisabled();
     await type(es.expenses.amount, '10');
     expect(button).toBeEnabled();
-    await choose(es.expenses.otherDate);
-    await type(es.expenses.dateText, '04/12/2026');
-    expect(button).toBeDisabled();
+
   });
 
   test('"Lo recibió" en vez de "Pagó" cuando el medio no tiene pagador', async () => {
@@ -341,10 +488,15 @@ describe('reintegro: elegir la compra de la lista', () => {
   test('vinculado: no pide categoría ni reparto, trae el medio de la original y manda refundOf', async () => {
     await asRefund();
     await type(es.expenses.amount, '40');
+    await openRow(es.expenses.original);
     await type(es.expenses.searchOriginal, 'verd');
     const r = await screen.findByRole('radio', { name: /Verdulería · / });
     fireEvent.press(r);
     expect(await screen.findByText(es.expenses.copies)).toBeTruthy();
+    // La hoja se cierra y la fila dice cuál quedó.
+    expect(screen.queryByLabelText(es.expenses.searchOriginal)).toBeNull();
+    expect(screen.getByRole('button', { name: `${es.expenses.original}: Verdulería` })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: new RegExp(`^${es.expenses.split}:`) })).toBeNull();
     expect(screen.queryByRole('radio', { name: es.expenses.partial })).toBeNull();
     await waitFor(() => expect(screen.getByRole('button', { name: es.expenses.save })).toBeEnabled());
     await save();

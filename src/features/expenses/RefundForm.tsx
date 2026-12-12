@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { Input, Output } from '@/domain/api';
 import { parseAmount } from '@/domain/purchase';
 import { refundExceeds } from '@/domain/refund';
@@ -9,28 +9,34 @@ import {
 } from '@/features/expenses/api';
 import { DateFields, useDateChoice } from '@/features/expenses/DateChoice';
 import { Saved } from '@/features/expenses/Saved';
-import { SplitChoice } from '@/features/expenses/SplitChoice';
+import { MethodPicker } from '@/features/expenses/MethodPicker';
+import { SplitSheetRow } from '@/features/expenses/SplitChoice';
+import { gridCategories } from '@/features/household/categoryUsage';
 import { useFormData, type FormData } from '@/features/expenses/useFormData';
 import { useSplitChoice } from '@/features/expenses/useSplitChoice';
 import { es } from '@/i18n/es';
 import { formatDate, formatMoney } from '@/i18n/format';
 import { errorText, isNoSignal } from '@/lib/api';
 import { newId } from '@/lib/newId';
-import { Button, Chips, ErrorText, Field, Help, InfoRow, LinkButton } from '@/ui/controls';
+import { CategoryGrid } from '@/ui/CategoryGrid';
+import { AmountField, Button, ChoiceList, ErrorText, Field, Help, InfoRow, LinkButton, Screen } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
+import { SheetRow } from '@/ui/Sheet';
 import { useSave } from '@/ui/useSave';
 
 const SEARCH_DELAY_MS = 300;
 const NONE = '';
 
+type Props = { title: string; top: ReactNode; onDone: () => void; refundOf?: string };
+
 /** Un reintegro: de una compra (copia su categoría y reparto) o suelto (se piden como en un gasto). */
-export function RefundForm({ onDone, refundOf }: { onDone: () => void; refundOf?: string }) {
+export function RefundForm(props: Props) {
   const data = useFormData();
-  return data.ready ? <RefundFields data={data} onDone={onDone} {...(refundOf && { refundOf })} /> : <QueryStatus query={data.pending} />;
+  return data.ready ? <RefundFields data={data} {...props} /> : <Screen back title={props.title}>{props.top}<QueryStatus query={data.pending} /></Screen>;
 }
 
-function RefundFields({ data, onDone, refundOf }: { data: FormData; onDone: () => void; refundOf?: string }) {
-  const { household, methods, categories, info, me } = data;
+function RefundFields({ data, title, top, onDone, refundOf }: Props & { data: FormData }) {
+  const { household, methods, categories, usage, info, me } = data;
   const { userId } = useSession();
   const [id] = useState(newId);
   const [amountText, setAmountText] = useState('');
@@ -57,11 +63,11 @@ function RefundFields({ data, onDone, refundOf }: { data: FormData; onDone: () =
 
   const method = methods.find((m) => m.id === (methodId ?? from?.methodId)) ?? methods[0]!;
   const card = method.cards.find((c) => c.id === cardId) ?? null;
-  const category = categories.find((c) => c.id === categoryId) ?? categories[0]!;
+  const category = categories.find((c) => c.id === categoryId) ?? gridCategories(categories, usage, null).shown[0]!;
   const split = useSplitChoice({ household, me, method, card });
   const date = useDateChoice(info);
   const persons = household.members.filter((m) => m.kind === 'person');
-  if (result) return <Saved countsIn={result.countsIn} onDone={onDone} />;
+  if (result) return <Screen back title={title}><Saved countsIn={result.countsIn} onDone={onDone} /></Screen>;
 
   const money = (minor: number) => formatMoney(minor, info.currencyCode, info.exponent);
   const amountMinor = parseAmount(amountText, info.exponent);
@@ -87,51 +93,68 @@ function RefundFields({ data, onDone, refundOf }: { data: FormData; onDone: () =
     });
   }
 
+  function changeMethod(nextMethodId: string, nextCardId: string | null) {
+    if (nextMethodId !== method.id) setPaidById(null);
+    setMethodId(nextMethodId);
+    setCardId(nextCardId);
+  }
+
   const payerName = household.members.find((m) => m.id === method.payerId)?.name ?? '';
+  const receiverId = paidById ?? from?.paidById ?? me.id;
+  const receiver = household.members.find((m) => m.id === receiverId)?.name ?? '';
   const options = [
     { value: NONE, label: es.expenses.noOriginal },
     ...(linkable.data ?? []).map((e) => ({ value: e.purchaseId, label: `${e.concept ?? e.categoryName} · ${money(e.amountMinor)} · ${formatDate(e.purchasedOn)}` })),
   ];
+  const originalName = !linked ? es.expenses.noOriginal : from ? from.concept ?? from.categoryName : '';
   return (
-    <>
+    <Screen back title={title} footer={(
+      <>
+        <ErrorText>{isNoSignal(save.error) ? es.outbox.refundNeedsSignal : errorText(save.error)}</ErrorText>
+        <Button label={es.expenses.save} disabled={!valid || save.isPending} onPress={submit} />
+      </>
+    )}>
+      {top}
       {refundOf === undefined ? (
-        <>
-          <Field label={es.expenses.searchOriginal} value={search} onChangeText={setSearch} maxLength={60} />
-          <Chips label={es.expenses.original} options={options} value={picked ?? NONE} onChange={(value) => setPicked(value === NONE ? null : value)} />
-          {linkable.data?.length === 0 && query !== '' && <Help>{es.expenses.noMatch}</Help>}
-        </>
+        <SheetRow tall label={es.expenses.original} value={originalName}>
+          {(close) => (
+            <>
+              <Field label={es.expenses.searchOriginal} value={search} onChangeText={setSearch} maxLength={60} />
+              <ChoiceList
+                label={es.expenses.original} options={options} value={picked ?? NONE}
+                onChange={(value) => { setPicked(value === NONE ? null : value); close(); }}
+              />
+              {linkable.data?.length === 0 && query !== '' && <Help>{es.expenses.noMatch}</Help>}
+            </>
+          )}
+        </SheetRow>
       ) : from ? (
         <InfoRow label={`${es.expenses.original}: ${from.concept ?? from.categoryName}`} detail={`${money(from.amountMinor)} · ${formatDate(from.purchasedOn)}`} />
       ) : gone ? <Help>{es.expenses.gone}</Help> : null}
       {linked && <Help>{es.expenses.copies}</Help>}
-      <Field
-        label={es.expenses.amount} value={amountText} onChangeText={setAmountText} keyboardType="decimal-pad"
+      <AmountField
+        label={es.expenses.amount} value={amountText} onChangeText={setAmountText} currency={info.currencyCode}
         error={amountText !== '' && amountMinor === null ? es.expenses.amountInvalid : undefined}
       />
       {exceeds && <Help>{es.expenses.exceeds}</Help>}
       <Field label={es.expenses.concept} value={concept} onChangeText={setConcept} maxLength={120} />
-      <Chips label={es.expenses.method} options={methods.map((m) => ({ value: m.id, label: m.name }))} value={method.id} onChange={setMethodId} />
-      {method.cards.length > 0 && (
-        <Chips
-          label={es.expenses.card}
-          options={[{ value: '', label: es.expenses.noCard }, ...method.cards.map((c) => ({ value: c.id, label: c.label ?? persons.find((p) => p.id === c.holderId)?.name ?? '' }))]}
-          value={card?.id ?? ''}
-          onChange={(value) => setCardId(value || null)}
-        />
-      )}
+      {!linked && <CategoryGrid categories={categories} usage={usage} value={category.id} onChange={setCategoryId} />}
+      <MethodPicker label={es.expenses.method} methods={methods} persons={persons} method={method} card={card} onChange={changeMethod} />
       <DateFields state={date} />
-      {method.payerId === null
-        ? <Chips label={es.expenses.receivedBy} options={household.members.map((m) => ({ value: m.id, label: m.name }))} value={paidById ?? from?.paidById ?? me.id} onChange={setPaidById} />
-        : <InfoRow label={es.expenses.receivedByMethod(payerName)} />}
-      {!linked && (
-        <>
-          <Chips label={es.expenses.category} options={categories.map((c) => ({ value: c.id, label: c.name }))} value={category.id} onChange={setCategoryId} />
-          <SplitChoice {...split.props} />
-        </>
-      )}
-      <ErrorText>{isNoSignal(save.error) ? es.outbox.refundNeedsSignal : errorText(save.error)}</ErrorText>
-      <Button label={es.expenses.save} disabled={!valid || save.isPending} onPress={submit} />
+      {method.payerId === null ? (
+        <SheetRow label={es.expenses.receivedBy} value={receiver}>
+          {(close) => (
+            <ChoiceList
+              label={es.expenses.receivedBy}
+              options={household.members.map((m) => ({ value: m.id, label: m.name }))}
+              value={receiverId}
+              onChange={(value) => { setPaidById(value); close(); }}
+            />
+          )}
+        </SheetRow>
+      ) : <InfoRow label={es.expenses.receivedByMethod(payerName)} />}
+      {!linked && <SplitSheetRow props={split.props} ok={split.ok} />}
       <LinkButton label={es.expenses.cancel} onPress={onDone} />
-    </>
+    </Screen>
   );
 }
