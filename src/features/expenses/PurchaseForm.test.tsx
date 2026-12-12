@@ -11,7 +11,7 @@ import { fetchMembers } from '@/features/members/api';
 import { fetchMethods, type Method } from '@/features/payment-methods/api';
 import { es } from '@/i18n/es';
 import { ApiError } from '@/lib/api';
-import { pick, pickDay } from '@/test/form';
+import { openRow, pick, pickDay } from '@/test/form';
 import { renderScreen } from '@/test/renderScreen';
 import { fromDate } from '@/ui/calendarDate';
 
@@ -48,6 +48,7 @@ const reciente = original({ id: 'r', purchaseId: 'p3', concept: 'Heladera', cate
 
 const type = async (label: string, text: string) => fireEvent.changeText(await screen.findByLabelText(label), text);
 const choose = async (name: string | RegExp) => fireEvent.press(await screen.findByRole('radio', { name }));
+const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
 const save = async () => fireEvent.press(await screen.findByRole('button', { name: es.expenses.save }));
 const sent = () => jest.mocked(createPurchase).mock.calls[0]?.[0];
 
@@ -92,8 +93,9 @@ test('el botón espera un monto válido', async () => {
 
 test('con un medio con cuotas se ven los montos de cada una (33,33 + 33,33 + 33,34)', async () => {
   await renderScreen(Carga);
-  await choose('Visa');
+  await pick(es.expenses.paidWith, 'Visa');
   await type(es.expenses.amount, '100');
+  await openRow(es.expenses.installments);
   await type(es.expenses.installments, '3');
   expect(await screen.findByText(es.expenses.preview(3, '33,33 · 33,33 · 33,34'))).toBeTruthy();
   await save();
@@ -103,8 +105,9 @@ test('con un medio con cuotas se ven los montos de cada una (33,33 + 33,33 + 33,
 
 test('un total que no alcanza para un centavo por cuota no deja guardar', async () => {
   await renderScreen(Carga);
-  await choose('Visa');
+  await pick(es.expenses.paidWith, 'Visa');
   await type(es.expenses.amount, '0,05');
+  await openRow(es.expenses.installments);
   await type(es.expenses.installments, '12');
   expect(await screen.findByRole('button', { name: es.expenses.save })).toBeDisabled();
   expect(await screen.findByText(es.errors.reasons.amount_too_small)).toBeTruthy();
@@ -113,12 +116,12 @@ test('un total que no alcanza para un centavo por cuota no deja guardar', async 
 test('un medio que no permite cuotas no muestra esa fila', async () => {
   await renderScreen(Carga);
   expect(await screen.findByLabelText(es.expenses.amount)).toBeTruthy();
-  expect(screen.queryByLabelText(es.expenses.installments)).toBeNull();
+  expect(screen.queryByRole('button', { name: new RegExp(`^${es.expenses.installments}:`) })).toBeNull();
 });
 
 test('un medio de una persona fija trae a esa persona', async () => {
   await renderScreen(Carga);
-  await choose('De Beto');
+  await pick(es.expenses.paidWith, 'De Beto');
   await type(es.expenses.amount, '10');
   await save();
   await waitFor(() => expect(createPurchase).toHaveBeenCalled());
@@ -127,18 +130,18 @@ test('un medio de una persona fija trae a esa persona', async () => {
 
 test('un medio que pregunta no deja guardar hasta elegir el reparto', async () => {
   await renderScreen(Carga);
-  await choose('Pregunta');
+  await pick(es.expenses.paidWith, 'Pregunta');
   await type(es.expenses.amount, '10');
   const button = await screen.findByRole('button', { name: es.expenses.save });
   expect(button).toBeDisabled();
-  await choose(es.expenses.common);
+  await pick(es.expenses.split, es.expenses.common);
   expect(button).toBeEnabled();
 });
 
 test('algunas personas: porcentajes que no suman 100 no dejan guardar', async () => {
   await renderScreen(Carga);
   await type(es.expenses.amount, '10');
-  await choose(es.expenses.partial);
+  await pick(es.expenses.split, es.expenses.partial);
   await choose(es.split.percentage);
   const button = await screen.findByRole('button', { name: es.expenses.save });
   expect(button).toBeDisabled();
@@ -182,8 +185,88 @@ test('al reintentar tras un error se manda el mismo id', async () => {
 
 test('un medio con pagador muestra quién paga y no pregunta', async () => {
   await renderScreen(Carga);
-  await choose('Visa');
+  await pick(es.expenses.paidWith, 'Visa');
   expect(await screen.findByText(es.expenses.paidByMethod('Ana'))).toBeTruthy();
+});
+
+const inFooter = (name: string) => {
+  let node: ReturnType<typeof screen.getByRole> | null = screen.getByRole('button', { name });
+  while (node && node.type !== 'RCTScrollView') node = node.parent;
+  return node === null;
+};
+const row = (label: string, value: string) => screen.queryByRole('button', { name: `${label}: ${value}` });
+
+test('un gasto común de hoy: monto, categoría y Guardar', async () => {
+  await renderScreen(Carga);
+  await type(es.expenses.amount, '10');
+  await choose('Casa');
+  expect(row(es.expenses.date, es.expenses.today)).toBeTruthy();
+  expect(inFooter(es.expenses.save)).toBe(true);
+  await save();
+  await waitFor(() => expect(createPurchase).toHaveBeenCalled());
+  expect(sent()).toEqual({
+    id: expect.any(String), purchasedOn: '2026-12-03', methodId: 'cash', categoryId: 'casa', paidById: 'ana',
+    amount: { kind: 'total', minor: 1000 }, split: { scope: 'common' },
+  });
+});
+
+test('cambiar de medio no arrastra cuotas ni pagador del anterior', async () => {
+  await renderScreen(Carga);
+  await type(es.expenses.amount, '10');
+  await pick(es.expenses.paidBy, 'Beto');
+  await pick(es.expenses.paidWith, 'Visa');
+  await openRow(es.expenses.installments);
+  await type(es.expenses.installments, '3');
+  await press(es.expenses.done);
+  expect(row(es.expenses.installments, es.expenses.installmentCount(3))).toBeTruthy();
+  await pick(es.expenses.paidWith, 'Efectivo');
+  expect(row(es.expenses.paidBy, 'Ana')).toBeTruthy();
+  await pick(es.expenses.paidWith, 'Visa');
+  expect(row(es.expenses.installments, es.expenses.noInstallments)).toBeTruthy();
+  await pick(es.expenses.paidWith, 'Efectivo');
+  await save();
+  await waitFor(() => expect(createPurchase).toHaveBeenCalled());
+  expect(sent()).toMatchObject({ methodId: 'cash', paidById: 'ana' });
+  expect(sent()).not.toHaveProperty('installments');
+});
+
+test('la tarjeta adicional se elige en la hoja de medios y se manda', async () => {
+  const conTarjeta: Method = { ...visa, cards: [{ id: 'ad', holderId: 'beto', label: null, splitMode: null, assignedId: null, version: 1 }] };
+  jest.mocked(fetchMethods).mockResolvedValue([cash, conTarjeta]);
+  await renderScreen(Carga);
+  await type(es.expenses.amount, '10');
+  await pick(es.expenses.paidWith, 'Visa');
+  await choose('Beto');
+  expect(row(es.expenses.paidWith, 'Visa · Beto')).toBeTruthy();
+  await save();
+  await waitFor(() => expect(createPurchase).toHaveBeenCalled());
+  expect(sent()).toMatchObject({ methodId: 'visa', cardId: 'ad' });
+});
+
+test('las cuotas inválidas se avisan en la fila y Guardar queda apagado', async () => {
+  await renderScreen(Carga);
+  await type(es.expenses.amount, '10');
+  await pick(es.expenses.paidWith, 'Visa');
+  await openRow(es.expenses.installments);
+  await type(es.expenses.installments, '121');
+  await press(es.expenses.done);
+  expect(screen.getByText(es.expenses.installmentsInvalid)).toBeTruthy();
+  expect(screen.getByRole('button', { name: es.expenses.save })).toBeDisabled();
+});
+
+test('un medio que pregunta muestra "Elegir" en Reparto', async () => {
+  await renderScreen(Carga);
+  await pick(es.expenses.paidWith, 'Pregunta');
+  expect(row(es.expenses.split, es.expenses.choose)).toBeTruthy();
+  expect(screen.getByText(es.expenses.chooseSplit)).toBeTruthy();
+});
+
+test('algo mal en el reparto se lee en la fila con la hoja cerrada', async () => {
+  await renderScreen(Carga);
+  await pick(es.expenses.split, es.expenses.partial);
+  await choose(es.split.percentage);
+  await press(es.expenses.done);
+  expect(screen.getByRole('alert')).toHaveTextContent(es.split.invalid);
 });
 
 const noSignal = () => new ApiError('unexpected', { noSignal: true });

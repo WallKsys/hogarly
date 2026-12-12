@@ -117,18 +117,20 @@ export function LinkButton({ label, onPress, disabled = false }: { label: string
   );
 }
 
-/** Una fila con flecha abre algo. */
-export function Row({ label, detail, leading, onPress }: { label: string; detail?: string; leading?: ReactNode; onPress: () => void }) {
+/** Una fila con flecha abre algo. `action` dice con palabras qué hace, en lugar de la flecha; `name`, cómo se la nombra. */
+export function Row({ label, detail, leading, action, name, onPress }: {
+  label: string; detail?: string; leading?: ReactNode; action?: string; name?: string; onPress: () => void;
+}) {
   const styles = useStyles();
   const { colors } = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.row}>
+    <Pressable accessibilityRole="button" accessibilityLabel={name ?? label} onPress={onPress} style={styles.row}>
       {leading}
       <View style={styles.fill}>
         <Text style={styles.rowLabel}>{label}</Text>
         {detail && <Text style={styles.help}>{detail}</Text>}
       </View>
-      <Icon name="chevron-right" color={colors.muted} />
+      {action ? <Text style={styles.linkText}>{action}</Text> : <Icon name="chevron-right" color={colors.muted} />}
     </Pressable>
   );
 }

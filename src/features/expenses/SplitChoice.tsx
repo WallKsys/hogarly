@@ -1,14 +1,44 @@
 import type { Scope } from '@/domain/expenseSplit';
 import type { SplitBasis } from '@/domain/split';
 import { es } from '@/i18n/es';
-import { Chips, Help } from '@/ui/controls';
-import { SplitEditor, type SplitRow } from '@/ui/SplitEditor';
+import { Button, Chips, Help } from '@/ui/controls';
+import { SheetRow } from '@/ui/Sheet';
+import { SplitEditor, splitError, type SplitRow } from '@/ui/SplitEditor';
 
 const SCOPES = [
   { value: 'common', label: es.expenses.common },
   { value: 'partial', label: es.expenses.partial },
   { value: 'personal', label: es.expenses.personal },
 ] as const;
+
+type SplitChoiceProps = Parameters<typeof SplitChoice>[0];
+
+/**
+ * La fila "Reparto" y su hoja. `ok`: lo elegido alcanza para guardar. `unchanged`: al editar, todavía no
+ * se tocó y queda como estaba.
+ */
+export function SplitSheetRow({ props, ok, unchanged = false }: { props: SplitChoiceProps; ok: boolean; unchanged?: boolean }) {
+  const { scope, persons, personalId, basis, rows, onScope } = props;
+  const value = unchanged ? es.expenses.splitUnchanged
+    : scope === null ? es.expenses.choose
+    : scope === 'common' ? es.expenses.common
+    : scope === 'partial' ? es.expenses.partial
+    : persons.find((p) => p.id === personalId)?.name ?? es.expenses.personal;
+  const error = unchanged || ok ? undefined
+    : scope === null ? es.expenses.chooseSplit
+    : scope === 'partial' ? splitError(basis, rows) ?? undefined
+    : es.expenses.choosePerson;
+  return (
+    <SheetRow label={es.expenses.split} value={value} error={error}>
+      {(close) => (
+        <>
+          <SplitChoice {...props} onScope={(next) => { onScope(next); if (next === 'common') close(); }} />
+          <Button label={es.expenses.done} onPress={close} />
+        </>
+      )}
+    </SheetRow>
+  );
+}
 
 /** A quién corresponde un gasto: común, algunas personas o una persona. Lo usan la carga y la edición. */
 export function SplitChoice({ scope, onScope, persons, personalId, onPersonal, basis, onBasis, rows, onRow }: {
