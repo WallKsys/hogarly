@@ -24,7 +24,15 @@ Leído el 2026-12-02.
 
 ## Actualizaciones a distancia
 
-El APK de prueba (perfil `preview`) busca cambios al abrirse y los usa la vez siguiente: abrir, cerrar del todo y volver a abrir. Se publican con `npx eas-cli update --channel preview --environment preview -m "qué cambia"`, después de `npm run check`; si el cambio necesita migración o `api`, se suben antes.
+El APK de prueba (perfil `preview`) busca cambios al abrirse y los usa la vez siguiente: abrir, cerrar del todo y volver a abrir. Antes de publicar: `npm run check`, y si el cambio necesita migración o `api`, se suben antes. Se arma el paquete sin el `.env` local, se comprueba que apunta al remoto y se publica ese mismo paquete:
+
+```sh
+npx eas-cli env:exec preview "EXPO_NO_DOTENV=1 npx expo export --platform android --clear" --non-interactive
+grep -a -c "wechlfwjhhoxogzbboit.supabase.co" dist/_expo/static/js/android/*.hbc   # tiene que dar 1
+npx eas-cli update --channel preview --environment preview --platform android --skip-bundler --input-dir dist -m "qué cambia"
+```
+
+En **Configuración**, abajo, cada celular dice qué versión corre y de cuándo es.
 
 Hace falta un APK nuevo solo si cambia algo nativo (una librería nativa, permisos, ícono, versión de Expo): la versión de compatibilidad (`fingerprint`) cambia sola y el APK viejo no recibe lo que no puede correr.
 
