@@ -12,9 +12,10 @@ beforeEach(seedUsers);
 const balances = async (n: number, memberId: string | null = null) => Object.fromEntries(
   (await look(n, (tx) => tx`select other_member_id as other, owed_minor::int as owed from public.my_balances(${memberId})`)).map((r) => [r.other, r.owed]));
 /** Renglones de `balance_breakdown`, con el monto y su estado. */
-const lines = (n: number, member: string, other: string) => look(n, (tx) => tx`
-  select kind, amount_minor::int as amount, status, concept from public.balance_breakdown(${member}, ${other})`);
-const counted = (rows: { amount: number; status: string }[]) => rows.filter((r) => r.status === 'counted').reduce((sum, r) => sum + r.amount, 0);
+type Line = { kind: string; amount: number; status: string; concept: string | null };
+const lines = async (n: number, member: string, other: string) => [...await look(n, (tx) => tx`
+  select kind, amount_minor::int as amount, status, concept from public.balance_breakdown(${member}, ${other})`)] as unknown as Line[];
+const counted = (rows: Line[]) => rows.filter((r) => r.status === 'counted').reduce((sum, r) => sum + r.amount, 0);
 const debts = (n: number) => look(n, (tx) => tx`
   select debtor_id as "debtorId", creditor_id as "creditorId", owed_minor::int as "owedMinor" from public.household_transfers()`);
 const cash = (n: number) => look(n, async (tx) => (await tx`select id from public.payment_methods where payer_member_id is null`)[0]!.id as string);
