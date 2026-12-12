@@ -44,7 +44,7 @@ beforeEach(() => {
 });
 
 test('muestra el título con el período y una deuda en cada sentido', async () => {
-  jest.mocked(fetchBalances).mockResolvedValue([{ otherId: 'm-beto', owedMinor: -125050 }, { otherId: 'm-caro', owedMinor: 30000 }]);
+  jest.mocked(fetchBalances).mockResolvedValue([{ otherId: 'm-beto', owedMinor: -125050, currencyCode: 'ARS' }, { otherId: 'm-caro', owedMinor: 30000, currencyCode: 'ARS' }]);
   await open();
   expect(await screen.findByRole('button', { name: es.balances.owesYou('Beto', 'ARS 1.250,50') })).toBeTruthy();
   expect(screen.getByRole('button', { name: es.balances.youOwe('Caro', 'ARS 300,00') })).toBeTruthy();
@@ -53,7 +53,7 @@ test('muestra el título con el período y una deuda en cada sentido', async () 
 
 test('arriba aparecen los pagos que esperan mi confirmación', async () => {
   jest.mocked(fetchPayments).mockResolvedValue([{
-    id: 'p1', fromId: 'm-beto', toId: 'm-ana', amountMinor: 5000, paidOn: '2026-12-10', note: null, status: 'pending', version: 1,
+    id: 'p1', fromId: 'm-beto', toId: 'm-ana', amountMinor: 5000, currencyCode: 'ARS', paidOn: '2026-12-10', note: null, status: 'pending', version: 1,
     rejectionNote: null, resolvedAt: null,
   }]);
   await open();
@@ -62,7 +62,7 @@ test('arriba aparecen los pagos que esperan mi confirmación', async () => {
 });
 
 test('el bloque muestra el neto de lo que veo', async () => {
-  jest.mocked(fetchBalances).mockResolvedValue([{ otherId: 'm-beto', owedMinor: -125050 }, { otherId: 'm-caro', owedMinor: 30000 }]);
+  jest.mocked(fetchBalances).mockResolvedValue([{ otherId: 'm-beto', owedMinor: -125050, currencyCode: 'ARS' }, { otherId: 'm-caro', owedMinor: 30000, currencyCode: 'ARS' }]);
   await open();
   expect(await screen.findByRole('header', { name: es.balances.net.owed })).toBeTruthy();
   expect(screen.getByText('ARS 950,50')).toBeTruthy();
@@ -70,7 +70,7 @@ test('el bloque muestra el neto de lo que veo', async () => {
 
 test('mirando a alguien a cargo, el bloque habla de esa persona', async () => {
   jest.mocked(fetchMembers).mockResolvedValue(household([ANA, BETO, CARO, FONDO]) as never);
-  jest.mocked(fetchBalances).mockImplementation(async (id) => (id === 'm-fondo' ? [{ otherId: 'm-beto', owedMinor: -5000 }] : []));
+  jest.mocked(fetchBalances).mockImplementation(async (id) => (id === 'm-fondo' ? [{ otherId: 'm-beto', owedMinor: -5000, currencyCode: 'ARS' }] : []));
   await open();
   await fireEvent.press(await screen.findByRole('radio', { name: 'Fondo' }));
   expect(await screen.findByRole('header', { name: es.balances.net.owedFor('Fondo') })).toBeTruthy();
@@ -83,15 +83,15 @@ test('sin deudas dice que está al día', async () => {
 });
 
 test('sin deudas de todo el hogar no hay "Para saldar todo"', async () => {
-  jest.mocked(fetchBalances).mockResolvedValue([{ otherId: 'm-beto', owedMinor: 100 }]);
+  jest.mocked(fetchBalances).mockResolvedValue([{ otherId: 'm-beto', owedMinor: 100, currencyCode: 'ARS' }]);
   await open();
   await screen.findByRole('button', { name: es.balances.youOwe('Beto', 'ARS 1,00') });
   expect(screen.queryByText(es.balances.transfersTitle)).toBeNull();
 });
 
 test('con deudas del hogar muestra las transferencias con nombres', async () => {
-  jest.mocked(fetchBalances).mockResolvedValue([{ otherId: 'm-beto', owedMinor: 100 }]);
-  jest.mocked(fetchTransfers).mockResolvedValue([{ debtorId: 'm-beto', creditorId: 'm-caro', owedMinor: 5000 }, { debtorId: 'm-caro', creditorId: 'm-ana', owedMinor: 5000 }]);
+  jest.mocked(fetchBalances).mockResolvedValue([{ otherId: 'm-beto', owedMinor: 100, currencyCode: 'ARS' }]);
+  jest.mocked(fetchTransfers).mockResolvedValue([{ debtorId: 'm-beto', creditorId: 'm-caro', owedMinor: 5000, currencyCode: 'ARS' }, { debtorId: 'm-caro', creditorId: 'm-ana', owedMinor: 5000, currencyCode: 'ARS' }]);
   await open();
   expect(await screen.findByText(es.balances.transfersTitle)).toBeTruthy();
   // La cadena Beto → Caro → Ana se salda con una sola transferencia: Beto le paga a Ana.
@@ -106,7 +106,7 @@ test('quien no tiene a nadie a cargo no ve el selector', async () => {
 
 test('un responsable elige el fondo y se piden los saldos del fondo, con su redacción', async () => {
   jest.mocked(fetchMembers).mockResolvedValue(household([ANA, BETO, CARO, FONDO]) as never);
-  jest.mocked(fetchBalances).mockImplementation(async (id) => (id === 'm-fondo' ? [{ otherId: 'm-beto', owedMinor: -5000 }] : []));
+  jest.mocked(fetchBalances).mockImplementation(async (id) => (id === 'm-fondo' ? [{ otherId: 'm-beto', owedMinor: -5000, currencyCode: 'ARS' }] : []));
   await open();
   await fireEvent.press(await screen.findByRole('radio', { name: 'Fondo' }));
   expect(await screen.findByRole('button', { name: es.balances.owes('Beto', 'Fondo', 'ARS 50,00') })).toBeTruthy();
@@ -115,13 +115,13 @@ test('un responsable elige el fondo y se piden los saldos del fondo, con su reda
 });
 
 test('una persona que ya no está en el hogar se muestra como ex miembro', async () => {
-  jest.mocked(fetchBalances).mockResolvedValue([{ otherId: 'm-fuera', owedMinor: 700 }]);
+  jest.mocked(fetchBalances).mockResolvedValue([{ otherId: 'm-fuera', owedMinor: 700, currencyCode: 'ARS' }]);
   await open();
   expect(await screen.findByRole('button', { name: es.balances.youOwe(es.balances.exMember, 'ARS 7,00') })).toBeTruthy();
 });
 
 test('sin señal con una lectura anterior se ve lo guardado y cuándo se leyó', async () => {
-  jest.mocked(fetchBalances).mockResolvedValueOnce([{ otherId: 'm-beto', owedMinor: 100 }]);
+  jest.mocked(fetchBalances).mockResolvedValueOnce([{ otherId: 'm-beto', owedMinor: 100, currencyCode: 'ARS' }]);
   const { client } = await open();
   await screen.findByRole('button', { name: es.balances.youOwe('Beto', 'ARS 1,00') });
   expect(screen.queryByText(/Última lectura/)).toBeNull();
@@ -134,7 +134,7 @@ test('sin señal con una lectura anterior se ve lo guardado y cuándo se leyó',
 
 test('el responsable de un ex miembro lo elige y ve sus saldos', async () => {
   jest.mocked(fetchFormerMembers).mockResolvedValue([{ id: 'm-dani', name: 'Dani', guardianId: 'm-ana' }]);
-  jest.mocked(fetchBalances).mockImplementation(async (id) => (id === 'm-dani' ? [{ otherId: 'm-beto', owedMinor: 4000 }] : []));
+  jest.mocked(fetchBalances).mockImplementation(async (id) => (id === 'm-dani' ? [{ otherId: 'm-beto', owedMinor: 4000, currencyCode: 'ARS' }] : []));
   await open();
   await fireEvent.press(await screen.findByRole('radio', { name: 'Dani' }));
   expect(await screen.findByRole('button', { name: es.balances.owes('Dani', 'Beto', 'ARS 40,00') })).toBeTruthy();
@@ -152,7 +152,7 @@ test('un ex miembro a cargo sin saldo no se ofrece: no hay nada que ver', async 
 
 test('un ex miembro a cargo con saldo en cero en todos sus pares tampoco', async () => {
   jest.mocked(fetchFormerMembers).mockResolvedValue([{ id: 'm-dani', name: 'Dani', guardianId: 'm-ana' }]);
-  jest.mocked(fetchBalances).mockImplementation(async (id) => (id === 'm-dani' ? [{ otherId: 'm-beto', owedMinor: 0 }] : []));
+  jest.mocked(fetchBalances).mockImplementation(async (id) => (id === 'm-dani' ? [{ otherId: 'm-beto', owedMinor: 0, currencyCode: 'ARS' }] : []));
   await open();
   await screen.findByText(es.balances.settled);
   await waitFor(() => expect(fetchBalances).toHaveBeenCalledWith('m-dani'));
@@ -161,7 +161,7 @@ test('un ex miembro a cargo con saldo en cero en todos sus pares tampoco', async
 
 test('un ex miembro que no está a cargo no se ofrece, pero se nombra', async () => {
   jest.mocked(fetchFormerMembers).mockResolvedValue([{ id: 'm-dani', name: 'Dani', guardianId: 'm-caro' }]);
-  jest.mocked(fetchBalances).mockResolvedValue([{ otherId: 'm-dani', owedMinor: 700 }]);
+  jest.mocked(fetchBalances).mockResolvedValue([{ otherId: 'm-dani', owedMinor: 700, currencyCode: 'ARS' }]);
   await open();
   expect(await screen.findByRole('button', { name: es.balances.youOwe('Dani', 'ARS 7,00') })).toBeTruthy();
   expect(screen.queryByText(es.balances.forMember)).toBeNull();
@@ -169,7 +169,7 @@ test('un ex miembro que no está a cargo no se ofrece, pero se nombra', async ()
 
 // Va al final: navegar deja la ruta abierta para las pruebas que siguen.
 test('tocar una persona abre su detalle', async () => {
-  jest.mocked(fetchBalances).mockResolvedValue([{ otherId: 'm-beto', owedMinor: -100 }]);
+  jest.mocked(fetchBalances).mockResolvedValue([{ otherId: 'm-beto', owedMinor: -100, currencyCode: 'ARS' }]);
   await open();
   await fireEvent.press(await screen.findByRole('button', { name: es.balances.owesYou('Beto', 'ARS 1,00') }));
   expect(await screen.findByText('detalle')).toBeTruthy();

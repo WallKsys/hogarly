@@ -66,7 +66,7 @@ test('sin señal avisa que los pagos necesitan conexión', async () => {
 
 test('editar manda la versión y conserva la fecha y la nota', async () => {
   await open({
-    id: 'p1', fromId: 'm-beto', toId: 'm-ana', amountMinor: 5000, paidOn: '2026-12-01', note: 'transferencia', status: 'pending',
+    id: 'p1', fromId: 'm-beto', toId: 'm-ana', amountMinor: 5000, currencyCode: 'ARS', paidOn: '2026-12-01', note: 'transferencia', status: 'pending',
     version: 3, rejectionNote: null, resolvedAt: null,
   });
   expect((await screen.findByLabelText(es.payments.amount)).props.value).toBe('50,00');

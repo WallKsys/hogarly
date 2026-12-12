@@ -1,9 +1,10 @@
 import { useState } from 'react';
+import { currencyExponent } from '@/domain/currencies';
 import type { Input } from '@/domain/api';
 import type { Scope } from '@/domain/expenseSplit';
 import { amountFits, formatAmount, parseAmount } from '@/domain/purchase';
 import { checkSplit, type SplitBasis } from '@/domain/split';
-import { updatePurchase, type Expense, type HouseholdInfo } from '@/features/expenses/api';
+import { updatePurchase, type Expense } from '@/features/expenses/api';
 import { scopeChoices, type EditScope } from '@/features/expenses/scopes';
 import { SplitSheetRow } from '@/features/expenses/SplitChoice';
 import { categoriesKey, fetchCategories } from '@/features/household/categories';
@@ -31,11 +32,10 @@ const scopeLabel: Record<EditScope, string> = { this: es.expenses.scopeThis, fol
  * Cambia concepto, categoría, monto o reparto de las cuotas que alcanza el alcance elegido. Manda solo
  * lo que cambió. Lo escrito no se pisa si alguien más lo cambia mientras tanto: avisa.
  */
-export function EditPurchase({ expenses, selected, household, info, onClose }: {
+export function EditPurchase({ expenses, selected, household, onClose }: {
   expenses: Expense[];
   selected: Expense;
   household: Household;
-  info: HouseholdInfo;
   onClose: () => void;
 }) {
   const { userId } = useSession();
@@ -46,7 +46,8 @@ export function EditPurchase({ expenses, selected, household, info, onClose }: {
   const choices = scopeChoices(selected.installmentNumber, selected.installmentCount);
   const [scope, setScope] = useState<EditScope>(choices[0]!);
   // Un reintegro se guarda negativo, pero se escribe (y se manda) en positivo.
-  const initialAmount = formatAmount(Math.abs(selected.amountMinor), info.exponent);
+  const exponent = currencyExponent(selected.currencyCode) ?? 2;
+  const initialAmount = formatAmount(Math.abs(selected.amountMinor), exponent);
   const [concept, setConcept] = useState(selected.concept ?? '');
   const [categoryId, setCategoryId] = useState(selected.categoryId);
   const [amountText, setAmountText] = useState(initialAmount);
@@ -66,7 +67,7 @@ export function EditPurchase({ expenses, selected, household, info, onClose }: {
   const copied = selected.refundOfId !== null;
   const reached = scope === 'this' ? 1 : scope === 'following' ? expenses.filter((e) => e.installmentNumber >= selected.installmentNumber).length : expenses.length;
   const amountChanged = amountText !== initialAmount;
-  const amountMinor = parseAmount(amountText, info.exponent);
+  const amountMinor = parseAmount(amountText, exponent);
   const rows: SplitRow[] = persons.map((p) => ({
     id: p.id, label: p.name, participates: rowStates[p.id]?.participates ?? true, percentText: rowStates[p.id]?.percentText ?? '',
   }));
@@ -96,7 +97,7 @@ export function EditPurchase({ expenses, selected, household, info, onClose }: {
         <Chips label={es.expenses.scope} options={choices.map((value) => ({ value, label: scopeLabel[value] }))} value={scope} onChange={setScope} />
       )}
       <AmountField
-        label={es.expenses.amount} value={amountText} onChangeText={setAmountText} currency={info.currencyCode}
+        label={es.expenses.amount} value={amountText} onChangeText={setAmountText} currency={selected.currencyCode}
         error={amountMinor === null ? es.expenses.amountInvalid : undefined}
       />
       <Field label={es.expenses.concept} value={concept} onChangeText={setConcept} maxLength={120} />

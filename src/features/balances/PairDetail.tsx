@@ -34,8 +34,8 @@ export function PairDetail({ memberId, otherId }: { memberId: string; otherId: s
     );
   }
   const nameOf = (id: string) => people.find((m) => m.id === id)?.name ?? es.balances.exMember;
-  const { currencyCode, exponent } = info.data;
-  const money = (minor: number) => formatMoney(Math.abs(minor), currencyCode, exponent);
+  const { currencyCode } = info.data;
+  const money = (minor: number) => formatMoney(Math.abs(minor), currencyCode);
   const counted = lines.data.filter((l) => !l.pending);
   const pending = lines.data.filter((l) => l.pending);
   const total = counted.reduce((sum, l) => sum + l.amountMinor, 0);

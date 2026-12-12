@@ -32,7 +32,7 @@ export function RecurringDetail({ id, onDone }: { id: string; onDone: () => void
 
   const author = members.data.members.find((m) => m.id === fijo.createdById);
   const canEdit = me !== undefined && (author ? canEditExpense(me, author, fijo.scope) : me.role === 'admin');
-  const money = formatMoney(fijo.estimatedMinor, info.data.currencyCode, info.data.exponent);
+  const money = formatMoney(fijo.estimatedMinor, fijo.currencyCode);
   const payer = members.data.members.find((m) => m.id === fijo.paidById)?.name ?? '';
   return (
     <>

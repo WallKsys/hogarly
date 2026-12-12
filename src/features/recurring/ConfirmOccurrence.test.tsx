@@ -22,7 +22,7 @@ const ana: Member = { id: 'ana', name: 'Ana', kind: 'person', userId: 'u1', role
 const caro: Member = { ...ana, id: 'caro', name: 'Caro', userId: 'u3', role: 'member' };
 const alquiler: Recurring = {
   id: 'r1', concept: 'Alquiler', categoryId: 'casa', categoryName: 'Casa', methodId: 'cash', methodName: 'Efectivo', cardId: null, paidById: 'ana',
-  createdById: 'ana', estimatedMinor: 100000, dateRule: { kind: 'day_of_month', day: 10 }, autoConfirm: false, splitBasis: null,
+  createdById: 'ana', estimatedMinor: 100000, currencyCode: 'ARS', dateRule: { kind: 'day_of_month', day: 10 }, autoConfirm: false, splitBasis: null,
   scope: 'common', visibility: 'open', startsOn: '2026-11-01', endsOn: null, version: 3, shares: [],
 };
 const occurrence = (over: Partial<Occurrence> = {}): Occurrence => ({
@@ -51,6 +51,13 @@ test('muestra el fijo, su fecha esperada y la estimación precargada', async () 
   expect(await screen.findByText('Alquiler')).toBeTruthy();
   expect(screen.getByText(new RegExp(formatDate('2026-12-10')))).toBeTruthy();
   expect(screen.getByDisplayValue('1.000,00')).toBeTruthy();
+});
+
+test('un fijo en una moneda sin decimales se confirma en esa moneda', async () => {
+  jest.mocked(fetchRecurring).mockResolvedValue([{ ...alquiler, currencyCode: 'CLP' }]);
+  await open();
+  expect(await screen.findByDisplayValue('100.000')).toBeTruthy();
+  expect(screen.getByText('CLP')).toBeTruthy();
 });
 
 test('confirmar sin tocar nada manda solo la ocurrencia y muestra en qué período cuenta', async () => {

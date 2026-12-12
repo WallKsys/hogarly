@@ -9,6 +9,8 @@ export type Payment = {
   fromId: string;
   toId: string;
   amountMinor: number;
+  /** La deuda que salda. No se edita. */
+  currencyCode: string;
   paidOn: LocalDate;
   note: string | null;
   status: PaymentStatus;
@@ -24,12 +26,12 @@ export const paymentsKey = (userId: string | null) => ['balances', userId, 'paym
 /** Los pagos que ve quien llama (la RLS decide), sin los cancelados, lo más nuevo primero. */
 export async function fetchPayments(): Promise<Payment[]> {
   const { data, error } = await supabase.from('settlement_payments')
-    .select('id, from_member_id, to_member_id, amount_minor, paid_on, note, status, version, rejection_note, resolved_at')
+    .select('id, from_member_id, to_member_id, amount_minor, currency_code, paid_on, note, status, version, rejection_note, resolved_at')
     .neq('status', 'cancelled')
     .order('paid_on', { ascending: false });
   if (error) throw error;
   return data.map((p) => ({
-    id: p.id, fromId: p.from_member_id, toId: p.to_member_id, amountMinor: p.amount_minor, paidOn: p.paid_on, note: p.note,
+    id: p.id, fromId: p.from_member_id, toId: p.to_member_id, amountMinor: p.amount_minor, currencyCode: p.currency_code, paidOn: p.paid_on, note: p.note,
     status: p.status, version: p.version, rejectionNote: p.rejection_note, resolvedAt: p.resolved_at,
   }));
 }

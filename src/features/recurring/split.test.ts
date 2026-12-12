@@ -3,7 +3,7 @@ import { existingSplit, toInput } from '@/features/recurring/split';
 
 const base: Recurring = {
   id: 'r1', concept: 'Alquiler', categoryId: 'c1', categoryName: 'Casa', methodId: 'm1', methodName: 'Efectivo', cardId: null, paidById: 'ana',
-  createdById: 'ana', estimatedMinor: 100000, dateRule: { kind: 'day_of_month', day: 10 }, autoConfirm: false, splitBasis: null,
+  createdById: 'ana', estimatedMinor: 100000, currencyCode: 'ARS', dateRule: { kind: 'day_of_month', day: 10 }, autoConfirm: false, splitBasis: null,
   scope: 'common', visibility: 'open', startsOn: '2026-12-01', endsOn: null, version: 3, shares: [],
 };
 

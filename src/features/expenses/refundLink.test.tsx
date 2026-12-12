@@ -26,6 +26,7 @@ const cash: Method = {
   closing: null, due: null, hasStatements: false, cards: [], version: 1,
 };
 const expense = (over: Partial<Expense>): Expense => ({
+  currencyCode: 'ARS',
   id: 't1', purchaseId: 'p1', concept: 'Heladera', categoryId: 'casa', categoryName: 'Casa', methodId: 'cash', methodName: 'Efectivo',
   amountMinor: 1000, purchasedOn: '2026-12-03', installmentNumber: 1, installmentCount: 1, scope: 'common', visibility: 'open',
   paidById: 'ana', createdById: 'ana', cycleId: 'cy1', shares: [{ memberId: 'ana', amountMinor: 1000 }], version: 4, shifted: false,

@@ -38,7 +38,7 @@ export function Saldos() {
   const subject = people.find((m) => m.id === (picked ?? me.id)) ?? me;
   const represented = people.filter((m) => m.id === me.id || (m.guardianId === me.id && (!former.some((f) => f.id === m.id) || wardsWithBalance.has(m.id))));
   const nameOf = (id: string) => people.find((m) => m.id === id)?.name ?? es.balances.exMember;
-  const money = (minor: number) => formatMoney(Math.abs(minor), info.data.currencyCode, info.data.exponent);
+  const money = (minor: number) => formatMoney(Math.abs(minor), info.data.currencyCode);
   const rows = pairs.data.filter((p) => p.owedMinor !== 0).sort((a, b) => Math.abs(b.owedMinor) - Math.abs(a.owedMinor));
   const label = (otherId: string, owedMinor: number) => {
     const other = nameOf(otherId);

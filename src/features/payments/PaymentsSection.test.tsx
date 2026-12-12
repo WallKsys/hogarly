@@ -19,6 +19,7 @@ jest.mock('@/features/payments/api', () => ({
 const person = (id: string, name: string) => ({ id, name, userId: `u-${id}`, active: true, guardianId: null });
 const people = [person('ana', 'Ana'), person('beto', 'Beto'), person('caro', 'Caro')];
 const payment = (over: Partial<Payment> = {}): Payment => ({
+  currencyCode: 'ARS',
   id: 'p1', fromId: 'beto', toId: 'ana', amountMinor: 5000, paidOn: '2026-12-10', note: null, status: 'pending', version: 3,
   rejectionNote: null, resolvedAt: null, ...over,
 });

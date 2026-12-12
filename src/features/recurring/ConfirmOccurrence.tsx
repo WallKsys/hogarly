@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { Input, Output } from '@/domain/api';
+import { currencyExponent } from '@/domain/currencies';
 import { canEditExpense } from '@/domain/permissions';
 import { formatAmount, parseAmount } from '@/domain/purchase';
 import { useSession } from '@/features/auth/SessionProvider';
@@ -38,16 +39,18 @@ export function ConfirmOccurrence({ occurrenceId, onDone }: { occurrenceId: stri
 
   const author = members.data.members.find((m) => m.id === fijo.createdById);
   const canEdit = me !== undefined && (author ? canEditExpense(me, author, fijo.scope) : me.role === 'admin');
-  const estimate = formatAmount(found.estimatedMinor, info.data.exponent);
+  // La del fijo, no la predeterminada del hogar.
+  const exponent = currencyExponent(fijo.currencyCode) ?? 2;
+  const estimate = formatAmount(found.estimatedMinor, exponent);
   const text = amountText ?? estimate;
-  const amountMinor = parseAmount(text, info.data.exponent);
+  const amountMinor = parseAmount(text, exponent);
   const changed = amountMinor !== null && amountMinor !== found.estimatedMinor;
 
   return (
     <>
       <InfoRow label={fijo.concept} detail={`${es.recurring.expected} ${formatDate(found.expectedOn)}`} />
       <AmountField
-        label={es.recurring.amountThisTime} value={text} onChangeText={setAmountText} currency={info.data.currencyCode}
+        label={es.recurring.amountThisTime} value={text} onChangeText={setAmountText} currency={fijo.currencyCode}
         error={amountMinor === null ? es.expenses.amountInvalid : undefined}
       />
       {changed && (

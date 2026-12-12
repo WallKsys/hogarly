@@ -38,6 +38,7 @@ const suyo: Method = { ...cash, id: 'suyo', name: 'De Beto', splitMode: 'assigne
 const pregunta: Method = { ...cash, id: 'pregunta', name: 'Pregunta', splitMode: 'ask_always' };
 
 const original = (over: Partial<Expense>): Expense => ({
+  currencyCode: 'ARS',
   id: 't', purchaseId: 'p1', concept: 'Verdulería', categoryId: 'casa', categoryName: 'Casa', methodId: 'suyo', methodName: 'De Beto',
   amountMinor: 10000, purchasedOn: '2026-12-02', installmentNumber: 1, installmentCount: 1, scope: 'common', visibility: 'open',
   paidById: 'beto', createdById: 'ana', cycleId: 'cy1', shares: [], version: 1, shifted: false, isRefund: false, refundOfId: null, ...over,
@@ -409,6 +410,13 @@ describe('reintegro', () => {
     expect(fetchLinkable).toHaveBeenCalledWith('verd');
   });
 
+  test('cada compra de la lista dice su moneda', async () => {
+    jest.mocked(fetchLinkable).mockResolvedValue([original({ currencyCode: 'USD' })]);
+    await asRefund();
+    await openRow(es.expenses.original);
+    expect(await screen.findByRole('radio', { name: /USD 100,00/ })).toBeTruthy();
+  });
+
   test('sin coincidencias dice que no la encontró', async () => {
     jest.mocked(fetchLinkable).mockResolvedValue([]);
     await asRefund();
@@ -465,6 +473,19 @@ describe('reintegro desde una compra', () => {
     expect(refundSent()).toMatchObject({ refundOf: 'p1', amount: 4000 });
   });
 
+
+  test('vinculado a una compra en otra moneda, se escribe y se manda en la de la compra', async () => {
+    jest.mocked(fetchPurchase).mockResolvedValue([original({ currencyCode: 'USD' })]);
+    await renderScreen(Carga, {}, '/pantalla?refundOf=p1');
+    expect(await screen.findByText(/USD 100,00/)).toBeTruthy();
+    expect(screen.getByText('USD')).toBeTruthy();
+    await type(es.expenses.amount, '20,50');
+    await waitFor(() => expect(screen.getByRole('button', { name: es.expenses.save })).toBeEnabled());
+    await save();
+    await waitFor(() => expect(createRefund).toHaveBeenCalled());
+    expect(refundSent()).toMatchObject({ refundOf: 'p1', amount: 2050 });
+    expect(refundSent()).not.toHaveProperty('currencyCode');
+  });
 
   test('avisa si con este reintegro se supera lo que costó, pero deja guardar', async () => {
     jest.mocked(fetchRefundsOf).mockResolvedValue([original({ id: 'x', purchaseId: 'r0', amountMinor: -6000, isRefund: true, refundOfId: 'p1' })]);

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
+import { currencyExponent } from '@/domain/currencies';
 import type { Input, Output } from '@/domain/api';
 import { parseAmount } from '@/domain/purchase';
 import { refundExceeds } from '@/domain/refund';
@@ -69,8 +70,10 @@ function RefundFields({ data, title, top, onDone, refundOf }: Props & { data: Fo
   const persons = household.members.filter((m) => m.kind === 'person');
   if (result) return <Screen back title={title}><Saved countsIn={result.countsIn} onDone={onDone} /></Screen>;
 
-  const money = (minor: number) => formatMoney(minor, info.currencyCode, info.exponent);
-  const amountMinor = parseAmount(amountText, info.exponent);
+  // Vinculado, la moneda es la de la compra; suelto, la del hogar.
+  const currency = from?.currencyCode ?? info.currencyCode;
+  const money = (minor: number) => formatMoney(minor, currency);
+  const amountMinor = parseAmount(amountText, currencyExponent(currency) ?? 2);
   const linked = picked !== null;
   const waiting = linked && !original.data;
   const gone = linked && original.data?.length === 0;
@@ -104,7 +107,7 @@ function RefundFields({ data, title, top, onDone, refundOf }: Props & { data: Fo
   const receiver = household.members.find((m) => m.id === receiverId)?.name ?? '';
   const options = [
     { value: NONE, label: es.expenses.noOriginal },
-    ...(linkable.data ?? []).map((e) => ({ value: e.purchaseId, label: `${e.concept ?? e.categoryName} · ${money(e.amountMinor)} · ${formatDate(e.purchasedOn)}` })),
+    ...(linkable.data ?? []).map((e) => ({ value: e.purchaseId, label: `${e.concept ?? e.categoryName} · ${formatMoney(e.amountMinor, e.currencyCode)} · ${formatDate(e.purchasedOn)}` })),
   ];
   const originalName = !linked ? es.expenses.noOriginal : from ? from.concept ?? from.categoryName : '';
   return (
@@ -133,7 +136,7 @@ function RefundFields({ data, title, top, onDone, refundOf }: Props & { data: Fo
       ) : gone ? <Help>{es.expenses.gone}</Help> : null}
       {linked && <Help>{es.expenses.copies}</Help>}
       <AmountField
-        label={es.expenses.amount} value={amountText} onChangeText={setAmountText} currency={info.currencyCode}
+        label={es.expenses.amount} value={amountText} onChangeText={setAmountText} currency={currency}
         error={amountText !== '' && amountMinor === null ? es.expenses.amountInvalid : undefined}
       />
       {exceeds && <Help>{es.expenses.exceeds}</Help>}

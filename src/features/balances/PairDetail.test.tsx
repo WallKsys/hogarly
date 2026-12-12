@@ -19,6 +19,7 @@ jest.mock('@/features/members/api', () => ({ ...jest.requireActual('@/features/m
 const member = (id: string, name: string, over: Record<string, unknown> = {}) =>
   ({ id, name, kind: 'person', userId: null, role: 'member', guardianId: null, weight: 1, ...over });
 const line = (over: Partial<BalanceLine>): BalanceLine => ({
+  currencyCode: 'ARS',
   kind: 'expense', purchaseId: 'p1', paymentId: null, occurredOn: '2026-12-03', concept: 'Heladera', amountMinor: 10000,
   installmentNumber: 1, installmentCount: 1, pending: false, ...over,
 });
@@ -192,7 +193,7 @@ test('el responsable carga lo que cobró quien tiene a cargo', async () => {
 });
 
 const paid = (over: Record<string, unknown> = {}) => ({
-  id: 'pay1', fromId: 'm-ana', toId: 'm-beto', amountMinor: 3000, paidOn: '2026-12-10', note: null, status: 'pending' as const, version: 1,
+  id: 'pay1', fromId: 'm-ana', toId: 'm-beto', amountMinor: 3000, currencyCode: 'ARS', paidOn: '2026-12-10', note: null, status: 'pending' as const, version: 1,
   rejectionNote: null, resolvedAt: null, ...over,
 });
 

@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient } from '@tanstack/react-query';
 import { persistQueryClientRestore, persistQueryClientSave } from '@tanstack/react-query-persist-client';
-import { clearCache, persistOptions, PERSISTED_KEYS, persister, shouldPersist } from '@/offline/persist';
+import { CACHE_VERSION, clearCache, persistOptions, PERSISTED_KEYS, persister, shouldPersist } from '@/offline/persist';
 
 const fetched = async (client: QueryClient, key: readonly unknown[], data: unknown) => {
   await client.prefetchQuery({ queryKey: key, queryFn: async () => data });
@@ -53,4 +53,9 @@ test('una lectura que salió bien y después falló sigue guardada con sus datos
   const query = client.getQueryCache().find({ queryKey: key })!;
   expect(query.state.status).toBe('error');
   expect(shouldPersist(query)).toBe(true);
+});
+
+test('lo guardado antes de las monedas se descarta: no trae en cuál está cada monto', () => {
+  expect(CACHE_VERSION).toBe('v2');
+  expect(persistOptions.buster).toBe(CACHE_VERSION);
 });

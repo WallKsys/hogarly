@@ -3,7 +3,7 @@ import type { LocalDate } from '@/domain/dateRule';
 import { supabase } from '@/lib/supabase';
 
 /** Con cada persona: positivo, `owedMinor` es lo que la persona mirada le debe; negativo, lo que le deben. */
-export type PairBalance = { otherId: string; owedMinor: number };
+export type PairBalance = { otherId: string; owedMinor: number; currencyCode: string };
 
 /** Un renglón del detalle de un par. `amountMinor` positivo suma a lo que se debe. Los pagos pendientes no cuentan. */
 export type BalanceLine = {
@@ -14,6 +14,7 @@ export type BalanceLine = {
   /** `null` si quien mira no puede ver el gasto. */
   concept: string | null;
   amountMinor: number;
+  currencyCode: string;
   installmentNumber: number;
   installmentCount: number;
   pending: boolean;
@@ -30,7 +31,7 @@ export const formerKey = (userId: string | null) => ['balances', userId, 'former
 export async function fetchBalances(memberId: string | null): Promise<PairBalance[]> {
   const { data, error } = await supabase.rpc('my_balances', memberId === null ? {} : { p_member: memberId });
   if (error) throw error;
-  return data.map((r) => ({ otherId: r.other_member_id, owedMinor: r.owed_minor }));
+  return data.map((r) => ({ otherId: r.other_member_id, owedMinor: r.owed_minor, currencyCode: r.currency_code }));
 }
 
 /** Renglón por renglón, lo que `memberId` y `otherId` se deben. */
@@ -44,6 +45,7 @@ export async function fetchDetail(memberId: string, otherId: string): Promise<Ba
     occurredOn: r.occurred_on,
     concept: r.concept,
     amountMinor: r.amount_minor,
+    currencyCode: r.currency_code,
     installmentNumber: r.installment_number,
     installmentCount: r.installment_count,
     pending: r.status === 'pending',
@@ -51,10 +53,10 @@ export async function fetchDetail(memberId: string, otherId: string): Promise<Ba
 }
 
 /** Las deudas de a pares de todo el hogar; vacías si el hogar tiene algo privado. */
-export async function fetchTransfers(): Promise<Debt[]> {
+export async function fetchTransfers(): Promise<(Debt & { currencyCode: string })[]> {
   const { data, error } = await supabase.rpc('household_transfers');
   if (error) throw error;
-  return data.map((r) => ({ debtorId: r.debtor_id, creditorId: r.creditor_id, owedMinor: r.owed_minor }));
+  return data.map((r) => ({ debtorId: r.debtor_id, creditorId: r.creditor_id, owedMinor: r.owed_minor, currencyCode: r.currency_code }));
 }
 
 /** Quienes ya no están en el hogar, con su responsable: sus saldos siguen hasta que se paguen. */

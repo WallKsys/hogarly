@@ -35,6 +35,7 @@ const visa: Method = {
 const cash: Method = { ...visa, id: 'cash', name: 'Efectivo', payerId: null, installments: false, closing: null, due: null, hasStatements: false };
 
 const cuota = (n: number, over: Partial<Expense> = {}): Expense => ({
+  currencyCode: 'ARS',
   id: `t${n}`, purchaseId: 'p1', concept: 'Heladera', categoryId: 'casa', categoryName: 'Casa', methodId: 'visa', methodName: 'Visa',
   amountMinor: 3333, purchasedOn: '2026-12-03', installmentNumber: n, installmentCount: 3, scope: 'common', visibility: 'open',
   paidById: 'ana', createdById: 'ana', cycleId: 'cy1', shares: [{ memberId: 'ana', amountMinor: 1667 }, { memberId: 'beto', amountMinor: 1666 }],
@@ -370,6 +371,42 @@ describe('reintegros', () => {
     await press(es.expenses.save);
     await waitFor(() => expect(updatePurchase).toHaveBeenCalledWith({
       purchaseId: 'p9', version: 4, scope: 'all', installmentNumber: 1, changes: { amount: { kind: 'total', minor: 1200 } },
+    }));
+  });
+});
+
+describe('monedas', () => {
+  test('la lista muestra cada gasto en la suya, con los decimales que tiene', async () => {
+    jest.mocked(fetchExpenses).mockResolvedValue([
+      single({ id: 'u', purchaseId: 'pu', concept: 'Hotel', amountMinor: 2000, currencyCode: 'USD' }),
+      single({ id: 'c', purchaseId: 'pc', concept: 'Taxi', amountMinor: 2000, currencyCode: 'CLP' }),
+    ]);
+    await renderScreen(Gastos);
+    expect(await screen.findByText('USD 20,00')).toBeTruthy();
+    expect(screen.getByText('CLP 2.000')).toBeTruthy();
+  });
+
+  test('editar un gasto en una moneda sin decimales no admite "20,50"', async () => {
+    jest.mocked(fetchPurchase).mockResolvedValue([single({ amountMinor: 2000, currencyCode: 'CLP' })]);
+    await openDetail();
+    await press(es.expenses.edit);
+    const field = await screen.findByLabelText(es.expenses.amount);
+    expect(field.props.value).toBe('2.000');
+    expect(screen.getByText('CLP')).toBeTruthy();
+    await fireEvent.changeText(field, '20,50');
+    expect(await screen.findByText(es.expenses.amountInvalid)).toBeTruthy();
+    expect(screen.getByRole('button', { name: es.expenses.save })).toBeDisabled();
+  });
+
+  test('editar un gasto en USD manda el monto en centavos de dólar', async () => {
+    jest.mocked(fetchPurchase).mockResolvedValue([single({ currencyCode: 'USD' })]);
+    await openDetail();
+    await press(es.expenses.edit);
+    expect(await screen.findByText('USD')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText(es.expenses.amount), '20,50');
+    await press(es.expenses.save);
+    await waitFor(() => expect(updatePurchase).toHaveBeenCalledWith({
+      purchaseId: 'p1', version: 4, scope: 'all', installmentNumber: 1, changes: { amount: { kind: 'total', minor: 2050 } },
     }));
   });
 });
