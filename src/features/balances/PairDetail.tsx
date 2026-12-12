@@ -42,7 +42,8 @@ export function PairDetail({ memberId, otherId }: { memberId: string; otherId: s
   // Quién le pagaría a quién, y si quien mira puede cargarlo.
   const [fromId, toId] = total > 0 ? [memberId, otherId] : [otherId, memberId];
   const can = total === 0 ? null : registration(me.id, fromId, toId, people);
-  const payLabel = can === 'pending' ? es.payments.register : memberId === me.id ? es.payments.received : es.payments.receivedFor(subject);
+  // Se nombra por quien cobra, no por de quién es la vista que se está mirando.
+  const payLabel = can === 'pending' ? es.payments.register : toId === me.id ? es.payments.received : es.payments.receivedFor(nameOf(toId));
   // Lo ya cargado en ese sentido que espera confirmación: no baja el saldo, pero no hay que cargarlo de nuevo.
   const waiting = pending.filter((l) => l.kind === 'payment' && Math.sign(l.amountMinor) === -Math.sign(total))
     .reduce((sum, l) => sum + Math.abs(l.amountMinor), 0);

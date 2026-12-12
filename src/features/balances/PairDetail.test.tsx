@@ -239,3 +239,28 @@ test('si me debe alguien que tengo a cargo, me ofrece cargar lo que me pagó', a
   await open();
   expect(await screen.findByRole('button', { name: es.payments.received })).toBeTruthy();
 });
+
+// El botón de cada combinación, mirado desde mi vista y desde la de quien tengo a cargo. Positivo: el primero debe.
+test.each([
+  ['m-ana', 'm-beto', 10000, es.payments.register],
+  ['m-ana', 'm-beto', -10000, es.payments.received],
+  ['m-ana', 'm-fondo', 10000, es.payments.register],
+  ['m-ana', 'm-fondo', -10000, es.payments.received],
+  ['m-fondo', 'm-beto', 10000, es.payments.register],
+  ['m-fondo', 'm-beto', -10000, es.payments.receivedFor('Fondo')],
+  ['m-fondo', 'm-ana', 10000, es.payments.received],
+  ['m-fondo', 'm-ana', -10000, es.payments.register],
+  ['m-fondo', 'm-hijo', 10000, es.payments.register],
+  ['m-fondo', 'm-hijo', -10000, es.payments.register],
+])('mirando %s con %s y saldo %i, el botón es "%s"', async (memberId, otherId, amountMinor, label) => {
+  jest.mocked(fetchMembers).mockResolvedValue({
+    name: 'Casa', basis: 'equal', splitVersion: 1,
+    members: [
+      member('m-ana', 'Ana', { userId: 'u1' }), member('m-beto', 'Beto', { userId: 'u2' }),
+      member('m-fondo', 'Fondo', { kind: 'fund', guardianId: 'm-ana' }), member('m-hijo', 'Hijo', { guardianId: 'm-ana' }),
+    ],
+  } as never);
+  jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor })]);
+  await renderScreen(() => <PairDetail memberId={memberId} otherId={otherId} />);
+  expect(await screen.findByRole('button', { name: label })).toBeTruthy();
+});
