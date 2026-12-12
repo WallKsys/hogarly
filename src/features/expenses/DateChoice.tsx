@@ -19,10 +19,12 @@ export function localToday(info: HouseholdInfo, now: Date): LocalDate {
 }
 
 /** La fecha de un gasto: hoy, ayer u otra escrita a mano (nunca futura). */
-export function useDateChoice(info: HouseholdInfo, now: Date = new Date()) {
+export function useDateChoice(info: HouseholdInfo, now: Date = new Date(), initial?: LocalDate) {
   const today = localToday(info, now);
-  const [choice, setChoice] = useState<Choice>('today');
-  const [text, setText] = useState('');
+  // Al editar: la fecha guardada queda escrita si no es hoy ni ayer.
+  const start: Choice = initial === undefined || initial === today ? 'today' : initial === addDays(today, -1) ? 'yesterday' : 'other';
+  const [choice, setChoice] = useState<Choice>(start);
+  const [text, setText] = useState(start === 'other' ? initial!.split('-').reverse().join('/') : '');
   const date: LocalDate | null = choice === 'today' ? today : choice === 'yesterday' ? addDays(today, -1) : parseDate(text);
   const error = choice !== 'other' || text === '' ? undefined
     : date === null ? es.expenses.invalidDate : date > today ? es.expenses.futureDate : undefined;
@@ -30,13 +32,14 @@ export function useDateChoice(info: HouseholdInfo, now: Date = new Date()) {
   return { choice, setChoice, text, setText, date, error, ok, startsOn: info.period.startsOn };
 }
 
-export function DateFields({ state }: { state: ReturnType<typeof useDateChoice> }) {
+/** `periodNote`: avisar si la fecha cae en un período anterior (vale para gastos, no para pagos). */
+export function DateFields({ state, periodNote = true }: { state: ReturnType<typeof useDateChoice>; periodNote?: boolean }) {
   const { choice, setChoice, text, setText, date, error, ok, startsOn } = state;
   return (
     <>
       <Chips<Choice> label={es.expenses.date} options={DATES} value={choice} onChange={setChoice} />
       {choice === 'other' && <Field label={es.expenses.dateText} value={text} onChangeText={setText} error={error} />}
-      {ok && date !== null && date < startsOn && <Help>{es.expenses.pastPeriod}</Help>}
+      {periodNote && ok && date !== null && date < startsOn && <Help>{es.expenses.pastPeriod}</Help>}
     </>
   );
 }

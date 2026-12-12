@@ -22,6 +22,12 @@ Leído el 2026-12-02.
 | Compilaciones de Expo | Cantidad limitada por mes en el plan gratuito; la página no da el número ([planes](https://docs.expo.dev/billing/plans/)) |
 | Compilar en la Mac | Sin cola ni cupo, con la firma guardada en Expo. Requiere Java 21 (`JAVA_HOME`) y `ANDROID_HOME=/opt/homebrew/share/android-commandlinetools`: `npx eas-cli build --local -p android -e preview --output <ruta>.apk`. La primera tardó unos 9 minutos. Solo hace falta al sumar una librería nativa, al cambiar la configuración de Android o para probar sin la Mac |
 
+## Actualizaciones a distancia
+
+El APK de prueba (perfil `preview`) busca cambios al abrirse y los usa la vez siguiente: abrir, cerrar del todo y volver a abrir. Se publican con `npx eas-cli update --channel preview --environment preview -m "qué cambia"`, después de `npm run check`; si el cambio necesita migración o `api`, se suben antes.
+
+Hace falta un APK nuevo solo si cambia algo nativo (una librería nativa, permisos, ícono, versión de Expo): la versión de compatibilidad (`fingerprint`) cambia sola y el APK viejo no recibe lo que no puede correr.
+
 ## Ingreso con Google
 
 - En Google Cloud hacen falta dos clientes: **web** y **Android** (`com.hogarly.app` + huella SHA-1 de la firma). La huella de desarrollo y la de publicación son distintas ([guía](https://supabase.com/docs/guides/auth/social-login/auth-google?platform=react-native)).
@@ -252,3 +258,28 @@ Qué cambia: aparece la pestaña **Saldos** (después de "+"), con "Saldo exigib
 | 10 | A: abrir Saldos con señal, luego modo avión y volver a abrir la pestaña | Se ven los últimos saldos con "Última lectura: …" | Pasó |
 
 Hecha el 2026-12-12 en los celulares, contra el remoto, con la migración 000022 aplicada (`api` sin cambios) y el APK `hogarly-fase-4-entrega-1b`. Pasaron las 10 pruebas.
+
+## Fase 4, entrega 2 (Pagos): cómo probarla
+
+Hay **migraciones nuevas** (`20261214000023_payments.sql` y `20261215000024_payments_own_receipt.sql`) y **hay que volver a subir `api`** (seis operaciones de pagos). En este orden: `npx supabase db push --remote --dry-run`; con el visto bueno, `npx supabase db push --remote --yes`; `npx supabase functions deploy api --remote --yes`; y después el APK nuevo en los dos celulares. Si el proyecto remoto está pausado, reactivarlo antes ("Restore project" en el panel).
+
+Qué cambia: en el detalle de una persona (Saldos → tocar su fila) aparece **"Registrar un pago"** si le debés, o **"Me pagaron"** si te debe. En Saldos, arriba, una sección **"Pagos"** con lo que está por confirmar y lo rechazado. El saldo baja **solo cuando se confirma**.
+
+Para probar, A y B necesitan una deuda entre ellos (B le debe a A). "Sin app" es un miembro sin conexión del que A es responsable.
+
+| # | Qué hacer | Qué tiene que pasar | Resultado |
+|---|---|---|---|
+| 1 | B: Saldos → A → "Registrar un pago". Guardar sin cambiar nada | El monto viene con lo que debe; dice "Falta que lo confirmen"; el saldo **no** cambia; en los dos celulares, arriba de Saldos, aparece "Pago de B a A" por confirmar; en el detalle, B ve "Ya hay … por confirmar" | Pasó |
+| 2 | B: en ese pago tocar "Editar", cambiar el monto a la mitad y la nota, guardar | Se ve el monto y la nota nuevos en los dos | Pasó |
+| 3 | A: tocar "Confirmar" | El saldo baja esa mitad en los dos, sin salir de la pantalla; el pago deja la sección "Pagos" y queda en el detalle como "Confirmado" | Pasó |
+| 4 | A: en el detalle, "Deshacer confirmación" | El saldo vuelve a subir y el pago vuelve a "Por confirmar" | Pasó |
+| 5 | A: "Rechazar" y escribir por qué | B ve "Rechazado: …" con la nota, arriba de Saldos; A ya no lo ve ahí; el saldo no cambia | Pasó |
+| 6 | B: registrar otro pago y tocar "Cancelar el pago" | Pregunta antes; al confirmar, desaparece de los dos | Pasó |
+| 7 | A: Saldos → B → "Me pagaron", guardar | Nace "Confirmado" y el saldo baja en los dos al momento | Pasó |
+| 8 | B: "Registrar un pago", fecha "Otra" con una de mañana | Dice que la fecha no puede ser futura y "Guardar" queda apagado | Pasó |
+| 9 | B en modo avión: registrar un pago y guardar | "No hay señal. Los pagos necesitan conexión…"; no se guarda nada | Pasó |
+| 10 | A carga un gasto común en efectivo eligiendo que **pagó "sin app"**. B registra un pago a "sin app" | A (responsable) ve "Confirmar" y al tocarlo baja el saldo de B con "sin app" | Pasó |
+| 11 | A: con A debiéndole a "sin app", Saldos → "sin app" → "Registrar un pago" | A **no** ve "Confirmar" en ese pago; B sí, y al tocarlo baja el saldo | Pasó |
+| 12 | A: con "sin app" debiéndole a A, Saldos → "sin app" → "Me pagaron" | Nace "Confirmado" y el saldo baja, sin pedirle nada a B | Pasó |
+
+Hecha el 2026-12-12 en los celulares, contra el remoto, con las migraciones 000023 y 000024 aplicadas, `api` vuelta a subir y el APK `hogarly-fase-4-entrega-2b`. Pasaron las 12 pruebas.

@@ -1,4 +1,5 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { fetchPayments, registerPayment } from '@/features/payments/api';
 import { Text } from 'react-native';
 import { fetchDetail, fetchFormerMembers, type BalanceLine } from '@/features/balances/api';
 import { PairDetail } from '@/features/balances/PairDetail';
@@ -12,6 +13,7 @@ jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/features/auth/SessionProvider', () => ({ useSession: jest.fn() }));
 jest.mock('@/features/balances/api', () => ({ ...jest.requireActual('@/features/balances/api'), fetchDetail: jest.fn(), fetchFormerMembers: jest.fn() }));
 jest.mock('@/features/expenses/api', () => ({ ...jest.requireActual('@/features/expenses/api'), fetchHouseholdInfo: jest.fn() }));
+jest.mock('@/features/payments/api', () => ({ ...jest.requireActual('@/features/payments/api'), registerPayment: jest.fn(), fetchPayments: jest.fn(async () => []) }));
 jest.mock('@/features/members/api', () => ({ ...jest.requireActual('@/features/members/api'), fetchMembers: jest.fn() }));
 
 const member = (id: string, name: string, over: Record<string, unknown> = {}) =>
@@ -35,6 +37,7 @@ beforeEach(() => {
   } as never);
   jest.mocked(fetchDetail).mockResolvedValue([]);
   jest.mocked(fetchFormerMembers).mockResolvedValue([]);
+  jest.mocked(fetchPayments).mockResolvedValue([]);
 });
 afterEach(async () => { for (let i = 0; i < 50; i++) await Promise.resolve(); });
 
@@ -118,4 +121,146 @@ test('tocar un gasto con concepto lo abre', async () => {
   await fireEvent.press(await screen.findByText('Heladera'));
   expect(await screen.findByText('gasto abierto')).toBeTruthy();
   await act(async () => {});
+});
+
+const press = async (name: string) => act(async () => { await fireEvent.press(screen.getByRole('button', { name })); });
+
+test('si debo, ofrece registrar un pago con lo que debo', async () => {
+  jest.mocked(registerPayment).mockResolvedValue({ paymentId: 'x', version: 1, status: 'pending' });
+  jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: 10000 })]);
+  await open();
+  await screen.findByText(es.balances.detailTotalOwes('Beto', 'ARS 100,00'));
+  expect(screen.queryByRole('button', { name: es.payments.received })).toBeNull();
+  await press(es.payments.register);
+  expect(screen.getByLabelText(es.payments.amount).props.value).toBe('100,00');
+  await press(es.payments.save);
+  expect(registerPayment).toHaveBeenCalledWith(expect.objectContaining({ fromId: 'm-ana', toId: 'm-beto', amount: 10000 }));
+  expect(await screen.findByText(es.payments.savedPending)).toBeTruthy();
+  expect(screen.queryByLabelText(es.payments.amount)).toBeNull();
+});
+
+test('si me deben, ofrece cargar lo que me pagaron', async () => {
+  jest.mocked(registerPayment).mockResolvedValue({ paymentId: 'x', version: 1, status: 'confirmed' });
+  jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: -10000 })]);
+  await open();
+  await screen.findByText(es.balances.detailTotalOwed('Beto', 'ARS 100,00'));
+  expect(screen.queryByRole('button', { name: es.payments.register })).toBeNull();
+  await press(es.payments.received);
+  await press(es.payments.save);
+  expect(registerPayment).toHaveBeenCalledWith(expect.objectContaining({ fromId: 'm-beto', toId: 'm-ana', amount: 10000 }));
+  expect(await screen.findByText(es.payments.savedConfirmed)).toBeTruthy();
+});
+
+test('al día no hay nada que pagar', async () => {
+  await open();
+  await screen.findByText(es.balances.empty);
+  expect(screen.queryByRole('button', { name: es.payments.register })).toBeNull();
+  expect(screen.queryByRole('button', { name: es.payments.received })).toBeNull();
+});
+
+test('quien no es parte ni responsable no ve los botones', async () => {
+  jest.mocked(useSession).mockReturnValue({ status: 'signed-in', userId: 'u3', retry: async () => {} });
+  jest.mocked(fetchMembers).mockResolvedValue({
+    name: 'Casa', basis: 'equal', splitVersion: 1,
+    members: [member('m-ana', 'Ana', { userId: 'u1' }), member('m-beto', 'Beto', { userId: 'u2' }), member('m-caro', 'Caro', { userId: 'u3' })],
+  } as never);
+  jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: 10000 })]);
+  await open();
+  await screen.findByText(es.balances.owes('Ana', 'Beto', 'ARS 100,00'));
+  expect(screen.queryByRole('button', { name: es.payments.register })).toBeNull();
+});
+
+test('el responsable carga lo que cobró quien tiene a cargo', async () => {
+  jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: -10000 })]);
+  await open('m-fondo');
+  await screen.findByText(es.balances.owes('Beto', 'Fondo', 'ARS 100,00'));
+  expect(screen.getByRole('button', { name: es.payments.receivedFor('Fondo') })).toBeTruthy();
+});
+
+const paid = (over: Record<string, unknown> = {}) => ({
+  id: 'pay1', fromId: 'm-ana', toId: 'm-beto', amountMinor: 3000, paidOn: '2026-12-10', note: null, status: 'pending' as const, version: 1,
+  rejectionNote: null, resolvedAt: null, ...over,
+});
+
+test('un pago del par sale una sola vez, con sus botones', async () => {
+  jest.mocked(fetchDetail).mockResolvedValue([
+    line({ amountMinor: 10000 }),
+    line({ kind: 'payment', purchaseId: null, paymentId: 'pay1', concept: null, amountMinor: -3000, pending: true }),
+  ]);
+  jest.mocked(fetchPayments).mockResolvedValue([paid()]);
+  await open();
+  expect(await screen.findByText(es.payments.line('Ana', 'Beto', 'ARS 30,00'))).toBeTruthy();
+  expect(screen.queryByText(es.balances.payment)).toBeNull();
+  expect(screen.getByRole('button', { name: es.payments.edit })).toBeTruthy();
+});
+
+test('los rechazados del par se le muestran a quien pagó, y los de otros pares no', async () => {
+  jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: 10000 })]);
+  jest.mocked(fetchPayments).mockResolvedValue([
+    paid({ status: 'rejected', rejectionNote: 'No llegó', resolvedAt: new Date().toISOString() }),
+    paid({ id: 'pay2', toId: 'm-fondo', amountMinor: 900 }),
+  ]);
+  await open();
+  expect(await screen.findByText(new RegExp(es.payments.rejected('No llegó')))).toBeTruthy();
+  expect(screen.queryByText(es.payments.line('Ana', 'Fondo', 'ARS 9,00'))).toBeNull();
+});
+
+const waiting = (amountMinor: number) => line({ kind: 'payment', purchaseId: null, paymentId: 'pay1', concept: null, amountMinor, pending: true });
+
+test('con un pago ya por confirmar, avisa y sugiere solo lo que falta', async () => {
+  jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: 10000 }), waiting(-4000)]);
+  await open();
+  expect(await screen.findByText(es.payments.alreadyPending('ARS 40,00'))).toBeTruthy();
+  await press(es.payments.register);
+  expect(screen.getByLabelText(es.payments.amount).props.value).toBe('60,00');
+});
+
+test('si lo que espera confirmación cubre la deuda, el monto viene vacío', async () => {
+  jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: -10000 }), waiting(10000)]);
+  await open();
+  await screen.findByText(es.payments.alreadyPending('ARS 100,00'));
+  await press(es.payments.received);
+  expect(screen.getByLabelText(es.payments.amount).props.value).toBe('');
+});
+
+test('los rechazados van bajo su propio título', async () => {
+  jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: 10000 })]);
+  jest.mocked(fetchPayments).mockResolvedValue([paid({ status: 'rejected', rejectionNote: 'No llegó', resolvedAt: new Date().toISOString() })]);
+  await open();
+  expect(await screen.findByText(es.payments.rejectedTitle)).toBeTruthy();
+});
+
+test('si me debe alguien que tengo a cargo, me ofrece cargar lo que me pagó', async () => {
+  jest.mocked(fetchMembers).mockResolvedValue({
+    name: 'Casa', basis: 'equal', splitVersion: 1,
+    members: [member('m-ana', 'Ana', { userId: 'u1' }), member('m-beto', 'Beto', { guardianId: 'm-ana' }), member('m-caro', 'Caro', { userId: 'u3' })],
+  } as never);
+  jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: -10000 })]);
+  await open();
+  expect(await screen.findByRole('button', { name: es.payments.received })).toBeTruthy();
+});
+
+// El botón de cada combinación, mirado desde mi vista y desde la de quien tengo a cargo. Positivo: el primero debe.
+test.each([
+  ['m-ana', 'm-beto', 10000, es.payments.register],
+  ['m-ana', 'm-beto', -10000, es.payments.received],
+  ['m-ana', 'm-fondo', 10000, es.payments.register],
+  ['m-ana', 'm-fondo', -10000, es.payments.received],
+  ['m-fondo', 'm-beto', 10000, es.payments.register],
+  ['m-fondo', 'm-beto', -10000, es.payments.receivedFor('Fondo')],
+  ['m-fondo', 'm-ana', 10000, es.payments.received],
+  ['m-fondo', 'm-ana', -10000, es.payments.register],
+  ['m-fondo', 'm-hijo', 10000, es.payments.register],
+  ['m-fondo', 'm-hijo', -10000, es.payments.register],
+])('mirando %s con %s y saldo %i, el botón es "%s"', async (memberId, otherId, amountMinor, label) => {
+  jest.mocked(fetchMembers).mockResolvedValue({
+    name: 'Casa', basis: 'equal', splitVersion: 1,
+    members: [
+      member('m-ana', 'Ana', { userId: 'u1' }), member('m-beto', 'Beto', { userId: 'u2' }),
+      member('m-fondo', 'Fondo', { kind: 'fund', guardianId: 'm-ana' }), member('m-hijo', 'Hijo', { guardianId: 'm-ana' }),
+    ],
+  } as never);
+  jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor })]);
+  await renderScreen(() => <PairDetail memberId={memberId} otherId={otherId} />);
+  expect(await screen.findByRole('button', { name: label })).toBeTruthy();
 });

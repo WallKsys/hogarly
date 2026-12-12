@@ -21,7 +21,7 @@ Avisos push (fase 5), importar resúmenes, ingresos. Los reintegros siguen sin i
 ## Entregas
 
 1. **Saldos (lectura).** Detallada abajo.
-2. **Pagos.** Las seis operaciones (`registerPayment`, `updatePayment`, `cancelPayment`, `confirmPayment`, `rejectPayment`, `undoConfirmation`), el estado en `src/domain` (quién puede cada paso, versión para `stale`), "Registrar un pago", pagos por confirmar en Saldos. Se detalla al llegar.
+2. **Pagos.** Detallada abajo ("Entrega 2: Pagos").
 3. **Inicio completo.** Lo primero que el dueño quiere ver al abrir (2026-12-12): *el resumen de cómo vienen los gastos contra el objetivo (el tope), y poder cargar un gasto o reintegro, o buscar uno*. La **búsqueda de gastos y reintegros no está en el diseño general**: se agrega acá. Gasto común, fijos sin confirmar, lo que queda del tope, tu saldo, próximos tres períodos, últimos movimientos, tarjetas de pagos por confirmar. Se detalla al llegar.
 4. **Análisis.** `category_totals`, `cycle_totals`, `cycle_summary`; barras por categoría y seis períodos contra el tope; "Común" o "Mis gastos". Se detalla al llegar.
 
@@ -51,3 +51,33 @@ Nombre exacto de columnas y orden de los renglones, el diseño visual de la tarj
 2. Saldos se entrega antes que Pagos, de solo lectura.
 3. Las transferencias mínimas se calculan en TypeScript con una regla golosa, no en SQL.
 4. Los pagos pendientes se muestran aparte y no descuentan, como ya hace `my_balances`.
+
+## Entrega 2: Pagos
+
+**Qué es.** Poder saldar una deuda: quien debe registra un pago, quien cobra lo confirma, y recién entonces baja el saldo (5.8). Ya existen la tabla `settlement_payments` y el descuento de los confirmados en Saldos; faltan las operaciones, la regla de quién puede cada paso y las pantallas.
+
+**Los estados** (5.8, sin cambios): `pending` → `confirmed` (confirma quien cobra), `rejected` (con nota), `cancelled` (cancela quien paga). Quien cobra puede **deshacer** una confirmación (vuelve a `pending`). Un pago pendiente se puede editar mientras siga pendiente.
+
+**Quién puede qué** (todo en `src/domain/payments.ts`, sin red):
+- *Del lado de quien paga* (la persona o su responsable): registrar, editar y cancelar un pendiente.
+- *Del lado de quien cobra* (la persona o su responsable, si no usa la app o ya se fue): confirmar, rechazar y deshacer. Si lo carga alguien del lado de quien cobra, **nace confirmado** ("pago recibido").
+- Si el responsable de quien cobra es **quien paga**, confirma otro registrado; si no hay otro, él mismo, y queda marcado (`resolved_by_payer`). Si quien cobra es la persona misma, aunque además sea responsable de quien paga, confirma ella (no hay conflicto: solo baja lo que le deben). Si confirma el responsable en nombre de otro, queda marcado (`resolved_on_behalf`).
+- Un tercero no hace nada; un administrador ajeno tampoco (la salida con saldos pendientes es otra entrega).
+
+**Cómo se ve.**
+- En el detalle de un par (Saldos → una persona): botón **"Registrar un pago"** si debés, y **"Me pagaron"** si te deben. El formulario trae el monto de la deuda, la fecha ("Hoy" por defecto, nunca futura) y una nota opcional. Cuando se guarda, dice el saldo que queda.
+- Los pagos pendientes de ese par aparecen con sus botones según quién mire: quien paga ve "Editar" y "Cancelar"; quien cobra ve "Confirmar" y "Rechazar" (pide una nota).
+- Un pago confirmado muestra a quien cobra "Deshacer confirmación".
+- En **Saldos**, arriba, una sección "Pagos" con lo que espera tu acción (por confirmar) y lo que enviaste y está pendiente; un pago **rechazado** se le muestra a quien pagó, con la nota, durante 30 días.
+- Sin señal: "Los pagos necesitan conexión" (igual que los reintegros). No hay cola.
+
+**Cómo se hace** (mis llamadas): una migración (versión del pago para ediciones a la vez, aviso por Realtime —la tabla ya está en la publicación—, fechas no futuras, y lo que escribe `api`); las seis operaciones del diseño general (`registerPayment`, `updatePayment`, `cancelPayment`, `confirmPayment`, `rejectPayment`, `undoConfirmation`), cada una con su `version` y `stale`; claves de error nuevas solo si hacen falta; `src/features/payments/` en la app; los pagos del par salen de la tabla (la RLS ya los filtra) y los saldos siguen siendo `my_balances`/`balance_breakdown`.
+
+**Decisiones mías para revisar.**
+1. Se permite pagar **más que la deuda** (la deuda pasa a ser del otro lado); la app sugiere el monto exacto pero no lo impide. No hay tope.
+2. Rechazar **exige una nota** (hasta 200 caracteres); registrar, no.
+3. Los rechazados se muestran 30 días al que pagó; los cancelados no se muestran.
+4. **La salida del hogar con saldos o pagos pendientes queda fuera** de esta entrega (5.1): hoy se puede salir con deuda. Lo anoto como entrega aparte, "Salida con saldos", antes de la fase 5.
+5. Editar un pago no cambia quién paga ni quién cobra: solo monto, fecha y nota.
+
+**Listo cuando:** (1) tabla de transiciones probada: cada paso permitido y cada no permitido, con las marcas `resolved_*`; (2) las operaciones contra la base local, también con los hogares de prueba (el responsable que confirma por quien no usa la app, y el responsable que es quien paga); (3) el saldo baja solo al confirmar, y sube de nuevo al deshacer; (4) pruebas de pantalla; (5) prueba en dos celulares.

@@ -407,14 +407,14 @@ isOneToOne: false
                   ]
                 },"settlement_payments": {
                   Row: {
-                    "amount_minor": number,"created_at": string,"created_by_member_id": string,"from_member_id": string,"household_id": string,"id": string,"note": string | null,"paid_on": string,"rejection_note": string | null,"resolved_at": string | null,"resolved_by_member_id": string | null,"resolved_by_payer": boolean,"resolved_on_behalf": boolean,"status": Database["public"]['Enums']["payment_status"],"to_member_id": string
+                    "amount_minor": number,"created_at": string,"created_by_member_id": string,"from_member_id": string,"household_id": string,"id": string,"note": string | null,"paid_on": string,"rejection_note": string | null,"resolved_at": string | null,"resolved_by_member_id": string | null,"resolved_by_payer": boolean,"resolved_on_behalf": boolean,"status": Database["public"]['Enums']["payment_status"],"to_member_id": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_minor": number,"created_at"?: string,"created_by_member_id": string,"from_member_id": string,"household_id": string,"id"?: string,"note"?: string | null,"paid_on": string,"rejection_note"?: string | null,"resolved_at"?: string | null,"resolved_by_member_id"?: string | null,"resolved_by_payer"?: boolean,"resolved_on_behalf"?: boolean,"status"?: Database["public"]['Enums']["payment_status"],"to_member_id": string
+                    "amount_minor": number,"created_at"?: string,"created_by_member_id": string,"from_member_id": string,"household_id": string,"id"?: string,"note"?: string | null,"paid_on": string,"rejection_note"?: string | null,"resolved_at"?: string | null,"resolved_by_member_id"?: string | null,"resolved_by_payer"?: boolean,"resolved_on_behalf"?: boolean,"status"?: Database["public"]['Enums']["payment_status"],"to_member_id": string,"version"?: number
                   }
                   Update: {
-                    "amount_minor"?: number,"created_at"?: string,"created_by_member_id"?: string,"from_member_id"?: string,"household_id"?: string,"id"?: string,"note"?: string | null,"paid_on"?: string,"rejection_note"?: string | null,"resolved_at"?: string | null,"resolved_by_member_id"?: string | null,"resolved_by_payer"?: boolean,"resolved_on_behalf"?: boolean,"status"?: Database["public"]['Enums']["payment_status"],"to_member_id"?: string
+                    "amount_minor"?: number,"created_at"?: string,"created_by_member_id"?: string,"from_member_id"?: string,"household_id"?: string,"id"?: string,"note"?: string | null,"paid_on"?: string,"rejection_note"?: string | null,"resolved_at"?: string | null,"resolved_by_member_id"?: string | null,"resolved_by_payer"?: boolean,"resolved_on_behalf"?: boolean,"status"?: Database["public"]['Enums']["payment_status"],"to_member_id"?: string,"version"?: number
                   }
                   Relationships: [
                     {

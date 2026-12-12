@@ -4,6 +4,7 @@ import { Text } from 'react-native';
 import { fetchBalances, fetchFormerMembers, fetchTransfers } from '@/features/balances/api';
 import { Saldos } from '@/features/balances/Saldos';
 import { useSession } from '@/features/auth/SessionProvider';
+import { fetchPayments } from '@/features/payments/api';
 import { fetchHouseholdInfo } from '@/features/expenses/api';
 import { fetchMembers } from '@/features/members/api';
 import { es } from '@/i18n/es';
@@ -13,6 +14,7 @@ jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/features/auth/SessionProvider', () => ({ useSession: jest.fn() }));
 jest.mock('@/features/balances/api', () => ({ ...jest.requireActual('@/features/balances/api'), fetchBalances: jest.fn(), fetchTransfers: jest.fn(), fetchFormerMembers: jest.fn() }));
 jest.mock('@/features/expenses/api', () => ({ ...jest.requireActual('@/features/expenses/api'), fetchHouseholdInfo: jest.fn() }));
+jest.mock('@/features/payments/api', () => ({ ...jest.requireActual('@/features/payments/api'), fetchPayments: jest.fn(async () => []) }));
 jest.mock('@/features/members/api', () => ({ ...jest.requireActual('@/features/members/api'), fetchMembers: jest.fn() }));
 
 const member = (id: string, name: string, over: Record<string, unknown> = {}) =>
@@ -38,6 +40,7 @@ beforeEach(() => {
   jest.mocked(fetchBalances).mockResolvedValue([]);
   jest.mocked(fetchTransfers).mockResolvedValue([]);
   jest.mocked(fetchFormerMembers).mockResolvedValue([]);
+  jest.mocked(fetchPayments).mockResolvedValue([]);
 });
 
 test('muestra el título con el período y una deuda en cada sentido', async () => {
@@ -47,6 +50,16 @@ test('muestra el título con el período y una deuda en cada sentido', async () 
   expect(screen.getByText(es.balances.youOwe('Caro', 'ARS 300,00'))).toBeTruthy();
   expect(screen.getByText(es.balances.title)).toBeTruthy();
   expect(screen.getByText(/25\/11\/2026.*24\/12\/2026|25 nov/)).toBeTruthy();
+});
+
+test('arriba aparecen los pagos que esperan mi confirmación', async () => {
+  jest.mocked(fetchPayments).mockResolvedValue([{
+    id: 'p1', fromId: 'm-beto', toId: 'm-ana', amountMinor: 5000, paidOn: '2026-12-10', note: null, status: 'pending', version: 1,
+    rejectionNote: null, resolvedAt: null,
+  }]);
+  await open();
+  expect(await screen.findByText(es.payments.line('Beto', 'Ana', 'ARS 50,00'))).toBeTruthy();
+  expect(screen.getByRole('button', { name: es.payments.confirm })).toBeTruthy();
 });
 
 test('sin deudas dice que está al día', async () => {

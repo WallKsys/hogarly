@@ -14,7 +14,7 @@ select set_eq($$
    where p.pronamespace = 'private'::regnamespace
      and has_function_privilege('authenticated', p.oid, 'execute')
 $$, array['my_member_id', 'my_household_id', 'is_admin', 'my_represented_ids', 'my_payable_ids', 'has_share',
-          'can_see_transaction', 'can_see_purchase', 'can_see_recurring', 'household_is_open'],
+          'can_see_transaction', 'can_see_purchase', 'can_see_recurring', 'household_is_open', 'needs_third_party'],
   'de private, la app ejecuta solo las funciones de acceso');
 
 select set_eq($$

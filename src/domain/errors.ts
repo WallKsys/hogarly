@@ -15,7 +15,9 @@ export type RuleReason = 'integrity' | 'date_too_far'
   // Compras
   | 'future_date' | 'installments_not_allowed' | 'split_invalid' | 'payer_invalid' | 'method_mismatch' | 'amount_too_small' | 'refund_invalid'
   // Fijos
-  | 'occurrence_done';
+  | 'occurrence_done'
+  // Pagos
+  | 'payment_state' | 'settlement_off';
 
 export class DomainError extends Error {
   constructor(readonly key: ErrorKey, readonly data?: { reason?: RuleReason } & Record<string, unknown>) {
