@@ -296,16 +296,16 @@ Hecha el 2026-12-12 en los celulares, contra el remoto, con las migraciones 0000
 
 Cada gasto, fijo, pago y tope pasa a guardar su moneda; lo ya cargado queda en la del hogar. En la app no cambia nada a la vista: elegir o corregir la moneda llega en la entrega 2. **En este orden**, porque la app nueva no funciona contra la base vieja. Con el visto bueno de quien es dueño del hogar.
 
-1. En la app, **Saldos**: anotar (o sacar captura de) cada importe.
+1. En la app, **Saldos**: anotar (o sacar captura de) cada importe. Y comprobar que la actualización le va a llegar al APK instalado: `npx expo-updates fingerprint:generate --platform android` tiene que dar el mismo `hash` que `unzip -p hogarly-rediseno-3.apk assets/fingerprint`. Si no coincide, no seguir.
 2. `npx supabase db push --remote --dry-run`. Tiene que listar solo `20261216000025_currencies.sql`.
 3. `npx supabase db push --remote --yes`. Termina sin errores.
 4. `npx supabase functions deploy api --remote --yes`. Termina sin errores.
 5. La actualización de la app, con los tres comandos de [Actualizaciones a distancia](#actualizaciones-a-distancia) (`-m "monedas, entrega 1"`).
-6. En cada celular: abrir, cerrar del todo y volver a abrir. **Saldos** tiene que mostrar los mismos importes del paso 1.
+6. En cada celular: abrir, cerrar del todo y volver a abrir. En **Configuración**, abajo, tiene que aparecer la fecha de esta actualización (si sigue la anterior, no llegó). **Saldos** tiene que mostrar los mismos importes del paso 1.
 
-La app sin actualizar sigue andando mientras el hogar use una sola moneda y no cambie la predeterminada. Antes de usar una segunda moneda, los dos celulares tienen que tener la app nueva (APK `hogarly-rediseno-3.apk` o posterior).
+La app sin actualizar sigue andando mientras el hogar use una sola moneda y no cambie la predeterminada. Antes de usar una segunda moneda, los dos celulares tienen que estar corriendo esta actualización (paso 6): tener instalado el APK no alcanza.
 
-`npm run check:migration` comprueba en local, sobre datos de prueba, que la migración no mueve ningún saldo.
+`node scripts/check-currency-migration.mjs` comprueba en local, sobre datos de prueba, que la migración no mueve ningún saldo.
 
 ## Rediseño, entrega 3 (el resto): cómo probarla
 

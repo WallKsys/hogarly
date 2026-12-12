@@ -9,7 +9,8 @@ import { makeStyles, useTheme } from '@/ui/theme';
 /** El bloque de color de arriba. Va en `Screen hero`. */
 export function Hero({ title, caption, figure, more = [], back = false, action }: {
   title: string; caption?: string; /** El número clave. */ figure?: string;
-  /** Más líneas como la primera: una por cada otra moneda. */ more?: { title: string; figure?: string }[];
+  /** Más líneas como la primera: una por cada otra moneda, que es su `id` (dos pueden decir lo mismo). */
+  more?: { id: string; title: string; figure?: string }[];
   back?: boolean; action?: ReactNode;
 }) {
   const styles = useStyles();
@@ -30,7 +31,7 @@ export function Hero({ title, caption, figure, more = [], back = false, action }
       </View>
       {figure !== undefined && <Text maxFontSizeMultiplier={1.3} style={styles.figure}>{figure}</Text>}
       {more.map((line) => (
-        <View key={line.title}>
+        <View key={line.id}>
           <Text accessibilityRole="header" style={styles.moreTitle}>{line.title}</Text>
           {line.figure !== undefined && <Text maxFontSizeMultiplier={1.3} style={styles.figure}>{line.figure}</Text>}
         </View>

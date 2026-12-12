@@ -233,6 +233,19 @@ describe('monedas', () => {
     expect(screen.getByRole('header', { name: es.balances.net.owe })).toBeTruthy();
   });
 
+  test('al sumarse otra moneda, el bloque no deja líneas viejas ni repetidas', async () => {
+    jest.mocked(fetchBalances).mockResolvedValue([pair('m-beto', 100, 'ARS'), pair('m-beto', -200, 'EUR'), pair('m-beto', -300, 'USD')]);
+    const { client } = await open();
+    await screen.findByRole('button', { name: es.balances.youOwe('Beto', 'ARS 1,00') });
+    jest.mocked(fetchBalances).mockResolvedValue([
+      pair('m-beto', 100, 'ARS'), pair('m-beto', 400, 'BRL'), pair('m-beto', -200, 'EUR'), pair('m-beto', -300, 'USD'),
+    ]);
+    await act(async () => { await client.invalidateQueries(); });
+    await screen.findByRole('button', { name: es.balances.youOwe('Beto', 'BRL 4,00') });
+    // Cada importe, una vez en el bloque y una en su fila.
+    for (const amount of ['ARS 1,00', 'BRL 4,00', 'EUR 2,00', 'USD 3,00']) expect(screen.getAllByText(amount)).toHaveLength(2);
+  });
+
   test('"Para saldar todo" no compensa una moneda con otra', async () => {
     jest.mocked(fetchBalances).mockResolvedValue([pair('m-beto', 100, 'ARS')]);
     jest.mocked(fetchTransfers).mockResolvedValue([

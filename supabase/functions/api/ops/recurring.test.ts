@@ -492,6 +492,15 @@ describe('monedas', () => {
   // Empieza hoy y cae hoy: la ocurrencia existe y la automática se puede confirmar.
   const hoy = { dateRule: { kind: 'day_of_month', day: Number(TODAY.slice(8)) } };
 
+  test('cambiar solo la moneda sube la versión: quien tenía abierto el de antes no la revierte', async () => {
+    await expect(as(ANA, async (ctx) => {
+      const created = await save(ctx, { currencyCode: 'USD' });
+      const edited = await edit(ctx, created, { currencyCode: 'BRL' });
+      expect(edited.version).toBeGreaterThan(created.version);
+      return edit(ctx, created, { currencyCode: 'USD' });
+    })).rejects.toMatchObject({ key: 'stale' });
+  });
+
   test('nace en la del hogar o en la que se manda; una que no existe es bad_input', async () => {
     const got = await as(ANA, async (ctx) => [
       await fijoCurrency(ctx.tx, (await save(ctx)).recurringId),

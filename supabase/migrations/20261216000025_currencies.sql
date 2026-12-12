@@ -192,3 +192,19 @@ end $$;
 
 revoke all on function public.my_balances(uuid), public.balance_breakdown(uuid, uuid), public.household_transfers() from public, anon;
 grant execute on function public.my_balances(uuid), public.balance_breakdown(uuid, uuid), public.household_transfers() to authenticated, hogarly_api;
+
+-- ---------------------------------------------------------------------------
+-- Cambiar solo la moneda de un fijo también es un cambio: sube su versión, para que quien tenía
+-- abierto el de antes no la pise.
+-- ---------------------------------------------------------------------------
+drop trigger recurring_version on public.recurring_expenses;
+create trigger recurring_version
+  before update of concept, category_id, payment_method_id, card_id, paid_by_member_id, estimated_minor, currency_code, date_rule,
+                   auto_confirm, split_basis, scope, visibility, starts_on, ends_on on public.recurring_expenses
+  for each row when ((old.concept, old.category_id, old.payment_method_id, old.card_id, old.paid_by_member_id, old.estimated_minor,
+                      old.currency_code, old.date_rule, old.auto_confirm, old.split_basis, old.scope, old.visibility, old.starts_on,
+                      old.ends_on)
+                     is distinct from (new.concept, new.category_id, new.payment_method_id, new.card_id, new.paid_by_member_id,
+                                       new.estimated_minor, new.currency_code, new.date_rule, new.auto_confirm, new.split_basis,
+                                       new.scope, new.visibility, new.starts_on, new.ends_on))
+  execute function private.bump_version();

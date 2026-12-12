@@ -60,9 +60,9 @@ export function Saldos() {
   const subjectName = subject.id === me.id ? null : subject.name;
   const heading = (items: { owedMinor: number }[], currencyCode: string) => {
     const net = netHeading(items, subjectName);
-    if (net.minor !== null) return { title: net.title, figure: money(net.minor, currencyCode) };
+    if (net.minor !== null) return { id: currencyCode, title: net.title, figure: money(net.minor, currencyCode) };
     // Sin número, con varias monedas, hay que decir de cuál habla.
-    return { title: groups.length > 1 ? `${net.title} · ${currencyCode}` : net.title };
+    return { id: currencyCode, title: groups.length > 1 ? `${net.title} · ${currencyCode}` : net.title };
   };
   const [first, ...more] = groups.length === 0 ? [heading([], home)] : groups.map((g) => heading(g.items, g.currencyCode));
   return (
