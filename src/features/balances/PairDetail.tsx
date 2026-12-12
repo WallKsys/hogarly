@@ -43,6 +43,9 @@ export function PairDetail({ memberId, otherId }: { memberId: string; otherId: s
   const [fromId, toId] = total > 0 ? [memberId, otherId] : [otherId, memberId];
   const can = total === 0 ? null : registration(me.id, fromId, toId, people);
   const payLabel = can === 'pending' ? es.payments.register : memberId === me.id ? es.payments.received : es.payments.receivedFor(subject);
+  // Lo ya cargado en ese sentido que espera confirmación: no baja el saldo, pero no hay que cargarlo de nuevo.
+  const waiting = pending.filter((l) => l.kind === 'payment' && Math.sign(l.amountMinor) === -Math.sign(total))
+    .reduce((sum, l) => sum + Math.abs(l.amountMinor), 0);
 
   const card = (p: NonNullable<typeof payments.data>[number]) => <PaymentCard key={p.id} payment={p} meId={me.id} people={people} money={money} />;
   const pair = [memberId, otherId];
@@ -70,8 +73,9 @@ export function PairDetail({ memberId, otherId }: { memberId: string; otherId: s
       <Label>{heading}</Label>
       {lines.isError && <Help>{es.offline.title}</Help>}
       {saved && <Help>{saved === 'confirmed' ? es.payments.savedConfirmed : es.payments.savedPending}</Help>}
+      {can !== null && waiting > 0 && <Help>{es.payments.alreadyPending(money(waiting))}</Help>}
       {can !== null && (paying
-        ? <PaymentForm fromId={fromId} toId={toId} suggestedMinor={Math.abs(total)} onDone={(status) => { setPaying(false); setSaved(status); }} />
+        ? <PaymentForm fromId={fromId} toId={toId} suggestedMinor={Math.max(Math.abs(total) - waiting, 0)} onDone={(status) => { setPaying(false); setSaved(status); }} />
         : <Button label={payLabel} onPress={() => { setSaved(undefined); setPaying(true); }} />)}
       {lines.data.length === 0 && <Help>{es.balances.empty}</Help>}
       {counted.map(row)}
@@ -81,7 +85,12 @@ export function PairDetail({ memberId, otherId }: { memberId: string; otherId: s
           {pending.map(row)}
         </>
       )}
-      {rejected.map(card)}
+      {rejected.length > 0 && (
+        <>
+          <Label>{es.payments.rejectedTitle}</Label>
+          {rejected.map(card)}
+        </>
+      )}
     </>
   );
 }

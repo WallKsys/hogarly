@@ -204,3 +204,28 @@ test('los rechazados del par se le muestran a quien pagó, y los de otros pares 
   expect(await screen.findByText(new RegExp(es.payments.rejected('No llegó')))).toBeTruthy();
   expect(screen.queryByText(es.payments.line('Ana', 'Fondo', 'ARS 9,00'))).toBeNull();
 });
+
+const waiting = (amountMinor: number) => line({ kind: 'payment', purchaseId: null, paymentId: 'pay1', concept: null, amountMinor, pending: true });
+
+test('con un pago ya por confirmar, avisa y sugiere solo lo que falta', async () => {
+  jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: 10000 }), waiting(-4000)]);
+  await open();
+  expect(await screen.findByText(es.payments.alreadyPending('ARS 40,00'))).toBeTruthy();
+  await press(es.payments.register);
+  expect(screen.getByLabelText(es.payments.amount).props.value).toBe('60,00');
+});
+
+test('si lo que espera confirmación cubre la deuda, el monto viene vacío', async () => {
+  jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: -10000 }), waiting(10000)]);
+  await open();
+  await screen.findByText(es.payments.alreadyPending('ARS 100,00'));
+  await press(es.payments.received);
+  expect(screen.getByLabelText(es.payments.amount).props.value).toBe('');
+});
+
+test('los rechazados van bajo su propio título', async () => {
+  jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: 10000 })]);
+  jest.mocked(fetchPayments).mockResolvedValue([paid({ status: 'rejected', rejectionNote: 'No llegó', resolvedAt: new Date().toISOString() })]);
+  await open();
+  expect(await screen.findByText(es.payments.rejectedTitle)).toBeTruthy();
+});

@@ -275,6 +275,8 @@ export const es = {
     receivedFor: (name: string) => `${name} cobró un pago`,
     savedPending: 'Pago registrado. Falta que lo confirmen: hasta entonces el saldo no cambia.',
     savedConfirmed: 'Pago registrado.',
+    alreadyPending: (money: string) => `Ya hay ${money} por confirmar: no lo cargues dos veces.`,
+    rejectedTitle: 'Pagos rechazados',
     amount: 'Monto',
     note: 'Nota (opcional)',
     save: 'Guardar',

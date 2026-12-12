@@ -263,7 +263,7 @@ Para probar, A y B necesitan una deuda entre ellos (B le debe a A). "Sin app" es
 
 | # | Qué hacer | Qué tiene que pasar | Resultado |
 |---|---|---|---|
-| 1 | B: Saldos → A → "Registrar un pago". Guardar sin cambiar nada | El monto viene con lo que debe; dice "Falta que lo confirmen"; el saldo **no** cambia; en los dos celulares, arriba de Saldos, aparece "Pago de B a A" por confirmar | |
+| 1 | B: Saldos → A → "Registrar un pago". Guardar sin cambiar nada | El monto viene con lo que debe; dice "Falta que lo confirmen"; el saldo **no** cambia; en los dos celulares, arriba de Saldos, aparece "Pago de B a A" por confirmar; en el detalle, B ve "Ya hay … por confirmar" | |
 | 2 | B: en ese pago tocar "Editar", cambiar el monto a la mitad y la nota, guardar | Se ve el monto y la nota nuevos en los dos | |
 | 3 | A: tocar "Confirmar" | El saldo baja esa mitad en los dos, sin salir de la pantalla; el pago deja la sección "Pagos" y queda en el detalle como "Confirmado" | |
 | 4 | A: en el detalle, "Deshacer confirmación" | El saldo vuelve a subir y el pago vuelve a "Por confirmar" | |

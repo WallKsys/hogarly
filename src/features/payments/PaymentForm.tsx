@@ -26,7 +26,10 @@ export function PaymentForm(props: Props) {
 function Loaded({ fromId, toId, suggestedMinor, payment, onDone, info }: Props & { info: HouseholdInfo }) {
   // Un id estable: reintentar después de una respuesta perdida no carga el pago dos veces.
   const [id] = useState(() => payment?.id ?? newId());
-  const [amountText, setAmountText] = useState(() => formatAmount(payment?.amountMinor ?? suggestedMinor, info.exponent));
+  const [amountText, setAmountText] = useState(() => {
+    const start = payment?.amountMinor ?? suggestedMinor;
+    return start > 0 ? formatAmount(start, info.exponent) : '';
+  });
   const [note, setNote] = useState(payment?.note ?? '');
   const date = useDateChoice(info, new Date(), payment?.paidOn);
   const amount = parseAmount(amountText, info.exponent);
