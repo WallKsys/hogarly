@@ -8,6 +8,18 @@ export const es = {
   },
   outbox: {
     savedOffline: 'Guardado en el celular. Se envía solo cuando haya señal.',
+    waitingBanner: (n: number) => (n === 1 ? '1 gasto esperando señal' : `${n} gastos esperando señal`),
+    rejectedBanner: (n: number) => (n === 1 ? '1 gasto no se pudo enviar' : `${n} gastos no se pudieron enviar`),
+    title: 'Sin enviar',
+    empty: 'No hay nada sin enviar.',
+    help: 'Los gastos cargados sin señal se envían solos cuando vuelve. Si la base rechaza uno, queda acá con el motivo: podés reintentarlo o descartarlo.',
+    waiting: 'Esperando señal',
+    noConcept: 'Sin concepto',
+    sendNow: 'Enviar ahora',
+    retry: 'Reintentar',
+    discard: 'Descartar',
+    discardAsk: '¿Descartar este gasto? No se va a enviar.',
+    discardYes: 'Sí, descartar',
     refundNeedsSignal: 'No hay señal. Los reintegros necesitan conexión: probá de nuevo cuando vuelva.',
   },
   offline: {
