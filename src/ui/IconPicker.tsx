@@ -15,16 +15,17 @@ export function IconPicker({ value, onChange }: { value: IconName | null; onChan
         {CATEGORY_ICONS.map(({ name, label }) => {
           const selected = name === value;
           return (
-            <Pressable
-              key={name}
-              accessibilityRole="radio"
-              accessibilityLabel={label}
-              accessibilityState={{ checked: selected }}
-              onPress={() => onChange(name)}
-              style={[styles.cell, selected && styles.selected]}
-            >
-              <Icon name={name} size={24} color={selected ? colors.onAccent : colors.text} />
-            </Pressable>
+            <View key={name} style={styles.slot}>
+              <Pressable
+                accessibilityRole="radio"
+                accessibilityLabel={label}
+                accessibilityState={{ checked: selected }}
+                onPress={() => onChange(name)}
+                style={[styles.cell, selected && styles.selected]}
+              >
+                <Icon name={name} size={24} color={selected ? colors.onAccent : colors.text} />
+              </Pressable>
+            </View>
           );
         })}
       </View>
@@ -34,7 +35,9 @@ export function IconPicker({ value, onChange }: { value: IconName | null; onChan
 
 const useStyles = makeStyles((c) => ({
   field: { gap: 6 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  cell: { height: 48, width: 48, borderRadius: 14, borderWidth: 1, borderColor: c.line, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center' },
+  // Seis por fila: los 24 entran en filas completas. El margen negativo lleva la fila de borde a borde.
+  grid: { flexDirection: 'row', flexWrap: 'wrap', margin: -4 },
+  slot: { width: `${100 / 6}%`, padding: 4 },
+  cell: { height: 48, borderRadius: 14, borderWidth: 1, borderColor: c.line, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center' },
   selected: { backgroundColor: c.accent, borderColor: c.accent },
 }));
