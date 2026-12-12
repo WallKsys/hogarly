@@ -1,6 +1,6 @@
-import { useFocusEffect } from 'expo-router';
-import { setStatusBarStyle } from 'expo-status-bar';
-import { useCallback, type ReactNode } from 'react';
+import { useIsFocused } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import { makeStyles } from '@/ui/theme';
 
@@ -8,12 +8,10 @@ import { makeStyles } from '@/ui/theme';
 export function Hero({ title, caption, action }: { title: string; caption?: string; action?: ReactNode }) {
   const styles = useStyles();
   // Sobre el bloque, la barra de estado va clara; las pestañas quedan montadas, así que vale solo con foco.
-  useFocusEffect(useCallback(() => {
-    setStatusBarStyle('light');
-    return () => setStatusBarStyle('auto');
-  }, []));
+  const focused = useIsFocused();
   return (
     <View style={styles.hero}>
+      {focused && <StatusBar style="light" />}
       <View style={styles.top}>
         <Text accessibilityRole="header" style={styles.title}>{title}</Text>
         {action}

@@ -1,7 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 import { act } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { setStatusBarStyle } from 'expo-status-bar';
 import { StyleSheet } from 'react-native';
 import { es } from '@/i18n/es';
 import { renderScreen } from '@/test/renderScreen';
@@ -12,11 +11,14 @@ import { useScheme } from '@/ui/useScheme';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/ui/useScheme', () => ({ useScheme: jest.fn(() => 'light') }));
-jest.mock('expo-status-bar', () => ({ setStatusBarStyle: jest.fn(), StatusBar: () => null }));
+// Cada barra de estado montada deja su marca: así se ve cuál manda.
+jest.mock('expo-status-bar', () => {
+  const { View } = require('react-native');
+  return { StatusBar: ({ style }: { style: string }) => <View testID={`barra-${style}`} /> };
+});
 
 beforeEach(() => {
   jest.mocked(useScheme).mockReturnValue('light');
-  jest.mocked(setStatusBarStyle).mockClear();
 });
 
 const styleOf = (element: { props: { style?: unknown } }) => StyleSheet.flatten(element.props.style as never) as Record<string, unknown>;
@@ -41,9 +43,9 @@ test('en oscuro las pantallas usan la paleta oscura', async () => {
 test('el bloque de arriba aclara la barra de estado solo mientras se mira', async () => {
   await renderScreen(() => <Screen hero={<Hero title="Casa" caption="25 nov" />} />, { otra: () => <Screen title="Otra" /> });
   expect(screen.getByText('25 nov')).toBeTruthy();
-  expect(jest.mocked(setStatusBarStyle).mock.lastCall).toEqual(['light']);
+  expect(screen.getByTestId('barra-light')).toBeTruthy();
   await act(async () => router.push('/otra' as never));
-  expect(jest.mocked(setStatusBarStyle).mock.lastCall).toEqual(['auto']);
+  expect(screen.queryByTestId('barra-light', { includeHiddenElements: true })).toBeNull();
 });
 
 test('las filas, los botones y los campos crecen con la letra', async () => {

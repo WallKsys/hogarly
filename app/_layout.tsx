@@ -1,6 +1,6 @@
 import { focusManager, MutationCache, QueryCache, QueryClient, useQueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
-import { Stack } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
@@ -15,6 +15,7 @@ import { useHouseholdChanges } from '@/lib/realtime';
 import { OutboxProvider } from '@/offline/OutboxProvider';
 import { CACHE_MAX_AGE, clearCache, persistOptions } from '@/offline/persist';
 import { Button, Help, Screen, Spinner } from '@/ui/controls';
+import { useTheme } from '@/ui/theme';
 
 const SLOW_MS = 3000;
 const RETRY_FEEDBACK_MS = 1000;
@@ -105,6 +106,17 @@ function Routes() {
   );
 }
 
+/** Los colores de la navegación: sin esto, en oscuro las transiciones destellan en blanco. */
+function Themed({ children }: { children: ReactNode }) {
+  const { colors, dark } = useTheme();
+  const base = dark ? DarkTheme : DefaultTheme;
+  const theme = {
+    ...base,
+    colors: { ...base.colors, primary: colors.accent, background: colors.bg, card: colors.card, text: colors.text, border: colors.line },
+  };
+  return <ThemeProvider value={theme}>{children}</ThemeProvider>;
+}
+
 function newQueryClient(): QueryClient {
   const client: QueryClient = new QueryClient({
     // La lectura guardada en el celular vive 7 días: en memoria tiene que aguantar lo mismo.
@@ -128,8 +140,10 @@ export default function RootLayout() {
     <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
       <SessionProvider>
         <OutboxProvider>
-          <StatusBar style="dark" />
-          <Routes />
+          <StatusBar style="auto" />
+          <Themed>
+            <Routes />
+          </Themed>
         </OutboxProvider>
       </SessionProvider>
     </PersistQueryClientProvider>

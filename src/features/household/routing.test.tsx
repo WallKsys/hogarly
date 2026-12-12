@@ -65,6 +65,9 @@ async function open() {
     '(tabs)/_layout': TabsLayout,
     '(tabs)/index': Home,
     '(tabs)/saldos': SaldosTab,
+    '(tabs)/gastos': () => null,
+    '(tabs)/nuevo': () => null,
+    'carga/index': () => null,
     'configuracion/_layout': SettingsLayout,
     'configuracion/index': Settings,
     'configuracion/medios': Medios,
@@ -117,6 +120,18 @@ test('la pestaña Saldos aparece si el hogar divide gastos', async () => {
   expect(await screen.findByText(es.balances.tab)).toBeTruthy();
 });
 
+test('la barra ofrece Cargar al final y abre la carga', async () => {
+  householdId.mockResolvedValue('h1');
+  await open();
+  await screen.findByText(es.balances.tab);
+  const bar = JSON.stringify(screen.toJSON());
+  for (const tab of [es.home.tab, es.expenses.tab, es.balances.tab]) {
+    expect(bar.lastIndexOf(`"${es.nav.load}"`)).toBeGreaterThan(bar.lastIndexOf(`"${tab}"`));
+  }
+  await fireEvent.press(screen.getByRole('button', { name: es.nav.load }));
+  expect(screen).toHavePathname('/carga');
+});
+
 test('con "Dividir gastos y saldos" apagado no hay pestaña Saldos', async () => {
   householdId.mockResolvedValue('h1');
   jest.mocked(fetchSettlement).mockResolvedValue(false);
@@ -124,6 +139,7 @@ test('con "Dividir gastos y saldos" apagado no hay pestaña Saldos', async () =>
   await screen.findByText('Casa de prueba');
   await waitFor(() => expect(fetchSettlement).toHaveBeenCalled());
   expect(screen.queryByText(es.balances.tab)).toBeNull();
+  expect(screen.getByText(es.nav.load)).toBeTruthy();
 });
 
 test('si api responde que ya no hay hogar (lo sacaron), relee el hogar y lleva a la pantalla sin hogar', async () => {
