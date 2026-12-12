@@ -573,7 +573,17 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "my_balances":
+            "balance_breakdown":
+{ Args: { "p_member": string,"p_other": string }; Returns: {
+              "amount_minor": number,"concept": string,"installment_count": number,"installment_number": number,"kind": string,"occurred_on": string,"payment_id": string,"purchase_id": string,"status": string
+            }[]
+                           },
+"household_transfers":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "creditor_id": string,"debtor_id": string,"owed_minor": number
+            }[]
+                           },
+"my_balances":
 { Args: { "p_member"?: string }; Returns: {
               "other_member_id": string,"owed_minor": number
             }[]
