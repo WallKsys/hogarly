@@ -16,7 +16,7 @@ import { es } from '@/i18n/es';
 import { formatDate, formatMoney } from '@/i18n/format';
 import { errorText } from '@/lib/api';
 import { CategoryMark } from '@/ui/CategoryMark';
-import { BigFigure, Button, Chips, Circle, ErrorText, Group, Help, InfoRow, Initial, LinkButton } from '@/ui/controls';
+import { BigFigure, Button, Chips, Circle, Empty, ErrorText, Group, Help, InfoRow, Initial, LinkButton } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useTheme } from '@/ui/theme';
 import { useSave } from '@/ui/useSave';
@@ -52,7 +52,7 @@ export function ExpenseDetail({ purchaseId, onDone }: { purchaseId: string; onDo
   if (expenses.length === 0) {
     return (
       <>
-        <Help>{es.expenses.gone}</Help>
+        <Empty>{es.expenses.gone}</Empty>
         <Button label={es.expenses.back} onPress={onDone} />
       </>
     );

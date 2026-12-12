@@ -227,7 +227,7 @@ export function InfoRow(content: RowContent) {
 export function Empty({ children }: { children: ReactNode }) {
   const styles = useStyles();
   return (
-    <View style={[styles.card, styles.empty]}>
+    <View style={[styles.card, typeof children === 'string' && styles.empty]}>
       {typeof children === 'string' ? <Text style={[styles.help, styles.center]}>{children}</Text> : children}
     </View>
   );

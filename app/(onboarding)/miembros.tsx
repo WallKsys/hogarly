@@ -1,12 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { View } from 'react-native';
 import { useSession } from '@/features/auth/SessionProvider';
 import { createHousehold } from '@/features/household/api';
 import { draftErrors } from '@/features/household/onboarding';
 import { toDraft, useOnboardingForm } from '@/features/household/OnboardingForm';
 import { changeMyHousehold } from '@/features/household/useMyHousehold';
 import { es } from '@/i18n/es';
-import { Button, ErrorText, Field, Help, LinkButton, Screen } from '@/ui/controls';
+import { Button, Card, ErrorText, Field, Help, LinkButton, Screen } from '@/ui/controls';
 import { SplitEditor } from '@/ui/SplitEditor';
 
 const ME = 'me';
@@ -36,10 +35,10 @@ export default function MembersStep() {
     <Screen back title={es.onboarding.membersTitle}>
       <Help>{es.onboarding.membersHelp}</Help>
       {form.others.map((other) => (
-        <View key={other.id}>
+        <Card key={other.id}>
           <Field label={es.onboarding.memberName} value={other.name} onChangeText={(name) => updateOther(other.id, { name })} maxLength={40} />
           <LinkButton label={es.onboarding.removeMember} onPress={() => update({ others: form.others.filter((o) => o.id !== other.id) })} />
-        </View>
+        </Card>
       ))}
       <LinkButton label={es.onboarding.addMember} onPress={add} />
       <ErrorText>{membersError}</ErrorText>
