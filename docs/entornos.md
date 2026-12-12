@@ -22,6 +22,12 @@ Leído el 2026-12-02.
 | Compilaciones de Expo | Cantidad limitada por mes en el plan gratuito; la página no da el número ([planes](https://docs.expo.dev/billing/plans/)) |
 | Compilar en la Mac | Sin cola ni cupo, con la firma guardada en Expo. Requiere Java 21 (`JAVA_HOME`) y `ANDROID_HOME=/opt/homebrew/share/android-commandlinetools`: `npx eas-cli build --local -p android -e preview --output <ruta>.apk`. La primera tardó unos 9 minutos. Solo hace falta al sumar una librería nativa, al cambiar la configuración de Android o para probar sin la Mac |
 
+## Actualizaciones a distancia
+
+El APK de prueba (perfil `preview`) busca cambios al abrirse y los usa la vez siguiente: abrir, cerrar del todo y volver a abrir. Se publican con `npx eas-cli update --channel preview --environment preview -m "qué cambia"`, después de `npm run check`; si el cambio necesita migración o `api`, se suben antes.
+
+Hace falta un APK nuevo solo si cambia algo nativo (una librería nativa, permisos, ícono, versión de Expo): la versión de compatibilidad (`fingerprint`) cambia sola y el APK viejo no recibe lo que no puede correr.
+
 ## Ingreso con Google
 
 - En Google Cloud hacen falta dos clientes: **web** y **Android** (`com.hogarly.app` + huella SHA-1 de la firma). La huella de desarrollo y la de publicación son distintas ([guía](https://supabase.com/docs/guides/auth/social-login/auth-google?platform=react-native)).
