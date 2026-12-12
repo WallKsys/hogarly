@@ -140,7 +140,17 @@ El tema va en `src/ui/theme.ts` y sigue a `useColorScheme`. Los componentes reem
 
 Cada entrega: plan, pruebas, una revisión final, rama y PR, prueba en los dos celulares y merge con el OK del dueño.
 
-## Lo que sigue: Inicio (se diseña aparte)
+## Lo que sigue: gastos en dólares (antes de Inicio, se diseña aparte)
+
+Acordado con el dueño (2026-12-12). El rediseño no lo incluye; solo deja lugar para el selector $ / US$ junto al monto.
+
+- Al cargar se elige $ o US$ y el monto. **No hay conversiones** ni dólar estimado.
+- **Dos totales:** saldos y pagos van por moneda; al registrar un pago se elige cuál.
+- **El tope cuenta solo la moneda del hogar**; lo que está en dólares se muestra aparte.
+- Opcional, después: cuánto fue en pesos. El gasto sale del total en dólares y entra al de pesos. Si los dólares ya se habían pagado entre ellos, la app avisa antes (el saldo quedaría cruzado).
+- Los fijos también pueden ser en dólares.
+
+## Lo que sigue después: Inicio (se diseña aparte)
 
 Ya conversado, para no perderlo: lo que queda del tope en el bloque de arriba; tarjetas de pago por confirmar y de fecha de resumen por confirmar; tu saldo; los próximos tres períodos; últimos movimientos; buscar gasto o reintegro (pantalla propia, todos los períodos; falta saber de qué se acuerda el dueño al buscar); y una pantalla para poner el tope, que hoy no existe (`setBudget` sí).
 
