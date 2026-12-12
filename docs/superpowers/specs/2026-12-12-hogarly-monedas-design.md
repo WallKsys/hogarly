@@ -8,7 +8,7 @@ Hay hogares que gastan en más de una moneda: viajes, suscripciones en dólares,
 
 **Se logra si** cada monto se guarda en la moneda en que ocurrió, los totales nunca mezclan monedas, y quien usa una sola no nota ningún paso más.
 
-**No se busca:** convertir, mostrar cotizaciones ni un "total general" en una moneda. **Sería un fracaso** que cargar un gasto común en la moneda del hogar pida un toque más que hoy.
+**No se busca:** convertir, mostrar cotizaciones, desglosar impuestos o recargos de un cobro, ni un "total general" en una moneda. **Sería un fracaso** que cargar un gasto común en la moneda del hogar pida un toque más que hoy.
 
 ## Enfoques
 
@@ -36,6 +36,7 @@ Hay hogares que gastan en más de una moneda: viajes, suscripciones en dólares,
 | Pago en USD | Baja solo la deuda en USD |
 | Saldé una deuda en USD transfiriendo pesos | Se registra el pago en USD y los pesos se anotan en la nota |
 | Cargué USD y la tarjeta cobró en pesos | Edito moneda y monto: la deuda pasa de USD a ARS |
+| La tarjeta cobró en pesos, con impuestos | Se carga el total cobrado. Quien quiera ver el impuesto aparte lo carga como otro gasto, con el mismo reparto. Si después lo recupera, es un reintegro |
 | Lo mismo, cuando ya se había pagado en USD | Queda saldo a favor en USD y deuda en ARS; la app avisa antes de guardar |
 | Compra en cuotas | El cambio de moneda es para todas; después se puede ajustar el monto de cada cuota |
 | Reintegro de una compra | Usa la moneda de la compra, no se elige |
