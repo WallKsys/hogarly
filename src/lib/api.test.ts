@@ -1,5 +1,5 @@
 import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js';
-import { ApiError, callApi, errorText } from '@/lib/api';
+import { ApiError, callApi, errorText, isNoSignal } from '@/lib/api';
 import { es } from '@/i18n/es';
 import { supabase } from '@/lib/supabase';
 
@@ -49,4 +49,35 @@ test('errorText da el texto de cada clave', () => {
   expect(errorText(new Error('Network request failed'))).toBe(es.errors.unexpected);
   // Un código de PostgreSQL ya no significa nada para la app.
   expect(errorText({ code: '23505' })).toBe(es.errors.unexpected);
+});
+
+describe('sin señal', () => {
+  test('sin respuesta HTTP (no hay red o falla el fetch) es unexpected con la marca de sin señal', async () => {
+    invoke.mockResolvedValue({ data: null, error: new FunctionsFetchError(new TypeError('Network request failed')) });
+    const first = await callApi('setMyProfile', {}).catch((e: unknown) => e);
+    invoke.mockRejectedValue(new TypeError('Network request failed'));
+    const second = await callApi('setMyProfile', {}).catch((e: unknown) => e);
+    for (const error of [first, second]) {
+      expect(error).toMatchObject({ key: 'unexpected' });
+      expect(isNoSignal(error)).toBe(true);
+    }
+  });
+
+  test('una respuesta del servidor que no se entiende no es falta de señal', async () => {
+    invoke.mockResolvedValue(httpError('<html>Bad gateway</html>', 502));
+    expect(isNoSignal(await callApi('setMyProfile', {}).catch((e: unknown) => e))).toBe(false);
+    invoke.mockResolvedValue({ data: null, error: new FunctionsHttpError({ status: 500, json: async () => { throw new SyntaxError('no es JSON'); } }) });
+    expect(isNoSignal(await callApi('setMyProfile', {}).catch((e: unknown) => e))).toBe(false);
+  });
+
+  test('un error de dominio y lo que no es un ApiError no tienen la marca', () => {
+    expect(isNoSignal(new ApiError('stale'))).toBe(false);
+    expect(isNoSignal(new Error('x'))).toBe(false);
+    expect(isNoSignal(null)).toBe(false);
+  });
+
+  test('errorText de un error sin señal da el texto de sin señal', () => {
+    expect(errorText(new ApiError('unexpected', { noSignal: true }))).toBe(es.errors.noSignal);
+    expect(es.errors.noSignal).toMatch(/señal/);
+  });
 });

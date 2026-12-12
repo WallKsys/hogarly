@@ -50,6 +50,7 @@ export const es = {
     stale: 'Alguien lo cambió mientras lo editabas',
     rule: 'Así no se puede guardar.',
     unexpected: 'No pudimos guardar. Probá de nuevo.',
+    noSignal: 'No hay señal. Probá de nuevo cuando vuelva.',
     // Por qué no se puede (`rule`). El cierre cruzado tiene su texto en `statements`.
     reasons: {
       split_total: 'Los porcentajes tienen que sumar 100.',
