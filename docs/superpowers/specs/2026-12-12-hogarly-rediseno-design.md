@@ -142,19 +142,23 @@ El tema va en `src/ui/theme.ts` y sigue a `useColorScheme`. Los componentes reem
 
 Cada entrega: plan, pruebas, una revisión final, rama y PR, prueba en los dos celulares y merge con el OK del dueño.
 
-## Lo que sigue: gastos en dólares (antes de Inicio, se diseña aparte)
+## Lo que sigue: monedas (antes de Inicio, se diseña aparte)
 
-Acordado con el dueño (2026-12-12). El rediseño no lo incluye; solo deja lugar para el selector $ / US$ junto al monto.
+Acordado con el dueño (2026-12-12); reemplaza a "gastos en dólares". La app tiene que servir en cualquier país, no solo en Argentina. El rediseño no lo incluye; solo deja lugar para elegir la moneda junto al monto.
 
-- Al cargar se elige $ o US$ y el monto. **No hay conversiones** ni dólar estimado.
-- **Dos totales:** saldos y pagos van por moneda; al registrar un pago se elige cuál.
-- **El tope cuenta solo la moneda del hogar**; lo que está en dólares se muestra aparte.
-- Opcional, después: cuánto fue en pesos. El gasto sale del total en dólares y entra al de pesos. Si los dólares ya se habían pagado entre ellos, la app avisa antes (el saldo quedaría cruzado).
-- Los fijos también pueden ser en dólares.
+- **Cada gasto, reintegro, fijo y pago tiene su moneda**, cualquiera de las que la app ya admite.
+- **El hogar tiene una moneda predeterminada, que solo sugiere:** viene elegida al cargar, para no elegirla cada vez. Cambiarla no toca lo ya cargado.
+- **No hay conversiones** ni cotización estimada.
+- **Totales, saldos y pagos van por moneda**; al registrar un pago se elige cuál.
+- **El tope tiene su propia moneda.** Suma solo los gastos en esa moneda; el resto se muestra aparte.
+- Opcional, después: cuánto se cobró en la moneda del hogar. El gasto sale del total de su moneda y entra al otro. Si ya se había pagado entre ellos, la app avisa antes (el saldo quedaría cruzado).
+- Lo ya cargado toma la moneda que tenga el hogar al hacer el cambio.
+
+Para revisar al diseñarlo (mis llamadas): la predeterminada la cambian los administradores, desde Configuración; al crear el hogar se sigue sugiriendo la del celular; al poner el tope se sugiere la del hogar.
 
 ## Lo que sigue después: Inicio (se diseña aparte)
 
-Ya conversado, para no perderlo: lo que queda del tope en el bloque de arriba; tarjetas de pago por confirmar y de fecha de resumen por confirmar; tu saldo; los próximos tres períodos; últimos movimientos; buscar gasto o reintegro (pantalla propia, todos los períodos; falta saber de qué se acuerda el dueño al buscar); y una pantalla para poner el tope, que hoy no existe (`setBudget` sí).
+Ya conversado, para no perderlo: lo que queda del tope (en su moneda) en el bloque de arriba; tarjetas de pago por confirmar y de fecha de resumen por confirmar; tu saldo; los próximos tres períodos; últimos movimientos; buscar gasto o reintegro (pantalla propia, todos los períodos; falta saber de qué se acuerda el dueño al buscar); y una pantalla para poner el tope, que hoy no existe (`setBudget` sí).
 
 ## Listo cuando
 
