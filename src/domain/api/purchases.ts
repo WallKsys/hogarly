@@ -6,6 +6,8 @@ const version = z.int().min(1);
 const amount = z.strictObject({ kind: z.enum(['total', 'perInstallment']), minor: z.int().positive() });
 const concept = z.string().trim().max(120).nullable();
 const alcance = z.enum(['this', 'following', 'all']);
+/** Código ISO 4217; `api` comprueba que sea una moneda admitida. Sin ella, vale la que ya tiene (o la del hogar). */
+export const currencyCode = z.string().regex(/^[A-Z]{3}$/);
 
 /** A quién corresponde el gasto. Lo que se manda es la intención, no los montos repartidos. */
 export const split = z.discriminatedUnion('scope', [
@@ -41,6 +43,7 @@ export const purchases = {
       shiftStatement: z.boolean().optional(),
       /** Se cargó sin señal: se aceptan medio, tarjeta y categoría archivados mientras tanto. */
       offline: z.boolean().optional(),
+      currencyCode: currencyCode.optional(),
       split,
     }),
     output: z.strictObject({
@@ -65,7 +68,10 @@ export const purchases = {
         categoryId: z.guid().optional(),
         amount: amount.optional(),
         split: split.optional(),
-      }).refine((c) => Object.values(c).some((v) => v !== undefined)),
+        /** De toda la compra; el monto va junto, en la moneda nueva. */
+        currencyCode: currencyCode.optional(),
+      }).refine((c) => Object.values(c).some((v) => v !== undefined))
+        .refine((c) => c.currencyCode === undefined || c.amount !== undefined),
     }),
     output: z.strictObject({ version }),
   },
@@ -86,8 +92,9 @@ export const purchases = {
       refundOf: z.guid().optional(),
       categoryId: z.guid().optional(),
       split: split.optional(),
+      currencyCode: currencyCode.optional(),
     }).refine((v) => (v.refundOf
-      ? v.categoryId === undefined && v.split === undefined
+      ? v.categoryId === undefined && v.split === undefined && v.currencyCode === undefined
       : v.categoryId !== undefined && v.split !== undefined)),
     output: z.strictObject({
       purchaseId: z.guid(),

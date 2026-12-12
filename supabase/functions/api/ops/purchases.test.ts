@@ -842,3 +842,147 @@ describe('reintegros: editar y borrar', () => {
     expect(row).toEqual({ deleted: false });
   });
 });
+
+describe('monedas', () => {
+  beforeEach(async () => {
+    await asOwner(async (tx) => { await tx`insert into public.categories (id, household_id, name) values (${OTRA}, ${HH}, 'Otra')`; });
+  });
+
+  /** La moneda de la compra y las de sus cuotas. */
+  const currencies = async (tx: Tx, purchaseId: string) => {
+    const [purchased] = await tx<{ c: string }[]>`select currency_code::text as c from public.purchases where id = ${purchaseId}`;
+    const installments = await tx<{ c: string }[]>`
+      select currency_code::text as c from public.transactions where purchase_id = ${purchaseId} order by installment_number`;
+    return [purchased!.c, ...installments.map((i) => i.c)];
+  };
+  /** Lo que Ana ve que le deben o debe, por persona y moneda. */
+  const balances = async (tx: Tx) => Object.fromEntries((await tx<{ other: string; currency: string; owed: number }[]>`
+    select other_member_id as other, currency_code as currency, owed_minor::int as owed from public.my_balances()`)
+    .map((r) => [`${r.other === BETO_M ? 'Beto' : 'Caro'} ${r.currency}`, r.owed]));
+  const keep = <T>(userId: string, work: (ctx: Ctx) => Promise<T>) => asMember(userId, work, { now: NOW, keep: true });
+  const linked = (ctx: Ctx, original: Created, change: Record<string, unknown> = {}) => run(ctx, 'createRefund',
+    { id: crypto.randomUUID(), purchasedOn: TODAY, methodId: CASH, amount: 100, refundOf: original.purchaseId, ...change }) as Promise<Created>;
+  const toUsd = { currencyCode: 'USD', amount: { kind: 'total', minor: 300 } };
+
+  test('sin moneda, la compra queda en la del hogar; con USD, todas las cuotas en USD', async () => {
+    const got = await as(ANA, async (ctx) => [
+      await currencies(ctx.tx, (await threeInstallments(ctx)).purchaseId),
+      await currencies(ctx.tx, (await threeInstallments(ctx, { currencyCode: 'USD' })).purchaseId),
+    ]);
+    expect(got).toEqual([['ARS', 'ARS', 'ARS', 'ARS'], ['USD', 'USD', 'USD', 'USD']]);
+  });
+
+  test('una moneda que no existe es bad_input', async () => {
+    expect(await failure(as(ANA, (ctx) => create(ctx, { currencyCode: 'XYZ' })))).toMatchObject({ key: 'bad_input' });
+    expect(await failure(as(ANA, (ctx) => run(ctx, 'createRefund', { id: crypto.randomUUID(), purchasedOn: TODAY, methodId: CASH, amount: 100,
+      categoryId: COMIDA, split: { scope: 'common' }, currencyCode: 'XYZ' })))).toMatchObject({ key: 'bad_input' });
+  });
+
+  test('el reintegro vinculado toma la moneda de la compra y no admite otra; el suelto elige', async () => {
+    const got = await as(ANA, async (ctx) => {
+      const original = await create(ctx, { currencyCode: 'USD' });
+      const own = await linked(ctx, original);
+      const loose = await run(ctx, 'createRefund', { id: crypto.randomUUID(), purchasedOn: TODAY, methodId: CASH, amount: 100,
+        categoryId: COMIDA, split: { scope: 'common' }, currencyCode: 'BRL' }) as Created;
+      return [await currencies(ctx.tx, own.purchaseId), await currencies(ctx.tx, loose.purchaseId)];
+    });
+    expect(got).toEqual([['USD', 'USD'], ['BRL', 'BRL']]);
+    expect(await failure(as(ANA, async (ctx) => linked(ctx, await create(ctx), { currencyCode: 'USD' })))).toMatchObject({ key: 'bad_input' });
+  });
+
+  test('cambiar moneda y monto con alcance "todas" cambia todas las cuotas y los saldos', async () => {
+    const got = await as(ANA, async (ctx) => {
+      const created = await create(ctx, { methodId: DEBIT, amount: { kind: 'total', minor: 9000 }, installments: { count: 3, first: 1 } });
+      const before = await balances(ctx.tx);
+      await update(ctx, created, { changes: { currencyCode: 'USD', amount: { kind: 'total', minor: 900 } } });
+      return { before, after: await balances(ctx.tx), currencies: await currencies(ctx.tx, created.purchaseId) };
+    });
+    // Solo cuenta la cuota de este período.
+    expect(got.before).toEqual({ 'Beto ARS': -1000, 'Caro ARS': -1000 });
+    expect(got.after).toEqual({ 'Beto USD': -100, 'Caro USD': -100 });
+    expect(got.currencies).toEqual(['USD', 'USD', 'USD', 'USD']);
+  });
+
+  test('cambiar la moneda sin monto es bad_input', async () => {
+    expect(await failure(as(ANA, async (ctx) => update(ctx, await create(ctx), { changes: { currencyCode: 'USD' } }))))
+      .toMatchObject({ key: 'bad_input' });
+  });
+
+  test('cambiar la moneda de algunas cuotas no se puede; en una compra de una sola, "esta" alcanza', async () => {
+    for (const scope of ['this', 'following'] as const) {
+      expect(await failure(as(ANA, async (ctx) => update(ctx, await threeInstallments(ctx), { scope, installmentNumber: 2, changes: toUsd }))))
+        .toEqual(rule('currency_whole_purchase'));
+    }
+    const got = await as(ANA, async (ctx) => {
+      const created = await create(ctx);
+      await update(ctx, created, { scope: 'this', changes: toUsd });
+      return currencies(ctx.tx, created.purchaseId);
+    });
+    expect(got).toEqual(['USD', 'USD']);
+  });
+
+  test('después de cambiar, el monto de una cuota se ajusta en la moneda nueva', async () => {
+    const got = await as(ANA, async (ctx) => {
+      const created = await threeInstallments(ctx);
+      const changed = await update(ctx, created, { changes: toUsd });
+      await update(ctx, { ...created, version: changed.version }, { scope: 'this', installmentNumber: 2, changes: { amount: { kind: 'total', minor: 130 } } });
+      return { amounts: (await rows(ctx.tx, created.purchaseId)).map((r) => r.amount), currencies: await currencies(ctx.tx, created.purchaseId) };
+    });
+    expect(got).toEqual({ amounts: ['100', '130', '100'], currencies: ['USD', 'USD', 'USD', 'USD'] });
+  });
+
+  test('editar sin mandar moneda la conserva', async () => {
+    const got = await as(ANA, async (ctx) => {
+      const created = await create(ctx, { currencyCode: 'USD' });
+      await update(ctx, created, { changes: { concept: 'Cena', categoryId: OTRA, amount: { kind: 'total', minor: 2000 },
+        split: { scope: 'personal', memberId: BETO_M } } });
+      return currencies(ctx.tx, created.purchaseId);
+    });
+    expect(got).toEqual(['USD', 'USD']);
+  });
+
+  test('con un reintegro vivo no se cambia; con el reintegro borrado, sí', async () => {
+    expect(await failure(as(ANA, async (ctx) => {
+      const created = await create(ctx);
+      await linked(ctx, created);
+      return update(ctx, created, { changes: toUsd });
+    }))).toEqual(rule('currency_has_refunds'));
+    const got = await as(ANA, async (ctx) => {
+      const created = await create(ctx);
+      const refunded = await linked(ctx, created);
+      await remove(ctx, refunded);
+      await update(ctx, created, { changes: toUsd });
+      return currencies(ctx.tx, created.purchaseId);
+    });
+    expect(got).toEqual(['USD', 'USD']);
+  });
+
+  test('un reintegro que quien edita no ve también lo impide', async () => {
+    const created = await keep(ANA, (ctx) => create(ctx));
+    await asOwner(async (tx) => {
+      const [refund] = await tx<{ id: string }[]>`
+        insert into public.purchases (id, household_id, payment_method_id, purchased_on, created_by_member_id)
+        values (gen_random_uuid(), ${HH}, ${CASH}, ${TODAY}, ${BETO_M!}) returning id`;
+      await tx`insert into public.transactions (household_id, purchase_id, cycle_id, category_id, payment_method_id, paid_by_member_id,
+                 purchased_on, amount_minor, is_refund, refund_of_purchase_id, scope, visibility, created_by_member_id)
+               values (${HH}, ${refund!.id}, 'c0000000-0000-0000-0000-000000000000', ${COMIDA}, ${CASH}, ${BETO_M!}, ${TODAY}, -100, true,
+                 ${created.purchaseId}, 'personal', 'private', ${BETO_M!})`;
+    });
+    expect(await failure(as(ANA, (ctx) => update(ctx, created, { changes: toUsd })))).toEqual(rule('currency_has_refunds'));
+  });
+
+  test('un reintegro vinculado no cambia de moneda', async () => {
+    expect(await failure(as(ANA, async (ctx) => update(ctx, await linked(ctx, await create(ctx)), { changes: toUsd }))))
+      .toEqual(rule('refund_invalid'));
+  });
+
+  test('mandar la moneda que ya tiene no pide nada más', async () => {
+    const got = await as(ANA, async (ctx) => {
+      const created = await threeInstallments(ctx);
+      await linked(ctx, created);
+      await update(ctx, created, { scope: 'this', installmentNumber: 2, changes: { currencyCode: 'ARS', amount: { kind: 'total', minor: 50 } } });
+      return currencies(ctx.tx, created.purchaseId);
+    });
+    expect(got).toEqual(['ARS', 'ARS', 'ARS', 'ARS']);
+  });
+});

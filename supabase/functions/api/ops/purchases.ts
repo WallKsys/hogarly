@@ -4,6 +4,7 @@
 // devuelve lo ya guardado, sin duplicar.
 import type { z } from 'zod';
 import type { contract } from '@/domain/api/index.ts';
+import { currencyExponent } from '@/domain/currencies.ts';
 import type { LocalDate } from '@/domain/dateRule.ts';
 import { DomainError } from '@/domain/errors.ts';
 import { splitByWeights, splitMoney, visibilityFor, type Part, type Scope } from '@/domain/expenseSplit.ts';
@@ -62,6 +63,10 @@ export async function planSplit(tx: Tx, householdId: string, split: Split): Prom
   return { scope: split.scope, basis, parts, visibility };
 }
 
+export function checkCurrency(code: string | undefined): void {
+  if (code !== undefined && currencyExponent(code) === undefined) throw new DomainError('bad_input');
+}
+
 export async function methodOf(tx: Tx, householdId: string, id: string): Promise<Method> {
   const [row] = await tx<Method[]>`
     select id, payer_member_id as "payerId", allows_installments as installments, closing_rule as closing, archived_at is not null as archived
@@ -118,6 +123,7 @@ export async function createPurchase(ctx: Ctx, input: In<'createPurchase'>): Pro
   // Un reintento (se perdió la respuesta): lo que ya se guardó, tal cual.
   const saved = await savedResult(tx, input.id);
   if (saved) return saved;
+  checkCurrency(input.currencyCode);
 
   const today = await householdToday(ctx, householdId);
   if (input.purchasedOn > today) throw rule('future_date');
@@ -157,9 +163,9 @@ export async function createPurchase(ctx: Ctx, input: In<'createPurchase'>): Pro
   const shares = numbers.map((n) => splitMoney(amounts[n - 1]!, plan.basis, plan.parts));
 
   await tx`insert into public.purchases (id, household_id, payment_method_id, purchased_on, first_installment, installment_count,
-                                          statement_shift, created_by_member_id)
+                                          statement_shift, created_by_member_id, currency_code)
            values (${input.id}, ${householdId}, ${method.id}, ${input.purchasedOn}, ${first}, ${count},
-                   ${input.shiftStatement ? 1 : 0}, ${memberId})`;
+                   ${input.shiftStatement ? 1 : 0}, ${memberId}, ${input.currencyCode ?? null})`;
   const concept = input.concept?.length ? input.concept : null;
   await tx`
     insert into public.transactions ${tx(placed.map((p) => ({
@@ -191,6 +197,7 @@ export async function createRefund(ctx: Ctx, input: In<'createRefund'>): Promise
   await tx`select pg_advisory_xact_lock(hashtextextended(${input.id}, 0))`;
   const saved = await savedResult(tx, input.id);
   if (saved) return saved;
+  checkCurrency(input.currencyCode);
 
   const today = await householdToday(ctx, householdId);
   if (input.purchasedOn > today) throw rule('future_date');
@@ -212,12 +219,15 @@ export async function createRefund(ctx: Ctx, input: In<'createRefund'>): Promise
   let scope: Scope;
   let visibility: 'open' | 'private';
   let shares: { memberId: string; amountMinor: number }[];
+  // Vinculado, la de su compra; suelto, la elegida (o, sin ella, la del hogar).
+  let currency = input.currencyCode ?? null;
   if (input.refundOf !== undefined) {
     // Se bloquea la compra (como hace borrarla) para no vincular un reintegro a una que se está borrando.
     await tx`select 1 from public.purchases where id = ${input.refundOf} for share`;
     // Lo que ve quien llama: una compra que no ve (privada, de otro hogar) es como si no existiera.
-    const original = await tx<{ categoryId: string; scope: Scope; visibility: 'open' | 'private'; isRefund: boolean; deleted: boolean }[]>`
+    const original = await tx<{ categoryId: string; scope: Scope; visibility: 'open' | 'private'; isRefund: boolean; deleted: boolean; currency: string }[]>`
       select category_id as "categoryId", scope::text as scope, visibility::text as visibility, is_refund as "isRefund",
+             currency_code::text as currency,
              deleted_at is not null as deleted
         from public.transactions where purchase_id = ${input.refundOf}`;
     const live = original.filter((o) => !o.deleted);
@@ -228,7 +238,7 @@ export async function createRefund(ctx: Ctx, input: In<'createRefund'>): Promise
         from public.transaction_shares s join public.transactions t on t.id = s.transaction_id
        where t.purchase_id = ${input.refundOf} and t.deleted_at is null
        group by s.member_id`;
-    ({ categoryId, scope, visibility } = live[0]!);
+    ({ categoryId, scope, visibility, currency } = live[0]!);
     shares = splitByWeights(-input.amount, weights);
   } else {
     const [category] = await tx<{ archived: boolean }[]>`
@@ -243,8 +253,8 @@ export async function createRefund(ctx: Ctx, input: In<'createRefund'>): Promise
 
   const [placed] = await placeInstallments(ctx, householdId, method, { purchasedOn: input.purchasedOn, first: 1, numbers: [1], shifted: false });
   await tx`insert into public.purchases (id, household_id, payment_method_id, purchased_on, first_installment, installment_count,
-                                          statement_shift, created_by_member_id)
-           values (${input.id}, ${householdId}, ${method.id}, ${input.purchasedOn}, 1, 1, 0, ${memberId})`;
+                                          statement_shift, created_by_member_id, currency_code)
+           values (${input.id}, ${householdId}, ${method.id}, ${input.purchasedOn}, 1, 1, 0, ${memberId}, ${currency})`;
   await tx`
     insert into public.transactions (household_id, purchase_id, cycle_id, statement_id, category_id, payment_method_id, card_id,
       paid_by_member_id, concept, purchased_on, amount_minor, is_refund, refund_of_purchase_id, installment_number, installment_count,
@@ -261,14 +271,14 @@ export async function createRefund(ctx: Ctx, input: In<'createRefund'>): Promise
 // ---------------------------------------------------------------------------------------------
 // Editar, borrar y mover. Las tres bloquean la compra y comparan la versión que se abrió.
 // ---------------------------------------------------------------------------------------------
-type Opened = { id: string; methodId: string; purchasedOn: LocalDate; first: number; shift: number; version: number };
+type Opened = { id: string; methodId: string; purchasedOn: LocalDate; first: number; shift: number; version: number; currency: string };
 type Installment = { id: string; n: number; scope: Scope; createdBy: string; amount: number; deleted: boolean; isRefund: boolean; refundOf: string | null };
 
 /** La compra de mi hogar, bloqueada, con todas sus cuotas (también las borradas). Que no la vea es `not_found`. */
 async function openPurchase(tx: Tx, purchaseId: string): Promise<{ purchase: Opened; installments: Installment[] }> {
   const [purchase] = await tx<Opened[]>`
     select id, payment_method_id as "methodId", purchased_on::text as "purchasedOn", first_installment as first,
-           statement_shift as shift, version
+           statement_shift as shift, version, currency_code::text as currency
       from public.purchases where id = ${purchaseId} for update`;
   if (!purchase) throw new DomainError('not_found');
   const installments = await tx<Installment[]>`
@@ -324,6 +334,17 @@ export async function updatePurchase(ctx: Ctx, input: In<'updatePurchase'>): Pro
   // El monto se escribe positivo; un reintegro se guarda negativo.
   const sign = live[0]!.isRefund ? -1 : 1;
   const newAmounts = changes.amount ? installmentAmounts(changes.amount, live.length).map((a) => sign * a) : null;
+
+  if (changes.currencyCode !== undefined && changes.currencyCode !== purchase.currency) {
+    checkCurrency(changes.currencyCode);
+    if (live.some((i) => i.refundOf !== null)) throw rule('refund_invalid');
+    if (live.length !== installments.filter((i) => !i.deleted).length) throw rule('currency_whole_purchase');
+    // La compra quedó bloqueada arriba: un reintegro nuevo espera y toma la moneda que quede.
+    const [refunded] = await tx<{ any: boolean }[]>`select private.has_live_refunds(${input.purchaseId}) as any`;
+    if (refunded!.any) throw rule('currency_has_refunds');
+    // Antes que las cuotas: la base las arrastra.
+    await tx`update public.purchases set currency_code = ${changes.currencyCode} where id = ${input.purchaseId}`;
+  }
 
   for (const [index, installment] of live.entries()) {
     const amount = newAmounts?.[index] ?? installment.amount;
