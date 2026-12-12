@@ -36,7 +36,7 @@
 
 **Interfaces — Produces:**
 - `Sheet({ title: string; visible: boolean; onClose: () => void; children: ReactNode })`: hoja desde abajo con título, botón `es.nav.close` ("Cerrar"), fondo que cierra, `onRequestClose={onClose}` (botón atrás) y contenido que se desplaza.
-- `SheetRow({ label: string; value: string; error?: string; children: (close: () => void) => ReactNode })`: fila con rol `button` y nombre accesible `` `${label}: ${value}` ``; abre una `Sheet` titulada `label`. `error` va debajo, en rojo.
+- `SheetRow({ label: string; value: string; error?: string; children: (close: () => void) => ReactNode })`: fila con rol `button` y nombre accesible `` `${label}: ${value}` ``; abre una `Sheet` titulada `label`. `error` va debajo, en rojo. Con letra grande, el valor pasa a un segundo renglón (`flexWrap`), sin alturas fijas.
 - `Segmented<T>({ label, options, value, onChange })`: dos opciones partidas; `radiogroup` con `radio`, como `Chips`.
 - `ChoiceList<T>({ label, options, value, onChange })`: radios a todo el ancho, para las hojas.
 - `AmountField({ label: string; value: string; onChangeText; currency: string; error?: string })`: campo grande con nombre accesible `label` y la moneda al lado.
