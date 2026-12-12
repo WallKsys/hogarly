@@ -6,6 +6,10 @@ export const es = {
     button: 'Entrar con Google',
     retry: 'No pudimos entrar. Probá de nuevo.',
   },
+  outbox: {
+    savedOffline: 'Guardado en el celular. Se envía solo cuando haya señal.',
+    refundNeedsSignal: 'No hay señal. Los reintegros necesitan conexión: probá de nuevo cuando vuelva.',
+  },
   offline: {
     title: 'No pudimos conectarnos',
     detail: 'Revisá tu conexión. Al volver la señal, puede tardar hasta un minuto.',

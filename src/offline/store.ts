@@ -42,8 +42,9 @@ export function createOutboxStore({ userId, send, now }: {
         await set(remove(items, item.id));
       } catch (error) {
         const failure = failureOf(error);
+        // Lo que el servidor contestó (a diferencia de la falta de señal) se le muestra a quien está cargando.
+        if (!failure.noSignal) errors.set(item.id, error instanceof ApiError ? error : new ApiError('unexpected'));
         if (classify(failure, item.attempts) === 'reject') {
-          errors.set(item.id, error instanceof ApiError ? error : new ApiError('unexpected'));
           await set(markRejected(items, item.id, { key: failure.key, ...(failure.reason && { reason: failure.reason }) }));
         } else {
           if (failure.noSignal) await set(markOffline(items, item.id));
@@ -83,13 +84,16 @@ export function createOutboxStore({ userId, send, now }: {
     flush,
     async submit(entry: Entry): Promise<SubmitResult> {
       const id = entry.input.id;
+      errors.delete(id);
       await set(enqueue(items, entry, now()));
       await flush();
       const item = items.find((i) => i.id === id);
       if (!item) return { kind: 'sent', output: sent.get(id) };
-      if (item.status === 'rejected' && !item.offline) {
+      // El servidor contestó con un error en el primer intento: se ve acá y quien carga lo corrige o reintenta con el mismo id.
+      const answered = errors.get(id);
+      if (answered && !item.offline) {
         await set(remove(items, id));
-        return { kind: 'rejected', error: errors.get(id) ?? new ApiError('unexpected') };
+        return { kind: 'rejected', error: answered };
       }
       if (item.status === 'waiting' && !item.offline) await set(markOffline(items, id));
       return { kind: 'queued' };

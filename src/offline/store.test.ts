@@ -54,6 +54,15 @@ describe('submit', () => {
     expect(await AsyncStorage.getItem('hogarly-outbox:u1')).toBe('[]');
   });
 
+  test('un error del servidor sin motivo al cargar se ve en el formulario y no deja nada en la cola', async () => {
+    const send: Send = jest.fn().mockRejectedValue(new ApiError('unexpected'));
+    const store = open(send);
+    expect(await store.submit(entry(1))).toMatchObject({ kind: 'rejected', error: { key: 'unexpected' } });
+    expect(store.getItems()).toEqual([]);
+    send.mockResolvedValue(OUTPUT);
+    expect(await store.submit(entry(1))).toEqual({ kind: 'sent', output: OUTPUT });
+  });
+
   test('un ítem que ya estaba sin señal y es rechazado después queda en la cola con su motivo', async () => {
     const send: Send = jest.fn().mockRejectedValueOnce(noSignal()).mockRejectedValue(rejection());
     const store = open(send);
