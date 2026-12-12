@@ -11,7 +11,9 @@ import { fetchMembers } from '@/features/members/api';
 import { fetchMethods, type Method } from '@/features/payment-methods/api';
 import { es } from '@/i18n/es';
 import { ApiError } from '@/lib/api';
+import { pick, pickDay } from '@/test/form';
 import { renderScreen } from '@/test/renderScreen';
+import { fromDate } from '@/ui/calendarDate';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/features/auth/SessionProvider', () => ({ useSession: jest.fn() }));
@@ -142,16 +144,13 @@ test('algunas personas: porcentajes que no suman 100 no dejan guardar', async ()
   expect(button).toBeDisabled();
 });
 
-test('una fecha futura no deja guardar; ayer sí', async () => {
+test('el calendario no deja elegir días futuros; ayer se guarda', async () => {
   await renderScreen(Carga);
   await type(es.expenses.amount, '10');
-  await choose(es.expenses.otherDate);
-  await type(es.expenses.dateText, '04/12/2026');
-  const button = await screen.findByRole('button', { name: es.expenses.save });
-  expect(button).toBeDisabled();
-  expect(await screen.findByText(es.expenses.futureDate)).toBeTruthy();
-  await choose(es.expenses.yesterday);
-  expect(button).toBeEnabled();
+  await pick(es.expenses.date, es.expenses.otherDate);
+  expect(fromDate(screen.getByTestId('calendario').props.maximumDate)).toBe('2026-12-03');
+  await fireEvent(screen.getByTestId('calendario'), 'dismiss');
+  await pick(es.expenses.date, es.expenses.yesterday);
   await save();
   await waitFor(() => expect(createPurchase).toHaveBeenCalled());
   expect(sent()?.purchasedOn).toBe('2026-12-02');
@@ -159,8 +158,7 @@ test('una fecha futura no deja guardar; ayer sí', async () => {
 
 test('una fecha de un período anterior avisa antes de guardar', async () => {
   await renderScreen(Carga);
-  await choose(es.expenses.otherDate);
-  await type(es.expenses.dateText, '10/11/2026');
+  await pickDay('2026-11-10');
   expect(await screen.findByText(es.expenses.pastPeriod)).toBeTruthy();
 });
 
@@ -268,15 +266,13 @@ describe('reintegro', () => {
     expect(await screen.findByText(es.expenses.noMatch)).toBeTruthy();
   });
 
-  test('el botón espera un monto válido y una fecha que no sea futura', async () => {
+  test('el botón espera un monto válido', async () => {
     await asRefund();
     const button = await screen.findByRole('button', { name: es.expenses.save });
     expect(button).toBeDisabled();
     await type(es.expenses.amount, '10');
     expect(button).toBeEnabled();
-    await choose(es.expenses.otherDate);
-    await type(es.expenses.dateText, '04/12/2026');
-    expect(button).toBeDisabled();
+
   });
 
   test('"Lo recibió" en vez de "Pagó" cuando el medio no tiene pagador', async () => {
