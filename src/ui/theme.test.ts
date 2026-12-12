@@ -18,3 +18,11 @@ test.each(['light', 'dark'] as const)('en %s todo texto se lee sobre su fondo', 
     [c.onHero, c.hero], [c.onHero, c.heroWarn], [c.onHero, c.heroOver]];
   for (const [fg, bg] of pairs) expect({ fg, bg, ok: ratio(fg!, bg!) >= 4.5 }).toEqual({ fg, bg, ok: true });
 });
+
+// El dueño lo probó en el celular: el blanco "quema los ojos".
+test('en claro, ni el fondo ni las tarjetas son casi blancos', () => {
+  for (const color of [palettes.light.bg, palettes.light.card]) {
+    const brightest = Math.max(...[1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)));
+    expect({ color, soft: brightest <= 235 }).toEqual({ color, soft: true });
+  }
+});

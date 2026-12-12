@@ -9,8 +9,8 @@ export type Palette = {
 
 export const palettes: { light: Palette; dark: Palette } = {
   light: {
-    bg: '#f2f6f4', card: '#ffffff', text: '#14201b', muted: '#65726c', accent: '#1f6f54', onAccent: '#ffffff', soft: '#dfeee7',
-    hero: '#1f5f4a', heroWarn: '#8a5a00', heroOver: '#9f2a20', onHero: '#ffffff', positive: '#1f7a4d', error: '#b3261e', line: '#c9d5cf',
+    bg: '#d3ddd7', card: '#e0e8e3', text: '#14201b', muted: '#45524b', accent: '#175740', onAccent: '#ffffff', soft: '#c3d8cd',
+    hero: '#1d5744', heroWarn: '#8a5a00', heroOver: '#9f2a20', onHero: '#ffffff', positive: '#155c39', error: '#8f1c16', line: '#9db2a7',
   },
   dark: {
     bg: '#0f1412', card: '#1a221f', text: '#e8efeb', muted: '#93a29b', accent: '#5fcba2', onAccent: '#08231a', soft: '#1f382e',

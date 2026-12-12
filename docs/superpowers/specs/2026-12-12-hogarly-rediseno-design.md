@@ -52,17 +52,19 @@ La app funciona y se probó, pero se ve como una herramienta sin terminar. El du
 
 | Uso | Claro | Oscuro |
 |---|---|---|
-| Fondo | `#f2f6f4` | `#0f1412` |
-| Tarjeta | `#ffffff` | `#1a221f` |
+| Fondo | `#d3ddd7` | `#0f1412` |
+| Tarjeta | `#e0e8e3` | `#1a221f` |
 | Texto | `#14201b` | `#e8efeb` |
-| Texto secundario | `#65726c` | `#93a29b` |
-| Acento (botones, activo) | `#1f6f54` | `#5fcba2` |
+| Texto secundario | `#45524b` | `#93a29b` |
+| Acento (botones, activo) | `#175740` | `#5fcba2` |
 | Sobre el acento | `#ffffff` | `#08231a` |
-| Acento suave | `#dfeee7` | `#1f382e` |
-| Bloque de arriba | `#1f5f4a` | `#174a39` |
+| Acento suave | `#c3d8cd` | `#1f382e` |
+| Bloque de arriba | `#1d5744` | `#174a39` |
 | Bloque en aviso | `#8a5a00` | `#6e4900` |
 | Bloque en tope superado | `#9f2a20` | `#7d241d` |
-| Importe a favor | `#1f7a4d` | `#5fcba2` |
+| Importe a favor | `#155c39` | `#5fcba2` |
+
+El modo claro se apagó después de probarlo en el celular (el dueño, 2026-12-12: "me quema los ojos tanto blanco"); eligió la versión más suave de tres.
 
 El texto sobre el bloque de arriba es blanco en los dos modos. Error y bordes de campos: los elige quien construye, con contraste de texto de al menos 4,5 a 1.
 
