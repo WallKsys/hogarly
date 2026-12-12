@@ -17,7 +17,7 @@ La app funciona y se probó, pero se ve como una herramienta sin terminar. El du
 
 - Los **datos nuevos de Inicio** (gasto común, tope, lo que viene, últimos movimientos), la **pantalla del tope** y la **búsqueda**: son la entrega siguiente (ver "Lo que sigue").
 - Análisis.
-- Ícono de la app y pantalla de arranque.
+- ~~Ícono de la app y pantalla de arranque.~~ Se sumaron a la entrega 1 (pedido del dueño, 2026-12-12): un techo sobre tres piezas que forman la H (`assets/icon.svg`), y arranque del mismo verde en claro y en oscuro.
 - Elegir tema a mano, tipografía propia, animaciones.
 
 **Sería un fracaso** si queda lindo pero cargar un gasto pide más toques que hoy, si alguna pantalla queda con el estilo viejo, o si una función se pierde en el camino.

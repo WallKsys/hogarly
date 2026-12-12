@@ -294,7 +294,7 @@ Hecha el 2026-12-12 en los celulares, contra el remoto, con las migraciones 0000
 
 ## Rediseño, entrega 1 (estilo base): cómo probarla
 
-Pide un APK nuevo (`hogarly-rediseno-1.apk`): suma librerías nativas. Instalarlo **en los dos celulares, encima del anterior** (sin desinstalar). El APK viejo deja de recibir actualizaciones a distancia.
+Pide un APK nuevo (`hogarly-rediseno-3.apk`): suma librerías nativas, el ícono y la pantalla de arranque. Instalarlo **en los dos celulares, encima del anterior** (sin desinstalar). El APK viejo deja de recibir actualizaciones a distancia.
 
 Antes de instalar, en un celular: modo avión, cargar un gasto y dejarlo en "Sin enviar".
 
@@ -311,3 +311,6 @@ Antes de instalar, en un celular: modo avión, cargar un gasto y dejarlo en "Sin
 | 9 | Hogar sin "Dividir gastos y saldos" | La barra no tiene Saldos | |
 | 10 | Cargar un gasto | Pide los mismos toques que antes | |
 | 11 | Ingreso (cerrar sesión y entrar) | La pantalla de ingreso se ve con el estilo nuevo y entra | |
+| 12 | Ícono en el celular | La H con techo, sobre verde; entera dentro del círculo, y se llama Hogarly | |
+| 13 | Abrir la app cerrada, en claro y en oscuro | Pantalla verde con el ícono al centro, sin destello blanco, y después la app | |
+| 14 | Abrir la app sin señal | La pantalla verde se va y se ve el aviso con "Reintentar" | |

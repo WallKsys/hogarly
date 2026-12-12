@@ -15,13 +15,21 @@ const config: ExpoConfig = {
     // en la nube permitiría restaurarlos en otro celular y entrar sin pasar por Google.
     allowBackup: false,
     adaptiveIcon: {
-      backgroundColor: '#E6F4FE',
+      backgroundColor: '#1d5744',
       foregroundImage: './assets/android-icon-foreground.png',
-      backgroundImage: './assets/android-icon-background.png',
       monochromeImage: './assets/android-icon-monochrome.png',
     },
   },
-  plugins: ['expo-router', 'expo-localization', '@react-native-community/datetimepicker'],
+  plugins: [
+    'expo-router',
+    'expo-localization',
+    '@react-native-community/datetimepicker',
+    // La pantalla de inicio es del mismo verde en claro y en oscuro: así no destella en blanco.
+    [
+      'expo-splash-screen',
+      { backgroundColor: '#1d5744', image: './assets/splash-icon.png', imageWidth: 180, dark: { backgroundColor: '#1d5744' } },
+    ],
+  ],
   extra: { eas: { projectId: '71aca218-c648-4766-b611-327fae53cb66' } },
   // Actualizaciones a distancia (docs/entornos.md). La app las busca al abrirse y las usa la vez siguiente.
   updates: { url: 'https://u.expo.dev/71aca218-c648-4766-b611-327fae53cb66' },
