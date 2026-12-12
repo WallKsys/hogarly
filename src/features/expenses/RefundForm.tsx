@@ -108,10 +108,15 @@ function RefundFields({ data, title, top, onDone, refundOf }: Props & { data: Fo
   ];
   const originalName = !linked ? es.expenses.noOriginal : from ? from.concept ?? from.categoryName : '';
   return (
-    <Screen back title={title} footer={<Button label={es.expenses.save} disabled={!valid || save.isPending} onPress={submit} />}>
+    <Screen back title={title} footer={(
+      <>
+        <ErrorText>{isNoSignal(save.error) ? es.outbox.refundNeedsSignal : errorText(save.error)}</ErrorText>
+        <Button label={es.expenses.save} disabled={!valid || save.isPending} onPress={submit} />
+      </>
+    )}>
       {top}
       {refundOf === undefined ? (
-        <SheetRow label={es.expenses.original} value={originalName}>
+        <SheetRow tall label={es.expenses.original} value={originalName}>
           {(close) => (
             <>
               <Field label={es.expenses.searchOriginal} value={search} onChangeText={setSearch} maxLength={60} />
@@ -149,7 +154,6 @@ function RefundFields({ data, title, top, onDone, refundOf }: Props & { data: Fo
         </SheetRow>
       ) : <InfoRow label={es.expenses.receivedByMethod(payerName)} />}
       {!linked && <SplitSheetRow props={split.props} ok={split.ok} />}
-      <ErrorText>{isNoSignal(save.error) ? es.outbox.refundNeedsSignal : errorText(save.error)}</ErrorText>
       <LinkButton label={es.expenses.cancel} onPress={onDone} />
     </Screen>
   );

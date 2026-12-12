@@ -132,7 +132,12 @@ function PurchaseFields({ data, title, top, onDone }: PurchaseProps & { data: Fo
   const payer = household.members.find((m) => m.id === (paidById ?? me.id))?.name ?? '';
   const installmentsError = !countOk || !firstOk ? es.expenses.installmentsInvalid : !fits ? es.errors.reasons.amount_too_small : undefined;
   return (
-    <Screen back title={title} footer={<Button label={es.expenses.save} disabled={!valid || save.isPending} onPress={submit} />}>
+    <Screen back title={title} footer={(
+      <>
+        <ErrorText>{errorText(save.error)}</ErrorText>
+        <Button label={es.expenses.save} disabled={!valid || save.isPending} onPress={submit} />
+      </>
+    )}>
       {top}
       <AmountField
         label={es.expenses.amount} value={amountText} onChangeText={setAmountText} currency={info.currencyCode}
@@ -145,6 +150,7 @@ function PurchaseFields({ data, title, top, onDone }: PurchaseProps & { data: Fo
       {method.installments && (
         <>
           <SheetRow
+            tall
             label={es.expenses.installments}
             value={!countOk ? countText : installments ? es.expenses.installmentCount(count) : es.expenses.noInstallments}
             error={installmentsError}
@@ -185,7 +191,6 @@ function PurchaseFields({ data, title, top, onDone }: PurchaseProps & { data: Fo
         </SheetRow>
       ) : <InfoRow label={es.expenses.paidByMethod(payerName)} />}
       <SplitSheetRow props={split.props} ok={split.ok} />
-      <ErrorText>{errorText(save.error)}</ErrorText>
       <LinkButton label={es.expenses.cancel} onPress={onDone} />
     </Screen>
   );

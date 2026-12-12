@@ -88,3 +88,13 @@ test('el pie queda fuera de lo que se desplaza', async () => {
   expect(scrolled('Adentro')).toBe(true);
   expect(scrolled('Guardar')).toBe(false);
 });
+
+test('una hoja con campos se abre alta, para que el teclado no los tape', async () => {
+  await renderScreen(() => <Sheet title="T" visible tall onClose={() => {}}><Button label="x" onPress={() => {}} /></Sheet>);
+  expect(styleOf(screen.getByTestId('hoja-contenido')).height).toBe('85%');
+});
+
+test('el monto grande no crece con la letra del celular, para que se lea entero', async () => {
+  await renderScreen(() => <Screen><AmountField label="Monto" value="" onChangeText={() => {}} currency="ARS" /></Screen>);
+  expect(screen.getByLabelText('Monto').props.maxFontSizeMultiplier).toBe(1);
+});

@@ -299,7 +299,7 @@ Llega con `eas update` (ver "Actualizaciones a distancia"): abrir la app, cerrar
 | # | Caso | Qué tiene que pasar | Resultado |
 |---|---|---|---|
 | 1 | Un gasto común de hoy | Monto, categoría y Guardar. La fecha dice "Hoy" y el medio es el de siempre | |
-| 2 | Con el teclado abierto | "Guardar" sigue a la vista | |
+| 2 | Con el teclado abierto | "Guardar" sigue a la vista. En las hojas de Cuotas, Reparto, "Todas" y compra original se ve lo que se escribe | |
 | 3 | Configuración → Categorías | Se elige un ícono al crear y al editar, y se ve en la grilla | |
 | 4 | Más de 8 categorías | La grilla muestra 7 y "Todas"; en "Todas" se busca sin acentos y la elegida queda marcada | |
 | 5 | Fecha: Ayer y "Otra fecha" | Se abre el calendario, no deja elegir días futuros y la fila muestra el día | |

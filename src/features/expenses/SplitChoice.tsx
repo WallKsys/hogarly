@@ -29,7 +29,7 @@ export function SplitSheetRow({ props, ok, unchanged = false }: { props: SplitCh
     : scope === 'partial' ? splitError(basis, rows) ?? undefined
     : es.expenses.choosePerson;
   return (
-    <SheetRow label={es.expenses.split} value={value} error={error}>
+    <SheetRow tall label={es.expenses.split} value={value} error={error}>
       {(close) => (
         <>
           <SplitChoice {...props} onScope={(next) => { onScope(next); if (next === 'common') close(); }} />

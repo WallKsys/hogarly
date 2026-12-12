@@ -27,7 +27,8 @@ export function MethodPicker({ label = es.expenses.paidWith, methods, persons, m
           options={methods.map((m) => ({ value: m.id, label: m.name }))}
           value={method.id}
           onChange={(id) => {
-            onChange(id, null);
+            // Tocar el que ya está elegido no puede sacar la tarjeta adicional.
+            if (id !== method.id) onChange(id, null);
             if ((methods.find((m) => m.id === id)?.cards.length ?? 0) === 0) close();
           }}
         />

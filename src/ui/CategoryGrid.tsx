@@ -54,7 +54,7 @@ export function CategoryGrid({ categories, usage, value, onChange }: {
           </Pressable>
         )}
       </View>
-      <Sheet title={es.expenses.category} visible={open} onClose={close}>
+      <Sheet tall title={es.expenses.category} visible={open} onClose={close}>
         <Field label={es.categories.search} value={search} onChangeText={setSearch} maxLength={40} />
         <ChoiceList
           label={es.categories.all}

@@ -189,12 +189,33 @@ test('un medio con pagador muestra quién paga y no pregunta', async () => {
   expect(await screen.findByText(es.expenses.paidByMethod('Ana'))).toBeTruthy();
 });
 
-const inFooter = (name: string) => {
-  let node: ReturnType<typeof screen.getByRole> | null = screen.getByRole('button', { name });
+const outsideScroll = (element: ReturnType<typeof screen.getByRole>) => {
+  let node: typeof element | null = element;
   while (node && node.type !== 'RCTScrollView') node = node.parent;
   return node === null;
 };
+const inFooter = (name: string) => outsideScroll(screen.getByRole('button', { name }));
 const row = (label: string, value: string) => screen.queryByRole('button', { name: `${label}: ${value}` });
+
+test('el error al guardar se lee junto a Guardar, sin desplazar', async () => {
+  jest.mocked(createPurchase).mockRejectedValueOnce(new ApiError('unexpected'));
+  await renderScreen(Carga);
+  await type(es.expenses.amount, '10');
+  await save();
+  expect(outsideScroll(await screen.findByText(es.errors.unexpected))).toBe(true);
+});
+
+test('tocar el medio ya elegido no saca la tarjeta adicional', async () => {
+  const conTarjeta: Method = { ...visa, cards: [{ id: 'ad', holderId: 'beto', label: null, splitMode: null, assignedId: null, version: 1 }] };
+  jest.mocked(fetchMethods).mockResolvedValue([cash, conTarjeta]);
+  await renderScreen(Carga);
+  await pick(es.expenses.paidWith, 'Visa');
+  await choose('Beto');
+  await openRow(es.expenses.paidWith);
+  await choose('Visa');
+  await press(es.nav.close);
+  expect(row(es.expenses.paidWith, 'Visa · Beto')).toBeTruthy();
+});
 
 test('un gasto común de hoy: monto, categoría y Guardar', async () => {
   await renderScreen(Carga);

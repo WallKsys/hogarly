@@ -313,6 +313,7 @@ export function AmountField({ label, value, onChangeText, currency, error }: {
           onChangeText={onChangeText}
           placeholder="0"
           placeholderTextColor={colors.muted}
+          maxFontSizeMultiplier={1}
           style={styles.amount}
           value={value}
         />
@@ -323,7 +324,7 @@ export function AmountField({ label, value, onChangeText, currency, error }: {
 }
 
 const useStyles = makeStyles((c) => ({
-  footer: { paddingHorizontal: 16, paddingVertical: 10, backgroundColor: c.bg, borderTopWidth: 1, borderTopColor: c.line },
+  footer: { gap: 8, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: c.bg, borderTopWidth: 1, borderTopColor: c.line },
   segmented: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 18, backgroundColor: c.card },
   segment: { flex: 1, minHeight: 48, paddingHorizontal: 10, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   choices: { gap: 8 },

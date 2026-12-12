@@ -174,6 +174,24 @@ describe('el detalle: editar y terminar', () => {
     expect(sent()!.split).toMatchObject({ scope: 'partial', basis: 'percentage' });
   });
 
+  test('cambiar de medio al editar no cambia quién lo paga', async () => {
+    jest.mocked(fetchRecurring).mockResolvedValue([{ ...alquiler, paidById: 'beto' }]);
+    await open();
+    await press(es.recurring.edit);
+    await pick(es.expenses.paidWith, 'Visa');
+    await pick(es.expenses.paidWith, 'Efectivo');
+    await press(es.recurring.save);
+    await waitFor(() => expect(saveRecurring).toHaveBeenCalled());
+    expect(sent()).toMatchObject({ methodId: 'cash', paidById: 'beto' });
+  });
+
+  test('con el reparto sin tocar, la hoja no marca ninguna opción', async () => {
+    await open();
+    await press(es.recurring.edit);
+    await openRow(es.expenses.split);
+    expect(screen.getByRole('radio', { name: es.expenses.common })).not.toBeChecked();
+  });
+
   test('al editar, el reparto elegido reemplaza al que tenía', async () => {
     await open();
     await press(es.recurring.edit);

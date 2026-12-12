@@ -77,7 +77,6 @@ function RecurringFields({ data, onDone, recurring }: { data: FormData; onDone: 
   }
 
   function changeMethod(nextMethodId: string, nextCardId: string | null) {
-    if (nextMethodId !== method.id) setPaidById(null);
     setMethodId(nextMethodId);
     setCardId(nextCardId);
   }
@@ -121,6 +120,7 @@ function RecurringFields({ data, onDone, recurring }: { data: FormData; onDone: 
         unchanged={!changeSplit}
         props={{
           ...split.props,
+          scope: changeSplit ? split.props.scope : null,
           onScope: touching(split.props.onScope), onPersonal: touching(split.props.onPersonal),
           onBasis: touching(split.props.onBasis), onRow: touching(split.props.onRow),
         }}

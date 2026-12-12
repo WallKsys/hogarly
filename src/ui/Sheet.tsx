@@ -7,14 +7,21 @@ import { Icon } from '@/ui/Icon';
 import { makeStyles, useTheme } from '@/ui/theme';
 
 /** Una hoja que sube desde abajo sobre la pantalla: para elegir sin salir de donde se está. */
-export function Sheet({ title, visible, onClose, children }: { title: string; visible: boolean; onClose: () => void; children: ReactNode }) {
+export function Sheet({ title, visible, onClose, tall = false, children }: {
+  title: string;
+  visible: boolean;
+  onClose: () => void;
+  /** Para hojas con campos: quedan arriba y el teclado no los tapa. */
+  tall?: boolean;
+  children: ReactNode;
+}) {
   const styles = useStyles();
   const { colors } = useTheme();
   return (
     <Modal testID="hoja" visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior="padding" style={styles.root}>
         <Pressable accessible={false} onPress={onClose} style={styles.scrim} />
-        <SafeAreaView edges={['bottom']} style={styles.sheet}>
+        <SafeAreaView testID="hoja-contenido" edges={['bottom']} style={[styles.sheet, tall && styles.tall]}>
           <View style={styles.header}>
             <Text accessibilityRole="header" style={styles.title}>{title}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel={es.nav.close} onPress={onClose} style={styles.close}>
@@ -29,10 +36,11 @@ export function Sheet({ title, visible, onClose, children }: { title: string; vi
 }
 
 /** Una fila que muestra lo elegido y abre la hoja para cambiarlo. `error` se lee sin abrirla. */
-export function SheetRow({ label, value, error, children }: {
+export function SheetRow({ label, value, error, tall = false, children }: {
   label: string;
   value: string;
   error?: string;
+  tall?: boolean;
   children: (close: () => void) => ReactNode;
 }) {
   const styles = useStyles();
@@ -49,7 +57,7 @@ export function SheetRow({ label, value, error, children }: {
         </View>
       </Pressable>
       <ErrorText>{error}</ErrorText>
-      <Sheet title={label} visible={open} onClose={close}>{children(close)}</Sheet>
+      <Sheet title={label} visible={open} onClose={close} tall={tall}>{children(close)}</Sheet>
     </View>
   );
 }
@@ -58,6 +66,7 @@ const useStyles = makeStyles((c) => ({
   root: { flex: 1, justifyContent: 'flex-end' },
   scrim: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: c.scrim },
   sheet: { maxHeight: '85%', backgroundColor: c.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
+  tall: { height: '85%' },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 16, paddingRight: 4, paddingTop: 8 },
   title: { flex: 1, fontSize: 18, fontWeight: '700', color: c.text },
   close: { minHeight: 48, minWidth: 48, justifyContent: 'center', alignItems: 'center' },
