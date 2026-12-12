@@ -11,6 +11,7 @@ import { SearchInvitationsContext, useMyInvitations } from '@/features/invitatio
 import { rereadIfNoHousehold, useMyHousehold } from '@/features/household/useMyHousehold';
 import { es } from '@/i18n/es';
 import { useHouseholdChanges } from '@/lib/realtime';
+import { OutboxProvider } from '@/offline/OutboxProvider';
 import { Button, Help, Screen, Spinner } from '@/ui/controls';
 
 const SLOW_MS = 3000;
@@ -120,8 +121,10 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <SessionProvider>
-        <StatusBar style="dark" />
-        <Routes />
+        <OutboxProvider>
+          <StatusBar style="dark" />
+          <Routes />
+        </OutboxProvider>
       </SessionProvider>
     </QueryClientProvider>
   );
