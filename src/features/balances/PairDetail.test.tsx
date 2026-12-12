@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { fetchPayments, registerPayment } from '@/features/payments/api';
 import { Text } from 'react-native';
 import { fetchDetail, fetchFormerMembers, type BalanceLine } from '@/features/balances/api';
@@ -127,6 +127,103 @@ test('el nombre de un ex miembro sale de la lista de quienes ya no están', asyn
   jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: 2000 })]);
   await open();
   await heading(es.balances.detailOwesTo('Beto (ex)'), 'ARS 20,00');
+});
+
+describe('monedas', () => {
+  const usd = (amountMinor: number, over: Partial<BalanceLine> = {}) =>
+    line({ currencyCode: 'USD', purchaseId: 'pu', concept: 'Hotel', amountMinor, ...over });
+  const section = async (code: string) => within(await screen.findByTestId(`currency-${code}`));
+  const tap = async (within_: ReturnType<typeof within>, name: string) =>
+    act(async () => { await fireEvent.press(within_.getByRole('button', { name })); });
+
+  test('cada moneda tiene su sección, con su frase, su total y su botón; la del hogar primero', async () => {
+    jest.mocked(fetchDetail).mockResolvedValue([usd(-2000), line({ amountMinor: 10000 })]);
+    await open();
+    expect(await screen.findByRole('header', { name: es.balances.pairTitle(null, 'Beto') })).toBeTruthy();
+    const ars = await section('ARS');
+    expect(ars.getByText(es.balances.detailOwesTo('Beto'))).toBeTruthy();
+    expect(ars.getAllByText('ARS 100,00').length).toBeGreaterThan(0);
+    expect(ars.getByRole('button', { name: es.payments.register })).toBeTruthy();
+    expect(ars.queryByText(/USD/)).toBeNull();
+    const dollars = await section('USD');
+    expect(dollars.getByText(es.balances.detailOwedBy('Beto'))).toBeTruthy();
+    expect(dollars.getAllByText('USD 20,00').length).toBeGreaterThan(0);
+    expect(dollars.getByRole('button', { name: es.payments.received })).toBeTruthy();
+    expect(screen.getAllByTestId(/^currency-/).map((v) => v.props.testID)).toEqual(['currency-ARS', 'currency-USD']);
+    expect(screen.queryByText(/80,00|120,00/)).toBeNull();
+  });
+
+  test('para alguien a cargo, el título los nombra a los dos', async () => {
+    jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: 100 }), usd(200)]);
+    await open('m-fondo');
+    expect(await screen.findByRole('header', { name: es.balances.pairTitle('Fondo', 'Beto') })).toBeTruthy();
+  });
+
+  test('registrar desde una sección manda su moneda y su deuda, y no abre el formulario de la otra', async () => {
+    jest.mocked(registerPayment).mockResolvedValue({ paymentId: 'x', version: 1, status: 'pending' });
+    jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: 10000 }), usd(2000)]);
+    await open();
+    const dollars = await section('USD');
+    await tap(dollars, es.payments.register);
+    expect(screen.getAllByLabelText(es.payments.amount)).toHaveLength(1);
+    expect(dollars.getByLabelText(es.payments.amount).props.value).toBe('20,00');
+    expect((await section('ARS')).getByRole('button', { name: es.payments.register })).toBeTruthy();
+    await tap(dollars, es.payments.save);
+    expect(registerPayment).toHaveBeenCalledWith(expect.objectContaining({ fromId: 'm-ana', toId: 'm-beto', amount: 2000, currencyCode: 'USD' }));
+    expect(dollars.getByText(es.payments.savedPending)).toBeTruthy();
+    expect((await section('ARS')).queryByText(es.payments.savedPending)).toBeNull();
+  });
+
+  test('lo que espera confirmación cuenta solo en su moneda', async () => {
+    jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: 10000 }), usd(2000), { ...waiting(-4000), currencyCode: 'ARS' }]);
+    await open();
+    expect((await section('ARS')).getByText(es.payments.alreadyPending('ARS 40,00'))).toBeTruthy();
+    const dollars = await section('USD');
+    expect(dollars.queryByText(/por confirmar/)).toBeNull();
+    await tap(dollars, es.payments.register);
+    expect(dollars.getByLabelText(es.payments.amount).props.value).toBe('20,00');
+  });
+
+  test('en cero en la del hogar y debiendo en otra, no dice que están al día en general', async () => {
+    jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: 500 }), line({ amountMinor: -500, purchaseId: 'p9' }), usd(2000)]);
+    await open();
+    expect(await screen.findByRole('header', { name: es.balances.pairTitle(null, 'Beto') })).toBeTruthy();
+    expect(screen.queryByText(es.balances.detailTotalZero('Beto'))).toBeNull();
+    // La sección en cero dice de qué moneda habla.
+    expect((await section('ARS')).getByText(`${es.balances.detailTotalZero('Beto')} · ARS`)).toBeTruthy();
+    expect((await section('USD')).getByRole('button', { name: es.payments.register })).toBeTruthy();
+  });
+
+  test('un pago pendiente en una moneda sin deuda se ve y se puede cancelar', async () => {
+    jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: 10000 }), { ...waiting(-3000), currencyCode: 'USD' }]);
+    jest.mocked(fetchPayments).mockResolvedValue([paid({ currencyCode: 'USD' })]);
+    await open();
+    const dollars = await section('USD');
+    expect(dollars.getByText(es.payments.line('Ana', 'Beto', 'USD 30,00'))).toBeTruthy();
+    expect(dollars.getByRole('button', { name: es.payments.cancel })).toBeTruthy();
+    expect((await section('ARS')).queryByText(es.payments.line('Ana', 'Beto', 'USD 30,00'))).toBeNull();
+  });
+
+  test('un rechazado en otra moneda va en la sección de esa moneda', async () => {
+    jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: 10000 })]);
+    jest.mocked(fetchPayments).mockResolvedValue([
+      paid({ currencyCode: 'USD', status: 'rejected', rejectionNote: 'No llegó', resolvedAt: new Date().toISOString() }),
+    ]);
+    await open();
+    expect((await section('USD')).getByText(es.payments.rejectedTitle)).toBeTruthy();
+    expect((await section('ARS')).queryByText(es.payments.rejectedTitle)).toBeNull();
+  });
+
+  test('con una sola moneda que no es la del hogar, se ve como siempre, en esa', async () => {
+    jest.mocked(registerPayment).mockResolvedValue({ paymentId: 'x', version: 1, status: 'pending' });
+    jest.mocked(fetchDetail).mockResolvedValue([usd(2000)]);
+    await open();
+    await heading(es.balances.detailOwesTo('Beto'), 'USD 20,00');
+    expect(screen.queryByTestId(/^currency-/)).toBeNull();
+    await press(es.payments.register);
+    await press(es.payments.save);
+    expect(registerPayment).toHaveBeenCalledWith(expect.objectContaining({ amount: 2000, currencyCode: 'USD' }));
+  });
 });
 
 // Va al final: navegar deja la ruta abierta para las pruebas que siguen.

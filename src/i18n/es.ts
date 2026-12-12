@@ -284,6 +284,7 @@ export const es = {
     settledThird: (subject: string, other: string) => `${subject} está al día con ${other}`,
     detailTotalZero: (name: string) => `Con ${name} estás al día`,
     pendingTitle: 'Pagos por confirmar (todavía no descuentan)',
+    pairTitle: (subject: string | null, other: string) => (subject === null ? `Con ${other}` : `${subject} y ${other}`),
     installment: (n: number, total: number) => `cuota ${n} de ${total}`,
     refund: 'Reintegro',
     payment: 'Pago',
