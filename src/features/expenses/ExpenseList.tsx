@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useSession } from '@/features/auth/SessionProvider';
 import { cyclesKey, expensesKey, fetchCycles, fetchExpenses, fetchHouseholdInfo, householdInfoKey, type Expense } from '@/features/expenses/api';
+import { localToday } from '@/features/expenses/DateChoice';
 import { groupByDay } from '@/features/expenses/groupByDay';
 import { categoriesKey, fetchCategories } from '@/features/household/categories';
 import { es } from '@/i18n/es';
@@ -60,7 +61,7 @@ export function ExpenseList() {
       />
       {!expenses.data ? <QueryStatus query={expenses} />
         : expenses.data.length === 0 ? <Empty>{es.expenses.empty}</Empty>
-        : groupByDay(expenses.data, info.data.today).map((day) => <Group key={day.title} title={day.title}>{day.items.map(row)}</Group>)}
+        : groupByDay(expenses.data, localToday(info.data, new Date())).map((day) => <Group key={day.title} title={day.title}>{day.items.map(row)}</Group>)}
     </>
   );
 }

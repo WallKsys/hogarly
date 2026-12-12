@@ -1,10 +1,12 @@
 import { fireEvent, screen } from '@testing-library/react-native';
+import { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { es } from '@/i18n/es';
 import { renderScreen } from '@/test/renderScreen';
-import { Circle, Empty, Group, InfoRow, Initial, Row, Screen } from '@/ui/controls';
+import { Button, Card, Circle, Empty, Field, Group, InfoRow, Initial, Row, Screen } from '@/ui/controls';
 import { Hero } from '@/ui/Hero';
 import { PeriodSwitcher } from '@/ui/PeriodSwitcher';
+import { SheetRow } from '@/ui/Sheet';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 
@@ -53,4 +55,41 @@ test('el bloque muestra el número y permite volver', async () => {
   await renderScreen(() => <Screen back hero={<Hero back title="Te deben" figure="ARS 10,00" />} />);
   expect(screen.getByText('ARS 10,00')).toBeTruthy();
   expect(screen.getByRole('button', { name: es.nav.back })).toBeTruthy();
+});
+
+test('con letra normal el importe queda en el mismo renglón que el nombre', async () => {
+  const spy = jest.spyOn(require('react-native/Libraries/Utilities/useWindowDimensions'), 'default')
+    .mockReturnValue({ width: 360, height: 780, scale: 3, fontScale: 1 });
+  await renderScreen(() => <Screen><Row label="Supermercado del barrio" amount="ARS 125.000,00" leading={<Initial name="s" />} onPress={() => {}} /></Screen>);
+  expect(styleOf(screen.getByRole('button', { name: 'Supermercado del barrio' })).flexWrap).toBe('nowrap');
+  expect(styleOf(screen.getByText('ARS 125.000,00')).flexShrink).toBe(0);
+  spy.mockRestore();
+});
+
+test('sumar una fila arriba no borra lo que se estaba escribiendo en otra', async () => {
+  function Editor() {
+    const [value, setValue] = useState('');
+    return <Field label="Nombre" value={value} onChangeText={setValue} />;
+  }
+  function List() {
+    const [more, setMore] = useState(false);
+    return (
+      <Screen>
+        <Group>
+          {more && <InfoRow key="nueva" label="Nueva" />}
+          <Editor key="editando" />
+        </Group>
+        <Button label="Sumar" onPress={() => setMore(true)} />
+      </Screen>
+    );
+  }
+  await renderScreen(List);
+  await fireEvent.changeText(screen.getByLabelText('Nombre'), 'Mascotas');
+  await fireEvent.press(screen.getByRole('button', { name: 'Sumar' }));
+  expect(screen.getByLabelText('Nombre').props.value).toBe('Mascotas');
+});
+
+test('dentro de una tarjeta, la fila que abre una hoja se ve como un campo', async () => {
+  await renderScreen(() => <Screen><Card><SheetRow label="Fecha" value="Hoy">{() => null}</SheetRow></Card></Screen>);
+  expect(styleOf(screen.getByRole('button', { name: 'Fecha: Hoy' })).borderWidth).toBe(1);
 });

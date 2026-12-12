@@ -279,6 +279,7 @@ export const es = {
     detailOwedBy: (name: string) => `${name} te debe`,
     owesThird: (debtor: string, creditor: string) => `${debtor} le debe a ${creditor}`,
     sources: 'De dónde sale',
+    settledThird: (subject: string, other: string) => `${subject} está al día con ${other}`,
     detailTotalZero: (name: string) => `Con ${name} estás al día`,
     pendingTitle: 'Pagos por confirmar (todavía no descuentan)',
     installment: (n: number, total: number) => `cuota ${n} de ${total}`,

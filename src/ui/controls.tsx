@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import { Children, createContext, use, type ReactNode } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { Children, createContext, use, type ReactElement, type ReactNode } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { es } from '@/i18n/es';
 import { Icon } from '@/ui/Icon';
@@ -19,6 +19,12 @@ type ScreenProps = {
   footer?: ReactNode;
   children?: ReactNode;
 };
+
+/** Para lo que dentro de una tarjeta necesita verse como un campo. */
+export const useInCard = () => use(Container) === 'card';
+
+/** Con la letra grande las filas pasan a dos renglones; con la normal, el importe se queda al lado. */
+const useLargeFont = () => useWindowDimensions().fontScale > 1.3;
 
 const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -140,7 +146,10 @@ export function Group({ title, children }: { title?: string; children: ReactNode
       {title !== undefined && <Text accessibilityRole="header" style={styles.label}>{title}</Text>}
       <View style={styles.group}>
         <Container value="group">
-          {Children.toArray(children).map((child, index) => <View key={index} style={index > 0 && styles.divider}>{child}</View>)}
+          {/* La clave del hijo, no su lugar: sumar una fila arriba no le borra lo escrito a las de abajo. */}
+          {Children.toArray(children).map((child, index) => (
+            <View key={(child as ReactElement).key ?? index} style={index > 0 && styles.divider}>{child}</View>
+          ))}
         </Container>
       </View>
     </View>
@@ -161,21 +170,25 @@ export function Initial({ name }: { name: string }) {
 function useRowStyle() {
   const styles = useStyles();
   const container = use(Container);
-  return container === 'group' ? styles.groupedRow : container === 'card' ? styles.cardRow : styles.row;
+  const large = useLargeFont();
+  const base = container === 'group' ? styles.groupedRow : container === 'card' ? styles.cardRow : styles.row;
+  return [base, !large && styles.oneLine];
 }
 
 type RowContent = { label: string; detail?: string; leading?: ReactNode; /** El importe, a la derecha. */ amount?: string; /** A favor. */ positive?: boolean };
 
-function RowBody({ label, detail, leading, amount, positive }: RowContent) {
+function RowBody({ label, detail, leading, amount, positive, trailing }: RowContent & { trailing?: ReactNode }) {
   const styles = useStyles();
+  const large = useLargeFont();
   return (
     <>
       {leading}
-      <View style={styles.rowText}>
+      <View style={large ? styles.rowTextLarge : styles.rowText}>
         <Text style={styles.rowLabel}>{label}</Text>
         {detail && <Text style={styles.help}>{detail}</Text>}
       </View>
       {amount !== undefined && <Text style={[styles.rowAmount, positive && styles.positive]}>{amount}</Text>}
+      {trailing}
     </>
   );
 }
@@ -187,8 +200,11 @@ export function Row({ action, name, onPress, ...content }: RowContent & { action
   const bare = useRowStyle();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={name ?? content.label} onPress={onPress} style={bare}>
-      <RowBody {...content} />
-      {action ? <Text style={styles.linkText}>{action}</Text> : <Icon name="chevron-right" color={colors.muted} />}
+      <RowBody
+        {...content}
+        // Importe o flecha: los dos juntos le quitan lugar al nombre.
+        trailing={action ? <Text style={styles.linkText}>{action}</Text> : content.amount === undefined && <Icon name="chevron-right" color={colors.muted} />}
+      />
     </Pressable>
   );
 }
@@ -429,9 +445,11 @@ const useStyles = makeStyles((c) => ({
   divider: { borderTopWidth: 1, borderTopColor: c.line },
   circle: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.soft, alignItems: 'center', justifyContent: 'center' },
   initial: { fontSize: 16, fontWeight: '700', color: c.text },
+  oneLine: { flexWrap: 'nowrap' },
+  rowText: { flex: 1 },
   // Con letra grande el importe baja de renglón en vez de apretar el texto.
-  rowText: { flexGrow: 1, flexShrink: 1, flexBasis: 140 },
-  rowAmount: { marginLeft: 'auto', fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'], color: c.text },
+  rowTextLarge: { flexGrow: 1, flexShrink: 1, flexBasis: 140 },
+  rowAmount: { flexShrink: 0, marginLeft: 'auto', fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'], color: c.text },
   positive: { color: c.positive },
   empty: { alignItems: 'center' },
   center: { textAlign: 'center' },

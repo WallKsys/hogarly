@@ -93,6 +93,19 @@ describe('la lista', () => {
     expect(screen.getByText(/2\/3/)).toBeTruthy();
   });
 
+  test('"Hoy" sale del reloj del celular cuando lo guardado es de ayer', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-12-04T15:00:00Z'));
+    jest.mocked(fetchHouseholdInfo).mockResolvedValue({
+      currencyCode: 'ARS', exponent: 2, today: '2026-12-03', period: { startsOn: '2026-11-25', endsOn: '2026-12-24' },
+      timeZone: 'America/Argentina/Buenos_Aires',
+    });
+    await renderScreen(Gastos);
+    expect(await screen.findByRole('header', { name: es.expenses.yesterday })).toBeTruthy();
+    expect(screen.queryByRole('header', { name: es.expenses.today })).toBeNull();
+    jest.useRealTimers();
+  });
+
   test('un reintegro y un gasto privado conservan signo y etiqueta', async () => {
     jest.mocked(fetchExpenses).mockResolvedValue([refundRow({ visibility: 'private' })]);
     await renderScreen(Gastos);

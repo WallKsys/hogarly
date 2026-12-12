@@ -42,7 +42,7 @@ export function PairDetail({ memberId, otherId }: { memberId: string; otherId: s
   const other = nameOf(otherId);
   const subject = nameOf(memberId);
 
-  const heading = total === 0 ? es.balances.detailTotalZero(other)
+  const heading = total === 0 ? (memberId === me.id ? es.balances.detailTotalZero(other) : es.balances.settledThird(subject, other))
     : memberId === me.id ? (total > 0 ? es.balances.detailOwesTo(other) : es.balances.detailOwedBy(other))
     : (total > 0 ? es.balances.owesThird(subject, other) : es.balances.owesThird(other, subject));
 

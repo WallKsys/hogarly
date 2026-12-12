@@ -109,6 +109,11 @@ test('para alguien a cargo el total se lee con los dos nombres', async () => {
   await heading(es.balances.owesThird('Fondo', 'Beto'), 'ARS 50,00');
 });
 
+test('al día con alguien a cargo, no habla de "vos"', async () => {
+  await open('m-fondo');
+  await heading(es.balances.settledThird('Fondo', 'Beto'));
+});
+
 test('si la lectura falla se puede reintentar', async () => {
   jest.mocked(fetchDetail).mockRejectedValueOnce(new Error('sin señal'));
   await open();
