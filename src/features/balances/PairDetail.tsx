@@ -1,12 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { registration } from '@/domain/payments';
 import { useSession } from '@/features/auth/SessionProvider';
 import { detailKey, fetchDetail, type BalanceLine } from '@/features/balances/api';
 import { fetchHouseholdInfo, householdInfoKey } from '@/features/expenses/api';
 import { useRoster } from '@/features/balances/useRoster';
+import { PaymentForm } from '@/features/payments/PaymentForm';
 import { es } from '@/i18n/es';
 import { formatDate, formatMoney } from '@/i18n/format';
-import { Help, InfoRow, Label, Row } from '@/ui/controls';
+import { Button, Help, InfoRow, Label, Row } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 
 /** Lo que `memberId` y `otherId` se deben, renglón por renglón. Los pagos sin confirmar van aparte y no suman. */
@@ -16,6 +19,8 @@ export function PairDetail({ memberId, otherId }: { memberId: string; otherId: s
   const { me, members, people } = useRoster();
   const info = useQuery({ queryKey: householdInfoKey(userId), queryFn: fetchHouseholdInfo });
   const lines = useQuery({ queryKey: detailKey(userId, memberId, otherId), queryFn: () => fetchDetail(memberId, otherId) });
+  const [paying, setPaying] = useState(false);
+  const [saved, setSaved] = useState<string>();
 
   if (!members.data || !me || !info.data || !lines.data) return <QueryStatus query={[members, info, lines].find((q) => !q.data) ?? lines} />;
   const nameOf = (id: string) => people.find((m) => m.id === id)?.name ?? es.balances.exMember;
@@ -30,6 +35,11 @@ export function PairDetail({ memberId, otherId }: { memberId: string; otherId: s
   const heading = total === 0 ? es.balances.detailTotalZero(other)
     : memberId === me.id ? (total > 0 ? es.balances.detailTotalOwes(other, money(total)) : es.balances.detailTotalOwed(other, money(total)))
     : (total > 0 ? es.balances.owes(subject, other, money(total)) : es.balances.owes(other, subject, money(total)));
+
+  // Quién le pagaría a quién, y si quien mira puede cargarlo.
+  const [fromId, toId] = total > 0 ? [memberId, otherId] : [otherId, memberId];
+  const can = total === 0 ? null : registration(me.id, fromId, toId, people);
+  const payLabel = can === 'pending' ? es.payments.register : memberId === me.id ? es.payments.received : es.payments.receivedFor(subject);
 
   const row = (l: BalanceLine, index: number) => {
     const title = l.kind === 'payment' ? es.balances.payment : l.concept ?? es.balances.noConcept;
@@ -49,6 +59,10 @@ export function PairDetail({ memberId, otherId }: { memberId: string; otherId: s
     <>
       <Label>{heading}</Label>
       {lines.isError && <Help>{es.offline.title}</Help>}
+      {saved && <Help>{saved === 'confirmed' ? es.payments.savedConfirmed : es.payments.savedPending}</Help>}
+      {can !== null && (paying
+        ? <PaymentForm fromId={fromId} toId={toId} suggestedMinor={Math.abs(total)} onDone={(status) => { setPaying(false); setSaved(status); }} />
+        : <Button label={payLabel} onPress={() => { setSaved(undefined); setPaying(true); }} />)}
       {lines.data.length === 0 && <Help>{es.balances.empty}</Help>}
       {counted.map(row)}
       {pending.length > 0 && (

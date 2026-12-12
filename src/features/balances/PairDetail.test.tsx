@@ -1,4 +1,5 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { registerPayment } from '@/features/payments/api';
 import { Text } from 'react-native';
 import { fetchDetail, fetchFormerMembers, type BalanceLine } from '@/features/balances/api';
 import { PairDetail } from '@/features/balances/PairDetail';
@@ -12,6 +13,7 @@ jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/features/auth/SessionProvider', () => ({ useSession: jest.fn() }));
 jest.mock('@/features/balances/api', () => ({ ...jest.requireActual('@/features/balances/api'), fetchDetail: jest.fn(), fetchFormerMembers: jest.fn() }));
 jest.mock('@/features/expenses/api', () => ({ ...jest.requireActual('@/features/expenses/api'), fetchHouseholdInfo: jest.fn() }));
+jest.mock('@/features/payments/api', () => ({ ...jest.requireActual('@/features/payments/api'), registerPayment: jest.fn(), fetchPayments: jest.fn(async () => []) }));
 jest.mock('@/features/members/api', () => ({ ...jest.requireActual('@/features/members/api'), fetchMembers: jest.fn() }));
 
 const member = (id: string, name: string, over: Record<string, unknown> = {}) =>
@@ -118,4 +120,58 @@ test('tocar un gasto con concepto lo abre', async () => {
   await fireEvent.press(await screen.findByText('Heladera'));
   expect(await screen.findByText('gasto abierto')).toBeTruthy();
   await act(async () => {});
+});
+
+const press = async (name: string) => act(async () => { await fireEvent.press(screen.getByRole('button', { name })); });
+
+test('si debo, ofrece registrar un pago con lo que debo', async () => {
+  jest.mocked(registerPayment).mockResolvedValue({ paymentId: 'x', version: 1, status: 'pending' });
+  jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: 10000 })]);
+  await open();
+  await screen.findByText(es.balances.detailTotalOwes('Beto', 'ARS 100,00'));
+  expect(screen.queryByRole('button', { name: es.payments.received })).toBeNull();
+  await press(es.payments.register);
+  expect(screen.getByLabelText(es.payments.amount).props.value).toBe('100,00');
+  await press(es.payments.save);
+  expect(registerPayment).toHaveBeenCalledWith(expect.objectContaining({ fromId: 'm-ana', toId: 'm-beto', amount: 10000 }));
+  expect(await screen.findByText(es.payments.savedPending)).toBeTruthy();
+  expect(screen.queryByLabelText(es.payments.amount)).toBeNull();
+});
+
+test('si me deben, ofrece cargar lo que me pagaron', async () => {
+  jest.mocked(registerPayment).mockResolvedValue({ paymentId: 'x', version: 1, status: 'confirmed' });
+  jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: -10000 })]);
+  await open();
+  await screen.findByText(es.balances.detailTotalOwed('Beto', 'ARS 100,00'));
+  expect(screen.queryByRole('button', { name: es.payments.register })).toBeNull();
+  await press(es.payments.received);
+  await press(es.payments.save);
+  expect(registerPayment).toHaveBeenCalledWith(expect.objectContaining({ fromId: 'm-beto', toId: 'm-ana', amount: 10000 }));
+  expect(await screen.findByText(es.payments.savedConfirmed)).toBeTruthy();
+});
+
+test('al día no hay nada que pagar', async () => {
+  await open();
+  await screen.findByText(es.balances.empty);
+  expect(screen.queryByRole('button', { name: es.payments.register })).toBeNull();
+  expect(screen.queryByRole('button', { name: es.payments.received })).toBeNull();
+});
+
+test('quien no es parte ni responsable no ve los botones', async () => {
+  jest.mocked(useSession).mockReturnValue({ status: 'signed-in', userId: 'u3', retry: async () => {} });
+  jest.mocked(fetchMembers).mockResolvedValue({
+    name: 'Casa', basis: 'equal', splitVersion: 1,
+    members: [member('m-ana', 'Ana', { userId: 'u1' }), member('m-beto', 'Beto', { userId: 'u2' }), member('m-caro', 'Caro', { userId: 'u3' })],
+  } as never);
+  jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: 10000 })]);
+  await open();
+  await screen.findByText(es.balances.owes('Ana', 'Beto', 'ARS 100,00'));
+  expect(screen.queryByRole('button', { name: es.payments.register })).toBeNull();
+});
+
+test('el responsable carga lo que cobró quien tiene a cargo', async () => {
+  jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: -10000 })]);
+  await open('m-fondo');
+  await screen.findByText(es.balances.owes('Beto', 'Fondo', 'ARS 100,00'));
+  expect(screen.getByRole('button', { name: es.payments.receivedFor('Fondo') })).toBeTruthy();
 });
