@@ -112,6 +112,25 @@ test('el responsable de un ex miembro lo elige y ve sus saldos', async () => {
   expect(await screen.findByText(es.balances.owes('Dani', 'Beto', 'ARS 40,00'))).toBeTruthy();
 });
 
+test('un ex miembro a cargo sin saldo no se ofrece: no hay nada que ver', async () => {
+  jest.mocked(fetchFormerMembers).mockResolvedValue([{ id: 'm-dani', name: 'Dani', guardianId: 'm-ana' }, { id: 'm-eva', name: 'Eva', guardianId: 'm-ana' }]);
+  jest.mocked(fetchBalances).mockResolvedValue([]);
+  await open();
+  await screen.findByText(es.balances.settled);
+  await waitFor(() => expect(fetchBalances).toHaveBeenCalledWith('m-dani'));
+  expect(screen.queryByText(es.balances.forMember)).toBeNull();
+  expect(screen.queryByText('Dani')).toBeNull();
+});
+
+test('un ex miembro a cargo con saldo en cero en todos sus pares tampoco', async () => {
+  jest.mocked(fetchFormerMembers).mockResolvedValue([{ id: 'm-dani', name: 'Dani', guardianId: 'm-ana' }]);
+  jest.mocked(fetchBalances).mockImplementation(async (id) => (id === 'm-dani' ? [{ otherId: 'm-beto', owedMinor: 0 }] : []));
+  await open();
+  await screen.findByText(es.balances.settled);
+  await waitFor(() => expect(fetchBalances).toHaveBeenCalledWith('m-dani'));
+  expect(screen.queryByText(es.balances.forMember)).toBeNull();
+});
+
 test('un ex miembro que no está a cargo no se ofrece, pero se nombra', async () => {
   jest.mocked(fetchFormerMembers).mockResolvedValue([{ id: 'm-dani', name: 'Dani', guardianId: 'm-caro' }]);
   jest.mocked(fetchBalances).mockResolvedValue([{ otherId: 'm-dani', owedMinor: 700 }]);

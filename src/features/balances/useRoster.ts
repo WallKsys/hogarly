@@ -11,5 +11,5 @@ export function useRoster() {
   const { me, query: members } = useMembers();
   const former = useQuery({ queryKey: formerKey(userId), queryFn: fetchFormerMembers });
   const people: Person[] = [...(members.data?.members ?? []), ...(former.data ?? [])].map((m) => ({ id: m.id, name: m.name, guardianId: m.guardianId }));
-  return { me, members, people };
+  return { me, members, people, former: former.data ?? [] };
 }

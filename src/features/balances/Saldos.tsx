@@ -1,5 +1,8 @@
 import { useRouter } from 'expo-router';
+import { useQueries } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useSession } from '@/features/auth/SessionProvider';
+import { balancesKey, fetchBalances } from '@/features/balances/api';
 import { minimalTransfers } from '@/domain/transfers';
 import { useBalances } from '@/features/balances/useBalances';
 import { useRoster } from '@/features/balances/useRoster';
@@ -11,15 +14,20 @@ import { QueryStatus } from '@/ui/QueryStatus';
 /** Quién le debe a quién, con cada persona; tocar una abre el detalle. Si el hogar es abierto, también cómo saldar todo. */
 export function Saldos() {
   const router = useRouter();
-  const { me, members, people } = useRoster();
+  const { userId } = useSession();
+  const { me, members, people, former } = useRoster();
   const [picked, setPicked] = useState<string | null>(null);
   const { pairs, transfers, info } = useBalances(picked);
+  // Un ex miembro a mi cargo solo se ofrece si todavía tiene saldos: si no, no hay nada que ver.
+  const wards = former.filter((f) => me !== undefined && f.guardianId === me.id);
+  const wardPairs = useQueries({ queries: wards.map((w) => ({ queryKey: balancesKey(userId, w.id), queryFn: () => fetchBalances(w.id) })) });
+  const wardsWithBalance = new Set(wards.filter((w, i) => w.id === picked || wardPairs[i]?.data?.some((p) => p.owedMinor !== 0)).map((w) => w.id));
 
   if (!members.data || !me || !info.data || !pairs.data) {
     return <QueryStatus query={[members, info, pairs].find((q) => !q.data) ?? pairs} />;
   }
   const subject = people.find((m) => m.id === (picked ?? me.id)) ?? me;
-  const represented = people.filter((m) => m.id === me.id || m.guardianId === me.id);
+  const represented = people.filter((m) => m.id === me.id || (m.guardianId === me.id && (!former.some((f) => f.id === m.id) || wardsWithBalance.has(m.id))));
   const nameOf = (id: string) => people.find((m) => m.id === id)?.name ?? es.balances.exMember;
   const money = (minor: number) => formatMoney(Math.abs(minor), info.data.currencyCode, info.data.exponent);
   const rows = pairs.data.filter((p) => p.owedMinor !== 0).sort((a, b) => Math.abs(b.owedMinor) - Math.abs(a.owedMinor));
