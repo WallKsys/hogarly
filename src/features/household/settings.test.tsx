@@ -29,7 +29,7 @@ beforeEach(() => {
   jest.mocked(fetchPeriodSettings).mockResolvedValue({ rule: { kind: 'day_of_month', day: 25 }, today: '2026-12-02', currentEndsOn: '2026-12-24' });
   jest.mocked(fetchCategories).mockResolvedValue([{ id: 'c1', name: 'Comida' }]);
   jest.mocked(setPeriodRule).mockResolvedValue();
-  jest.mocked(saveCategory).mockResolvedValue();
+  jest.mocked(saveCategory).mockResolvedValue('nueva');
 });
 
 test('antes de guardar muestra el empalme', async () => {

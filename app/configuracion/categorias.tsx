@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useSession } from '@/features/auth/SessionProvider';
+import { AddCategory, categoryError } from '@/features/household/AddCategory';
 import { categoriesKey, fetchCategories, saveCategory, type Category } from '@/features/household/categories';
 import { useMembers } from '@/features/members/useMembers';
 import { es } from '@/i18n/es';
-import { ApiError, errorText } from '@/lib/api';
 import { categoryIcon } from '@/ui/categoryIcons';
 import { CategoryMark } from '@/ui/CategoryMark';
 import { Button, ErrorText, Field, InfoRow, LinkButton, Row, Screen } from '@/ui/controls';
@@ -14,33 +14,17 @@ import { QueryStatus } from '@/ui/QueryStatus';
 import { useTheme } from '@/ui/theme';
 import { useSave } from '@/ui/useSave';
 
-const saveError = (error: unknown) =>
-  error instanceof ApiError && error.key === 'already_exists' ? es.categories.repeated : errorText(error);
-
 function EditCategory({ category, onClose }: { category: Category; onClose: () => void }) {
   const [name, setName] = useState(category.name);
   const [icon, setIcon] = useState<IconName | null>(null);
   const save = useSave(saveCategory, onClose);
   return (
     <>
-      <Field label={es.categories.name} value={name} onChangeText={setName} maxLength={40} error={saveError(save.error)} />
+      <Field label={es.categories.name} value={name} onChangeText={setName} maxLength={40} error={categoryError(save.error)} />
       <IconPicker value={icon ?? categoryIcon({ name, icon: category.icon })} onChange={setIcon} />
       <Button label={es.settings.save} disabled={save.isPending || !name.trim()} onPress={() => save.mutate({ id: category.id, name, ...(icon && { icon }) })} />
       <LinkButton label={es.categories.archive} disabled={save.isPending} onPress={() => save.mutate({ id: category.id, archive: true })} />
       <LinkButton label={es.settings.cancel} onPress={onClose} />
-    </>
-  );
-}
-
-function AddCategory() {
-  const [name, setName] = useState('');
-  const [icon, setIcon] = useState<IconName | null>(null);
-  const save = useSave(saveCategory, () => { setName(''); setIcon(null); });
-  return (
-    <>
-      <Field label={es.categories.newName} value={name} onChangeText={setName} maxLength={40} error={saveError(save.error)} />
-      <IconPicker value={icon ?? categoryIcon({ name })} onChange={setIcon} />
-      <Button label={es.categories.add} disabled={save.isPending || !name.trim()} onPress={() => save.mutate({ id: null, name, ...(icon && { icon }) })} />
     </>
   );
 }

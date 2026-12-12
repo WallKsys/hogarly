@@ -6,7 +6,7 @@ import { useSession } from '@/features/auth/SessionProvider';
 import {
   createPurchase, createRefund, fetchHouseholdInfo, fetchLinkable, fetchPurchase, fetchRefundsOf, type Expense,
 } from '@/features/expenses/api';
-import { fetchCategories } from '@/features/household/categories';
+import { fetchCategories, saveCategory } from '@/features/household/categories';
 import { fetchMembers } from '@/features/members/api';
 import { fetchMethods, type Method } from '@/features/payment-methods/api';
 import { es } from '@/i18n/es';
@@ -18,7 +18,7 @@ import { fromDate } from '@/ui/calendarDate';
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/features/auth/SessionProvider', () => ({ useSession: jest.fn() }));
 jest.mock('@/features/members/api', () => ({ ...jest.requireActual('@/features/members/api'), fetchMembers: jest.fn() }));
-jest.mock('@/features/household/categories', () => ({ ...jest.requireActual('@/features/household/categories'), fetchCategories: jest.fn() }));
+jest.mock('@/features/household/categories', () => ({ ...jest.requireActual('@/features/household/categories'), fetchCategories: jest.fn(), saveCategory: jest.fn() }));
 jest.mock('@/features/payment-methods/api', () => ({ ...jest.requireActual('@/features/payment-methods/api'), fetchMethods: jest.fn() }));
 jest.mock('@/features/expenses/api', () => ({ ...jest.requireActual('@/features/expenses/api'), fetchHouseholdInfo: jest.fn(), createPurchase: jest.fn(),
   createRefund: jest.fn(), fetchLinkable: jest.fn(), fetchPurchase: jest.fn(), fetchRefundsOf: jest.fn(),
@@ -215,6 +215,51 @@ test('tocar el medio ya elegido no saca la tarjeta adicional', async () => {
   await choose('Visa');
   await press(es.nav.close);
   expect(row(es.expenses.paidWith, 'Visa · Beto')).toBeTruthy();
+});
+
+const conGatos = [{ id: 'comida', name: 'Comida' }, { id: 'casa', name: 'Casa' }, { id: 'gatos', name: 'Gatos' }];
+const newCategory = async (name: string) => {
+  await press(es.categories.new);
+  await type(es.categories.name, name);
+  await press(es.categories.add);
+};
+
+test('crear una categoría desde la carga la deja elegida, y el gasto va con ella', async () => {
+  jest.mocked(saveCategory).mockResolvedValue('gatos');
+  jest.mocked(fetchCategories).mockResolvedValueOnce(conGatos.slice(0, 2)).mockResolvedValue(conGatos);
+  await renderScreen(Carga);
+  await type(es.expenses.amount, '10');
+  await newCategory('Gatos');
+  expect(await screen.findByRole('radio', { name: 'Gatos' })).toBeChecked();
+  expect(screen.queryByTestId('hoja')).toBeNull();
+  expect(jest.mocked(saveCategory).mock.calls[0]?.[0]).toEqual({ id: null, name: 'Gatos' });
+  await save();
+  await waitFor(() => expect(createPurchase).toHaveBeenCalled());
+  expect(sent()).toMatchObject({ categoryId: 'gatos', amount: { kind: 'total', minor: 1000 } });
+});
+
+test('si la lista no se puede releer, la categoría creada igual queda elegida', async () => {
+  jest.mocked(saveCategory).mockResolvedValue('gatos');
+  jest.mocked(fetchCategories).mockResolvedValueOnce(conGatos.slice(0, 2)).mockRejectedValue(new Error('sin señal'));
+  await renderScreen(Carga);
+  await screen.findByRole('radio', { name: 'Casa' });
+  await newCategory('Gatos');
+  expect(await screen.findByRole('radio', { name: 'Gatos' })).toBeChecked();
+});
+
+test('un nombre repetido se avisa en la hoja, que queda abierta', async () => {
+  jest.mocked(saveCategory).mockRejectedValue(new ApiError('already_exists'));
+  await renderScreen(Carga);
+  await newCategory('Casa');
+  expect(await screen.findByText(es.categories.repeated)).toBeTruthy();
+  expect(screen.getByTestId('hoja')).toBeTruthy();
+});
+
+test('quien no administra el hogar no ve "Nueva"', async () => {
+  jest.mocked(useSession).mockReturnValue({ status: 'signed-in', userId: 'u2', retry: async () => {} });
+  await renderScreen(Carga);
+  await screen.findByRole('radio', { name: 'Casa' });
+  expect(screen.queryByRole('button', { name: es.categories.new })).toBeNull();
 });
 
 test('un gasto común de hoy: monto, categoría y Guardar', async () => {

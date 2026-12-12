@@ -397,6 +397,7 @@ export const es = {
     repeated: 'Ya hay una categoría con ese nombre.',
     icon: 'Ícono',
     all: 'Todas',
+    new: 'Nueva',
     search: 'Buscar categoría',
     noMatch: 'No encontramos esa categoría.',
     icons: {

@@ -14,10 +14,12 @@ export async function fetchCategories(): Promise<Category[]> {
 }
 
 /** Por `api`: una que ya no existe es `not_found`; una repetida, `already_exists`. Archivar pone la hora del servidor. */
-export async function saveCategory(change: CategoryChange): Promise<void> {
-  if ('archive' in change) await callApi('archiveCategory', { id: change.id });
-  else {
-    const fields = { name: change.name, ...(change.icon !== undefined && { icon: change.icon }) };
-    await callApi('saveCategory', change.id === null ? fields : { id: change.id, ...fields });
+/** Devuelve el id de la que se guardó; al archivar, `null`. */
+export async function saveCategory(change: CategoryChange): Promise<string | null> {
+  if ('archive' in change) {
+    await callApi('archiveCategory', { id: change.id });
+    return null;
   }
+  const fields = { name: change.name, ...(change.icon !== undefined && { icon: change.icon }) };
+  return (await callApi('saveCategory', change.id === null ? fields : { id: change.id, ...fields })).categoryId;
 }
