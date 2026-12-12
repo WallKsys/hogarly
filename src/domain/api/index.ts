@@ -6,6 +6,7 @@ import { household } from './household.ts';
 import { invitations } from './invitations.ts';
 import { members } from './members.ts';
 import { methods } from './methods.ts';
+import { payments } from './payments.ts';
 import { profile } from './profile.ts';
 import { purchases } from './purchases.ts';
 import { recurring } from './recurring.ts';
@@ -19,6 +20,7 @@ export const contract = {
   ...categories,
   ...purchases,
   ...recurring,
+  ...payments,
 } satisfies { [op: string]: { input: z.ZodType; output: z.ZodType } };
 
 export type Op = keyof typeof contract;

@@ -90,6 +90,8 @@ export const es = {
       amount_too_small: 'El total no alcanza para un centavo por cuota.',
       refund_invalid: 'Ese reintegro no se puede vincular a esa compra.',
       occurrence_done: 'Ese fijo ya se confirmó o se salteó.',
+      payment_state: 'Ese pago ya cambió de estado.',
+      settlement_off: 'El hogar no lleva saldos.',
     },
   },
   recurring: {
