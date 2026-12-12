@@ -18,4 +18,5 @@ export async function renderScreen(screen: () => ReactElement | null, others: Re
   await renderRouter({ _layout: layout, index: () => null, pantalla: screen, ...others });
   // Se llega navegando, para que "volver" tenga adónde ir.
   await act(async () => router.push(url as never));
+  return { client };
 }

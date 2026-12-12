@@ -15,11 +15,11 @@ const failed = async (client: QueryClient, key: readonly unknown[]) => {
 test('solo se guardan las lecturas que usa el formulario, y las que salieron bien', async () => {
   const client = new QueryClient();
   for (const name of PERSISTED_KEYS) expect(shouldPersist(await fetched(client, [name, 'u1'], { ok: 1 }))).toBe(true);
-  for (const name of ['expenses', 'settlement', 'recurring', 'invitations', 'my-invitations']) {
+  for (const name of ['expenses', 'recurring', 'invitations', 'my-invitations']) {
     expect(shouldPersist(await fetched(client, [name, 'u1'], [1]))).toBe(false);
   }
   expect(shouldPersist(await failed(client, ['categories', 'u9']))).toBe(false);
-  expect(PERSISTED_KEYS).toEqual(['my-household', 'members', 'payment-methods', 'categories', 'household-info']);
+  expect(PERSISTED_KEYS).toEqual(['my-household', 'members', 'payment-methods', 'categories', 'household-info', 'balances', 'settlement']);
 });
 
 test('lo guardado vuelve en un cliente nuevo con los mismos datos, y solo esas lecturas', async () => {
@@ -43,4 +43,14 @@ test('clearCache deja el almacenamiento sin la lectura guardada', async () => {
   expect(await AsyncStorage.getItem('hogarly-cache')).not.toBeNull();
   await clearCache();
   expect(await AsyncStorage.getItem('hogarly-cache')).toBeNull();
+});
+
+test('una lectura que salió bien y después falló sigue guardada con sus datos', async () => {
+  const client = new QueryClient();
+  const key = ['balances', 'u1', 'pairs', null];
+  await fetched(client, key, [{ otherId: 'b', owedMinor: 100 }]);
+  await client.fetchQuery({ queryKey: key, queryFn: async () => { throw new Error('sin red'); }, retry: false, staleTime: 0 }).catch(() => {});
+  const query = client.getQueryCache().find({ queryKey: key })!;
+  expect(query.state.status).toBe('error');
+  expect(shouldPersist(query)).toBe(true);
 });

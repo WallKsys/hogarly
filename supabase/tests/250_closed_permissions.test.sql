@@ -176,6 +176,8 @@ select set_eq($$
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname in ('public', 'private')
 $$, array[
+  'public.balance_breakdown(p_member uuid, p_other uuid) app,api',
+  'public.household_transfers() app,api',
   'public.my_balances(p_member uuid) app,api',
   'public.preview_invitation() app,api',
   -- Ayudantes de RLS
