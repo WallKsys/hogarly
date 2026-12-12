@@ -247,6 +247,6 @@ Qué cambia: aparece la pestaña **Saldos** (después de "+"), con "Saldo exigib
 | 5 | Con todos los miembros abiertos y sin gastos privados: mirar abajo de Saldos | Aparece "Para saldar todo" con la transferencia (por ejemplo "B le paga 25,00 a A") | Pendiente |
 | 6 | A: Configuración → Perfil → "Tus gastos personales" → "Solo yo"; cargar un gasto **personal** de A | "Para saldar todo" desaparece para todos y nadie más ve ese gasto en ningún detalle | Pendiente |
 | 7 | A: una compra con tarjeta que cae en un período que todavía no empezó (el resumen cierra en el período siguiente) | El saldo **no** cambia (la app ya dice "Cuenta en …" al guardar) | Pendiente |
-| 8 | A: Configuración → apagar "Dividir gastos y saldos" | La pestaña Saldos desaparece; al volver a prenderlo, vuelve con los mismos números | Pendiente |
+| 8 | A (administra): Configuración → **Reparto** → "Dividir gastos y llevar saldos" → **No** | La pestaña Saldos desaparece; al volver a prenderlo, vuelve con los mismos números | Pendiente |
 | 9 | A (responsable de un miembro sin conexión o del fondo): mirar Saldos | Arriba hay un selector ("Yo" y los nombres de a quienes tiene a cargo); al elegir el fondo se ven sus saldos | Pendiente |
 | 10 | A: abrir Saldos con señal, luego modo avión y volver a abrir la pestaña | Se ven los últimos saldos con "Última lectura: …" | Pendiente |
