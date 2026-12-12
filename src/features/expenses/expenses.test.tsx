@@ -86,6 +86,27 @@ describe('la lista', () => {
     expect(fetchExpenses).toHaveBeenCalledWith('cy1');
   });
 
+  test('los movimientos se agrupan por día, con el importe aparte', async () => {
+    await renderScreen(Gastos);
+    expect(await screen.findByRole('header', { name: es.expenses.today })).toBeTruthy();
+    expect(screen.getByText('ARS 33,33')).toBeTruthy();
+    expect(screen.getByText(/2\/3/)).toBeTruthy();
+  });
+
+  test('un reintegro y un gasto privado conservan signo y etiqueta', async () => {
+    jest.mocked(fetchExpenses).mockResolvedValue([refundRow({ visibility: 'private' })]);
+    await renderScreen(Gastos);
+    expect(await screen.findByText('ARS -5,00')).toBeTruthy();
+    expect(screen.getByText(`${es.expenses.refund} · ${es.expenses.private}`)).toBeTruthy();
+  });
+
+  test('sin categorías guardadas la lista se ve igual', async () => {
+    jest.mocked(fetchCategories).mockRejectedValue(new Error('sin señal'));
+    await renderScreen(Gastos);
+    expect(await screen.findByText('Heladera')).toBeTruthy();
+    expect(screen.getByText('ARS 33,33')).toBeTruthy();
+  });
+
   test('sin gastos invita a cargar el primero', async () => {
     jest.mocked(fetchExpenses).mockResolvedValue([]);
     await renderScreen(Gastos);
