@@ -11,6 +11,7 @@ import Miembros from '../../../app/(onboarding)/miembros';
 import Periodo from '../../../app/(onboarding)/periodo';
 import TabsLayout from '../../../app/(tabs)/_layout';
 import Home from '../../../app/(tabs)/index';
+import SaldosTab from '../../../app/(tabs)/saldos';
 import SettingsLayout from '../../../app/configuracion/_layout';
 import Settings from '../../../app/configuracion/index';
 import Medios from '../../../app/configuracion/medios';
@@ -18,6 +19,7 @@ import NuevoMedio from '../../../app/configuracion/medio/nuevo';
 import { signOut } from '@/features/auth/api';
 import { useSession } from '@/features/auth/SessionProvider';
 import { createHousehold, fetchHouseholdSummary, fetchMyHouseholdId } from '@/features/household/api';
+import { fetchSettlement } from '@/features/household/settlement';
 import { acceptInvitation, fetchMyInvitations } from '@/features/invitations/api';
 import { fetchMembers } from '@/features/members/api';
 import { fetchMethods, type Method } from '@/features/payment-methods/api';
@@ -44,6 +46,7 @@ jest.mock('@/features/household/period', () => ({
   fetchPeriodSettings: jest.fn(async () => ({ rule: { kind: 'day_of_month', day: 25 }, today: '2026-12-02', currentEndsOn: '2026-12-24' })),
 }));
 jest.mock('@/features/payment-methods/api', () => ({ ...jest.requireActual('@/features/payment-methods/api'), fetchMethods: jest.fn() }));
+jest.mock('@/features/household/settlement', () => ({ ...jest.requireActual('@/features/household/settlement'), fetchSettlement: jest.fn() }));
 jest.mock('@/features/household/api', () => ({ fetchMyHouseholdId: jest.fn(), fetchHouseholdSummary: jest.fn(), createHousehold: jest.fn() }));
 
 const session = jest.mocked(useSession);
@@ -61,6 +64,7 @@ async function open() {
     '(onboarding)/periodo': Periodo,
     '(tabs)/_layout': TabsLayout,
     '(tabs)/index': Home,
+    '(tabs)/saldos': SaldosTab,
     'configuracion/_layout': SettingsLayout,
     'configuracion/index': Settings,
     'configuracion/medios': Medios,
@@ -75,6 +79,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   session.mockReturnValue({ status: 'signed-in', userId: 'u1', retry: async () => {} });
   invitations.mockResolvedValue([]);
+  jest.mocked(fetchSettlement).mockResolvedValue(true);
   jest.mocked(fetchMembers).mockResolvedValue({ name: 'Casa', basis: 'equal', splitVersion: 1, members: [] });
   jest.mocked(fetchHouseholdSummary).mockResolvedValue({
     name: 'Casa de prueba', cycle: { startsOn: '2026-11-25', endsOn: '2026-12-24' }, members: [{ id: 'm1', display_name: 'Ana' }],
@@ -104,6 +109,21 @@ test('con hogar se ve el inicio', async () => {
   householdId.mockResolvedValue('h1');
   await open();
   expect(await screen.findByText('Casa de prueba')).toBeTruthy();
+});
+
+test('la pestaña Saldos aparece si el hogar divide gastos', async () => {
+  householdId.mockResolvedValue('h1');
+  await open();
+  expect(await screen.findByText(es.balances.tab)).toBeTruthy();
+});
+
+test('con "Dividir gastos y saldos" apagado no hay pestaña Saldos', async () => {
+  householdId.mockResolvedValue('h1');
+  jest.mocked(fetchSettlement).mockResolvedValue(false);
+  await open();
+  await screen.findByText('Casa de prueba');
+  await waitFor(() => expect(fetchSettlement).toHaveBeenCalled());
+  expect(screen.queryByText(es.balances.tab)).toBeNull();
 });
 
 test('si api responde que ya no hay hogar (lo sacaron), relee el hogar y lleva a la pantalla sin hogar', async () => {
