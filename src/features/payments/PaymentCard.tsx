@@ -3,15 +3,15 @@ import { paymentActions, type PayParty } from '@/domain/payments';
 import { cancelPayment, confirmPayment, rejectPayment, undoConfirmation, type Payment } from '@/features/payments/api';
 import { PaymentForm } from '@/features/payments/PaymentForm';
 import { es } from '@/i18n/es';
-import { formatDate } from '@/i18n/format';
+import { formatDate, formatMoney } from '@/i18n/format';
 import { errorText, isNoSignal } from '@/lib/api';
 import { Button, Card, ErrorText, Field, Help, InfoRow, LinkButton } from '@/ui/controls';
 import { useSave } from '@/ui/useSave';
 
-type Props = { payment: Payment; meId: string; people: (PayParty & { name: string })[]; money: (minor: number) => string };
+type Props = { payment: Payment; meId: string; people: (PayParty & { name: string })[] };
 
 /** Un pago y lo que quien mira puede hacer con él. */
-export function PaymentCard({ payment, meId, people, money }: Props) {
+export function PaymentCard({ payment, meId, people }: Props) {
   // Lo que se abrió, con su versión: si alguien lo cambia mientras tanto, se rechaza en vez de pisarlo.
   const [open, setOpen] = useState<{ kind: 'edit' | 'reject' | 'cancel'; payment: Payment } | null>(null);
   const [note, setNote] = useState('');
@@ -31,13 +31,13 @@ export function PaymentCard({ payment, meId, people, money }: Props) {
   if (open?.kind === 'edit' && actions.includes('edit')) {
     return (
       <Card>
-        <PaymentForm fromId={payment.fromId} toId={payment.toId} suggestedMinor={open.payment.amountMinor} payment={open.payment} onDone={() => setOpen(null)} />
+        <PaymentForm fromId={payment.fromId} toId={payment.toId} suggestedMinor={open.payment.amountMinor} currencyCode={open.payment.currencyCode} payment={open.payment} onDone={() => setOpen(null)} />
       </Card>
     );
   }
   return (
     <Card>
-      <InfoRow label={es.payments.line(nameOf(payment.fromId), nameOf(payment.toId), money(payment.amountMinor))} detail={detail} />
+      <InfoRow label={es.payments.line(nameOf(payment.fromId), nameOf(payment.toId), formatMoney(payment.amountMinor, payment.currencyCode))} detail={detail} />
       {open?.kind === 'reject' && actions.includes('reject') ? (
         <>
           <Field label={es.payments.rejectNote} value={note} onChangeText={setNote} maxLength={200} />

@@ -55,7 +55,7 @@ export function PairDetail({ memberId, otherId }: { memberId: string; otherId: s
   const waiting = pending.filter((l) => l.kind === 'payment' && Math.sign(l.amountMinor) === -Math.sign(total))
     .reduce((sum, l) => sum + Math.abs(l.amountMinor), 0);
 
-  const card = (p: NonNullable<typeof payments.data>[number]) => <PaymentCard key={p.id} payment={p} meId={me.id} people={people} money={money} />;
+  const card = (p: NonNullable<typeof payments.data>[number]) => <PaymentCard key={p.id} payment={p} meId={me.id} people={people} />;
   const pair = [memberId, otherId];
   const rejected = (payments.data ?? []).filter((p) => pair.includes(p.fromId) && pair.includes(p.toId) && showsRejected(me.id, p, people, new Date()));
 
@@ -83,7 +83,7 @@ export function PairDetail({ memberId, otherId }: { memberId: string; otherId: s
       {can !== null && waiting > 0 && <Help>{es.payments.alreadyPending(money(waiting))}</Help>}
       {can !== null && (paying ? (
         <Card>
-          <PaymentForm fromId={fromId} toId={toId} suggestedMinor={Math.max(Math.abs(total) - waiting, 0)} onDone={(status) => { setPaying(false); setSaved(status); }} />
+          <PaymentForm fromId={fromId} toId={toId} currencyCode={currencyCode} suggestedMinor={Math.max(Math.abs(total) - waiting, 0)} onDone={(status) => { setPaying(false); setSaved(status); }} />
         </Card>
       ) : <Button label={payLabel} onPress={() => { setSaved(undefined); setPaying(true); }} />)}
       {lines.data.length === 0 && <Empty>{es.balances.empty}</Empty>}

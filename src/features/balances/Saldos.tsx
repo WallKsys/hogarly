@@ -65,7 +65,7 @@ export function Saldos() {
     >
       <OutboxBanner />
       {pairs.isError && <Help>{es.balances.lastRead(new Date(pairs.dataUpdatedAt).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }))}</Help>}
-      <PaymentsSection meId={me.id} people={people} money={money} />
+      <PaymentsSection meId={me.id} people={people} />
       {represented.length > 1 && (
         <Chips
           label={es.balances.forMember}

@@ -4,10 +4,10 @@ import { usePayments } from '@/features/payments/usePayments';
 import { es } from '@/i18n/es';
 import { SectionTitle } from '@/ui/controls';
 
-type Props = { meId: string; people: (PayParty & { name: string })[]; money: (minor: number) => string };
+type Props = { meId: string; people: (PayParty & { name: string })[] };
 
 /** Arriba en Saldos: los pagos que esperan algo mío y mis rechazados recientes. Sin ninguno, no se muestra. */
-export function PaymentsSection({ meId, people, money }: Props) {
+export function PaymentsSection({ meId, people }: Props) {
   const payments = usePayments();
   const now = new Date();
   const shown = (payments.data ?? []).filter((p) =>
@@ -18,7 +18,7 @@ export function PaymentsSection({ meId, people, money }: Props) {
   return (
     <>
       <SectionTitle>{es.payments.title}</SectionTitle>
-      {[...shown].sort((a, b) => rank(a) - rank(b)).map((p) => <PaymentCard key={p.id} payment={p} meId={meId} people={people} money={money} />)}
+      {[...shown].sort((a, b) => rank(a) - rank(b)).map((p) => <PaymentCard key={p.id} payment={p} meId={meId} people={people} />)}
     </>
   );
 }
