@@ -8,7 +8,7 @@ import { useMembers } from '@/features/members/useMembers';
 import { useMyHousehold } from '@/features/household/useMyHousehold';
 import { es } from '@/i18n/es';
 import { formatDate } from '@/i18n/format';
-import { Button, ErrorText, Help, InfoRow, Label, Screen } from '@/ui/controls';
+import { Button, ErrorText, Group, Help, InfoRow, Initial, Screen } from '@/ui/controls';
 import { Hero, HeroAction } from '@/ui/Hero';
 
 export default function Home() {
@@ -26,6 +26,7 @@ export default function Home() {
   const cycle = summary.data?.cycle;
   return (
     <Screen
+      tab
       hero={(
         <Hero
           title={summary.data?.name ?? es.appName}
@@ -43,10 +44,9 @@ export default function Home() {
         </>
       )}
       {summary.data && (
-        <>
-          <Label>{es.home.members}</Label>
-          {summary.data.members.map((member) => <InfoRow key={member.id} label={member.display_name} />)}
-        </>
+        <Group title={es.home.members}>
+          {summary.data.members.map((member) => <InfoRow key={member.id} label={member.display_name} leading={<Initial name={member.display_name} />} />)}
+        </Group>
       )}
       <SignOutButton />
     </Screen>

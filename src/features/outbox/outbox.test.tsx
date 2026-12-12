@@ -74,6 +74,15 @@ describe('la pantalla', () => {
     expect((await screen.findAllByText(/1\.250,50/)).length).toBe(2);
   });
 
+  test('cada gasto sin enviar es una tarjeta con su importe aparte y sus acciones', async () => {
+    await seed([{ n: 2, concept: 'Verdulería', rejected: true }]);
+    await open('/no-enviados');
+    expect(await screen.findByText('Verdulería')).toBeTruthy();
+    expect(await screen.findByText('ARS 1.250,50')).toBeTruthy();
+    expect(screen.getByRole('button', { name: es.outbox.retry })).toBeTruthy();
+    expect(screen.getByRole('button', { name: es.outbox.discard })).toBeTruthy();
+  });
+
   test('"Enviar ahora" vuelve a intentar todo', async () => {
     await seed([{ n: 1 }]);
     await open('/no-enviados');

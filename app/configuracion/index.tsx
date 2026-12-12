@@ -3,21 +3,31 @@ import { SignOutButton } from '@/features/auth/SignOutButton';
 import { useMembers } from '@/features/members/useMembers';
 import { es } from '@/i18n/es';
 import { AppVersion } from '@/ui/AppVersion';
-import { Row, Screen } from '@/ui/controls';
+import { Circle, Group, Row, Screen } from '@/ui/controls';
+import { Icon, type IconName } from '@/ui/Icon';
+import { useTheme } from '@/ui/theme';
 
 export default function Settings() {
   const router = useRouter();
   const { isAdmin } = useMembers();
+  const { colors } = useTheme();
+  const entry = (icon: IconName, label: string, href: Parameters<typeof router.push>[0]) => (
+    <Row key={label} label={label} leading={<Circle><Icon name={icon} color={colors.accent} /></Circle>} onPress={() => router.push(href)} />
+  );
   return (
     <Screen back title={es.settings.title}>
-      <Row label={es.settings.profile} onPress={() => router.push('/configuracion/perfil')} />
-      <Row label={es.members.title} onPress={() => router.push('/configuracion/miembros')} />
-      {isAdmin && <Row label={es.split.title} onPress={() => router.push('/configuracion/reparto')} />}
-      {isAdmin && <Row label={es.invitations.title} onPress={() => router.push('/configuracion/invitaciones')} />}
-      {isAdmin && <Row label={es.settings.period} onPress={() => router.push('/configuracion/periodo')} />}
-      <Row label={es.methods.title} onPress={() => router.push('/configuracion/medios')} />
-      <Row label={es.categories.title} onPress={() => router.push('/configuracion/categorias')} />
-      <Row label={es.leave.title} onPress={() => router.push('/configuracion/salir')} />
+      <Group title={es.settings.account}>
+        {entry('account-circle-outline', es.settings.profile, '/configuracion/perfil')}
+        {entry('logout-variant', es.leave.title, '/configuracion/salir')}
+      </Group>
+      <Group title={es.settings.household}>
+        {entry('account-group-outline', es.members.title, '/configuracion/miembros')}
+        {isAdmin && entry('chart-pie', es.split.title, '/configuracion/reparto')}
+        {isAdmin && entry('email-plus-outline', es.invitations.title, '/configuracion/invitaciones')}
+        {isAdmin && entry('calendar-month-outline', es.settings.period, '/configuracion/periodo')}
+        {entry('credit-card-outline', es.methods.title, '/configuracion/medios')}
+        {entry('shape-outline', es.categories.title, '/configuracion/categorias')}
+      </Group>
       <SignOutButton />
       <AppVersion />
     </Screen>

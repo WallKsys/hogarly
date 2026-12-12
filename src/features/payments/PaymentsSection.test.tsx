@@ -41,19 +41,27 @@ beforeEach(() => {
 });
 afterEach(async () => { for (let i = 0; i < 50; i++) await Promise.resolve(); });
 
+test('quien confirma por otro lee a nombre de quién', async () => {
+  const withFund = [...people, { id: 'fondo', name: 'Fondo', userId: null, active: true, guardianId: 'ana' }];
+  await renderScreen(() => <PaymentCard payment={payment({ toId: 'fondo' })} meId="ana" people={withFund} money={money} />);
+  expect(await screen.findByRole('button', { name: es.payments.confirm('Fondo') })).toBeTruthy();
+  expect(button(es.payments.reject('Fondo'))).toBeTruthy();
+  expect(button(es.payments.confirm(null))).toBeNull();
+});
+
 test('quien cobra ve confirmar y rechazar, y confirma con la versión que vio', async () => {
   await card('ana');
   expect(await screen.findByText(LINE)).toBeTruthy();
   expect(screen.getByText(new RegExp(es.payments.pending))).toBeTruthy();
   expect(button(es.payments.edit)).toBeNull();
-  await press(es.payments.confirm);
+  await press(es.payments.confirm(null));
   expect(confirmPayment).toHaveBeenCalledWith({ paymentId: 'p1', version: 3 });
 });
 
 test('rechazar pide una nota', async () => {
   await card('ana');
   await screen.findByText(LINE);
-  await press(es.payments.reject);
+  await press(es.payments.reject(null));
   await press(es.payments.rejectSend);
   expect(rejectPayment).not.toHaveBeenCalled();
   await act(async () => { await fireEvent.changeText(screen.getByLabelText(es.payments.rejectNote), ' No llegó '); });
@@ -64,7 +72,7 @@ test('rechazar pide una nota', async () => {
 test('quien paga edita y cancela; cancelar pregunta primero', async () => {
   await card('beto');
   await screen.findByText(LINE);
-  expect(button(es.payments.confirm)).toBeNull();
+  expect(button(es.payments.confirm(null))).toBeNull();
   await press(es.payments.cancel);
   expect(screen.getByText(es.payments.cancelAsk)).toBeTruthy();
   expect(cancelPayment).not.toHaveBeenCalled();
@@ -98,7 +106,7 @@ test('si alguien lo cambió antes, lo dice', async () => {
   jest.mocked(confirmPayment).mockRejectedValue(new ApiError('stale'));
   await card('ana');
   await screen.findByText(LINE);
-  await press(es.payments.confirm);
+  await press(es.payments.confirm(null));
   expect(await screen.findByText(es.errors.stale)).toBeTruthy();
 });
 
@@ -106,7 +114,7 @@ test('sin señal lo dice', async () => {
   jest.mocked(confirmPayment).mockRejectedValue(new ApiError('unexpected', { noSignal: true }));
   await card('ana');
   await screen.findByText(LINE);
-  await press(es.payments.confirm);
+  await press(es.payments.confirm(null));
   expect(await screen.findByText(es.payments.needsSignal)).toBeTruthy();
 });
 

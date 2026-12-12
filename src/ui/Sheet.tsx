@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { es } from '@/i18n/es';
-import { ErrorText } from '@/ui/controls';
+import { ErrorText, useInCard } from '@/ui/controls';
 import { Icon } from '@/ui/Icon';
 import { makeStyles, useTheme } from '@/ui/theme';
 
@@ -46,10 +46,11 @@ export function SheetRow({ label, value, error, tall = false, children }: {
   const styles = useStyles();
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
+  const inCard = useInCard();
   const close = () => setOpen(false);
   return (
     <View style={styles.field}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value}`} onPress={() => setOpen(true)} style={styles.row}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value}`} onPress={() => setOpen(true)} style={[styles.row, inCard && styles.inCard]}>
         <Text style={styles.label}>{label}</Text>
         <View style={styles.chosen}>
           <Text style={styles.value}>{value}</Text>
@@ -73,6 +74,8 @@ const useStyles = makeStyles((c) => ({
   body: { padding: 16, gap: 14 },
   field: { gap: 6 },
   row: { minHeight: 48, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, backgroundColor: c.card, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 12 },
+  // Sobre una tarjeta del mismo color, sin borde parecería texto suelto.
+  inCard: { borderWidth: 1, borderColor: c.line, borderRadius: 14 },
   label: { fontSize: 14, color: c.muted },
   chosen: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
   value: { flexShrink: 1, fontSize: 16, color: c.text },

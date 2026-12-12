@@ -9,6 +9,7 @@ import { fetchMembers } from '@/features/members/api';
 import { fetchMethods, type Method } from '@/features/payment-methods/api';
 import { confirmStatement, fetchStatements, setStatementDates, upcoming } from '@/features/payment-methods/statements';
 import { es } from '@/i18n/es';
+import { pickOn } from '@/test/form';
 import { ApiError } from '@/lib/api';
 import { renderScreen } from '@/test/renderScreen';
 
@@ -69,18 +70,16 @@ test('se confirma uno estimado', async () => {
 test('se corrigen las fechas', async () => {
   await open();
   await press(closing);
-  await fireEvent.changeText(await screen.findByLabelText(es.statements.closesField), '17/12/2026');
-  await fireEvent.changeText(screen.getByLabelText(es.statements.dueField), '4/1/2027');
+  await pickOn(es.statements.closesField, '2026-12-17');
+  await pickOn(es.statements.dueField, '2027-01-04');
   await press(es.statements.saveDates);
   expect(jest.mocked(setStatementDates).mock.calls[0]?.[0]).toEqual({ id: 's1', version: 1, closesOn: '2026-12-17', dueOn: '2027-01-04' });
 });
 
-test('una fecha imposible o un vencimiento anterior no se manda', async () => {
+test('un vencimiento anterior al cierre no se manda', async () => {
   await open();
   await press(closing);
-  await fireEvent.changeText(await screen.findByLabelText(es.statements.closesField), '31/02/2027');
-  expect(screen.getByRole('button', { name: es.statements.saveDates })).toBeDisabled();
-  await fireEvent.changeText(await screen.findByLabelText(es.statements.closesField), '10/01/2027');
+  await pickOn(es.statements.closesField, '2027-01-10');
   expect(screen.getByRole('button', { name: es.statements.saveDates })).toBeDisabled();
 });
 
@@ -88,10 +87,10 @@ test('un cruce con otro resumen se explica y deja lo escrito', async () => {
   jest.mocked(setStatementDates).mockRejectedValue(new ApiError('rule', { reason: 'crossed_statement' }));
   await open();
   await press(closing);
-  await fireEvent.changeText(await screen.findByLabelText(es.statements.closesField), '17/12/2026');
+  await pickOn(es.statements.closesField, '2026-12-17');
   await press(es.statements.saveDates);
   expect(await screen.findByText(es.statements.crossed)).toBeTruthy();
-  expect(screen.getByLabelText(es.statements.closesField).props.value).toBe('17/12/2026');
+  expect(screen.getByRole('button', { name: `${es.statements.closesField}: 17 dic 2026` })).toBeTruthy();
 });
 
 test('el titular que no administra corrige y edita el suyo', async () => {
@@ -116,10 +115,10 @@ test('si alguien lo cambió, guardar avisa, muestra las fechas nuevas y la próx
   });
   await open();
   await press(closing);
-  await fireEvent.changeText(await screen.findByLabelText(es.statements.closesField), '17/12/2026');
+  await pickOn(es.statements.closesField, '2026-12-17');
   await press(es.statements.saveDates);
   expect(await screen.findByText(es.errors.stale)).toBeTruthy();
-  expect(screen.getByLabelText(es.statements.closesField).props.value).toBe('18/12/2026');
+  expect(screen.getByRole('button', { name: `${es.statements.closesField}: 18 dic 2026` })).toBeTruthy();
   await press(es.statements.saveDates);
   expect(jest.mocked(setStatementDates).mock.calls[1]?.[0]).toEqual({ id: 's1', version: 2, closesOn: '2026-12-18', dueOn: '2027-01-05' });
 });

@@ -4,7 +4,7 @@ import { OutboxBanner } from '@/features/outbox/OutboxBanner';
 import { RecurringList } from '@/features/recurring/RecurringList';
 import { useSyncRecurring } from '@/features/recurring/useSyncRecurring';
 import { es } from '@/i18n/es';
-import { Chips, Screen } from '@/ui/controls';
+import { Screen, Segmented } from '@/ui/controls';
 
 const VIEWS = [
   { value: 'movements', label: es.recurring.movements },
@@ -15,9 +15,9 @@ export default function Gastos() {
   const [view, setView] = useState<'movements' | 'recurring'>('movements');
   useSyncRecurring();
   return (
-    <Screen title={es.expenses.tab}>
+    <Screen tab title={es.expenses.tab}>
       <OutboxBanner />
-      <Chips label={es.recurring.view} options={VIEWS} value={view} onChange={setView} />
+      <Segmented label={es.recurring.view} options={VIEWS} value={view} onChange={setView} />
       {view === 'movements' ? <ExpenseList /> : <RecurringList />}
     </Screen>
   );

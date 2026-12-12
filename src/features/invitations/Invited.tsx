@@ -3,7 +3,7 @@ import { SignOutButton } from '@/features/auth/SignOutButton';
 import { acceptInvitation, myInvitationsKey, type MyInvitation } from '@/features/invitations/api';
 import { changeMyHousehold } from '@/features/household/useMyHousehold';
 import { es } from '@/i18n/es';
-import { Button, ErrorText, Help, LinkButton, Screen } from '@/ui/controls';
+import { Button, Card, ErrorText, Help, LinkButton, Screen } from '@/ui/controls';
 
 export function Invited({ userId, invitations, onCreateMine }: {
   userId: string | null;
@@ -31,9 +31,9 @@ export function Invited({ userId, invitations, onCreateMine }: {
 
 function InvitationCard({ invitation, busy, onAccept }: { invitation: MyInvitation; busy: boolean; onAccept: () => void }) {
   return (
-    <>
+    <Card>
       <Help>{es.invitations.from(invitation.invitedBy, invitation.householdName)}</Help>
       <Button label={es.invitations.accept} disabled={busy} onPress={onAccept} />
-    </>
+    </Card>
   );
 }

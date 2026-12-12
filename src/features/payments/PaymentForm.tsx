@@ -8,7 +8,7 @@ import { registerPayment, updatePayment, type Payment } from '@/features/payment
 import { es } from '@/i18n/es';
 import { errorText, isNoSignal } from '@/lib/api';
 import { newId } from '@/lib/newId';
-import { Button, ErrorText, Field, LinkButton } from '@/ui/controls';
+import { AmountField, Button, ErrorText, Field, LinkButton } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
 
@@ -45,8 +45,8 @@ function Loaded({ fromId, toId, suggestedMinor, payment, onDone, info }: Props &
 
   return (
     <>
-      <Field
-        label={es.payments.amount} value={amountText} onChangeText={setAmountText} keyboardType="decimal-pad"
+      <AmountField
+        label={es.payments.amount} value={amountText} onChangeText={setAmountText} currency={info.currencyCode}
         error={amountText !== '' && amount === null ? es.expenses.amountInvalid : undefined}
       />
       <DateFields state={date} periodNote={false} />

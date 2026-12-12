@@ -5,7 +5,7 @@ import { PaymentForm } from '@/features/payments/PaymentForm';
 import { es } from '@/i18n/es';
 import { formatDate } from '@/i18n/format';
 import { errorText, isNoSignal } from '@/lib/api';
-import { Button, ErrorText, Field, Help, InfoRow, LinkButton } from '@/ui/controls';
+import { Button, Card, ErrorText, Field, Help, InfoRow, LinkButton } from '@/ui/controls';
 import { useSave } from '@/ui/useSave';
 
 type Props = { payment: Payment; meId: string; people: (PayParty & { name: string })[]; money: (minor: number) => string };
@@ -20,6 +20,8 @@ export function PaymentCard({ payment, meId, people, money }: Props) {
   const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? es.balances.exMember;
   const version = { paymentId: payment.id, version: payment.version };
   const busy = save.isPending;
+  // Quien cobró lo dice en primera persona; quien confirma por otro, con su nombre.
+  const collector = payment.toId === meId ? null : nameOf(payment.toId);
   const start = (kind: 'edit' | 'reject' | 'cancel') => { save.reset(); setOpen({ kind, payment }); };
 
   const status = payment.status === 'pending' ? es.payments.pending
@@ -27,10 +29,14 @@ export function PaymentCard({ payment, meId, people, money }: Props) {
   const detail = [formatDate(payment.paidOn), status, payment.note].filter(Boolean).join(' · ');
 
   if (open?.kind === 'edit' && actions.includes('edit')) {
-    return <PaymentForm fromId={payment.fromId} toId={payment.toId} suggestedMinor={open.payment.amountMinor} payment={open.payment} onDone={() => setOpen(null)} />;
+    return (
+      <Card>
+        <PaymentForm fromId={payment.fromId} toId={payment.toId} suggestedMinor={open.payment.amountMinor} payment={open.payment} onDone={() => setOpen(null)} />
+      </Card>
+    );
   }
   return (
-    <>
+    <Card>
       <InfoRow label={es.payments.line(nameOf(payment.fromId), nameOf(payment.toId), money(payment.amountMinor))} detail={detail} />
       {open?.kind === 'reject' && actions.includes('reject') ? (
         <>
@@ -49,14 +55,14 @@ export function PaymentCard({ payment, meId, people, money }: Props) {
         </>
       ) : (
         <>
-          {actions.includes('confirm') && <Button label={es.payments.confirm} disabled={busy} onPress={() => save.mutate(() => confirmPayment(version))} />}
-          {actions.includes('reject') && <LinkButton label={es.payments.reject} onPress={() => start('reject')} />}
+          {actions.includes('confirm') && <Button label={es.payments.confirm(collector)} disabled={busy} onPress={() => save.mutate(() => confirmPayment(version))} />}
+          {actions.includes('reject') && <LinkButton label={es.payments.reject(collector)} onPress={() => start('reject')} />}
           {actions.includes('edit') && <LinkButton label={es.payments.edit} onPress={() => start('edit')} />}
           {actions.includes('cancel') && <LinkButton label={es.payments.cancel} onPress={() => start('cancel')} />}
           {actions.includes('undo') && <LinkButton label={es.payments.undo} disabled={busy} onPress={() => save.mutate(() => undoConfirmation(version))} />}
         </>
       )}
       <ErrorText>{isNoSignal(save.error) ? es.payments.needsSignal : errorText(save.error)}</ErrorText>
-    </>
+    </Card>
   );
 }

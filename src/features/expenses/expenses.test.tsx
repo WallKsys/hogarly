@@ -86,6 +86,40 @@ describe('la lista', () => {
     expect(fetchExpenses).toHaveBeenCalledWith('cy1');
   });
 
+  test('los movimientos se agrupan por día, con el importe aparte', async () => {
+    await renderScreen(Gastos);
+    expect(await screen.findByRole('header', { name: es.expenses.today })).toBeTruthy();
+    expect(screen.getByText('ARS 33,33')).toBeTruthy();
+    expect(screen.getByText(/2\/3/)).toBeTruthy();
+  });
+
+  test('"Hoy" sale del reloj del celular cuando lo guardado es de ayer', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-12-04T15:00:00Z'));
+    jest.mocked(fetchHouseholdInfo).mockResolvedValue({
+      currencyCode: 'ARS', exponent: 2, today: '2026-12-03', period: { startsOn: '2026-11-25', endsOn: '2026-12-24' },
+      timeZone: 'America/Argentina/Buenos_Aires',
+    });
+    await renderScreen(Gastos);
+    expect(await screen.findByRole('header', { name: es.expenses.yesterday })).toBeTruthy();
+    expect(screen.queryByRole('header', { name: es.expenses.today })).toBeNull();
+    jest.useRealTimers();
+  });
+
+  test('un reintegro y un gasto privado conservan signo y etiqueta', async () => {
+    jest.mocked(fetchExpenses).mockResolvedValue([refundRow({ visibility: 'private' })]);
+    await renderScreen(Gastos);
+    expect(await screen.findByText('ARS -5,00')).toBeTruthy();
+    expect(screen.getByText(`${es.expenses.refund} · ${es.expenses.private}`)).toBeTruthy();
+  });
+
+  test('sin categorías guardadas la lista se ve igual', async () => {
+    jest.mocked(fetchCategories).mockRejectedValue(new Error('sin señal'));
+    await renderScreen(Gastos);
+    expect(await screen.findByText('Heladera')).toBeTruthy();
+    expect(screen.getByText('ARS 33,33')).toBeTruthy();
+  });
+
   test('sin gastos invita a cargar el primero', async () => {
     jest.mocked(fetchExpenses).mockResolvedValue([]);
     await renderScreen(Gastos);
@@ -101,10 +135,17 @@ describe('la lista', () => {
 });
 
 describe('el detalle', () => {
-  test('muestra autor, reparto en plata y las cuotas', async () => {
+  test('muestra el monto grande, los datos en filas, el reparto en plata y las cuotas', async () => {
     await openDetail();
-    expect(await screen.findByText(es.expenses.createdBy('Ana'))).toBeTruthy();
-    expect(screen.getByText(/Ana ARS 16,67/)).toBeTruthy();
+    expect(await screen.findByText(es.expenses.createdByLabel)).toBeTruthy();
+    expect(screen.getByText('ARS 33,33')).toBeTruthy();
+    expect(screen.getByText(es.expenses.category)).toBeTruthy();
+    expect(screen.getByText(es.expenses.method)).toBeTruthy();
+    expect(screen.getByRole('header', { name: es.expenses.split })).toBeTruthy();
+    expect(screen.getByText('ARS 16,67')).toBeTruthy();
+    expect(screen.getByText('Beto')).toBeTruthy();
+    // Todas las filas con su círculo (cinco datos y dos partes): si no, los textos quedan corridos.
+    expect(screen.getAllByTestId('circulo')).toHaveLength(7);
     expect(screen.getByRole('radio', { name: '1/3' })).toBeTruthy();
     expect(screen.getByRole('radio', { name: '3/3' })).toBeTruthy();
   });
@@ -112,7 +153,7 @@ describe('el detalle', () => {
   test('un miembro común no ve Editar ni Borrar de lo que cargó otro (y sí un administrador lo común)', async () => {
     asMe('u3');
     await openDetail();
-    await screen.findByText(es.expenses.createdBy('Ana'));
+    await screen.findByText(es.expenses.createdByLabel);
     expect(screen.queryByRole('button', { name: es.expenses.edit })).toBeNull();
     expect(screen.queryByRole('button', { name: es.expenses.delete })).toBeNull();
   });

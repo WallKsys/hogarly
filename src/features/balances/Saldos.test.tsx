@@ -46,10 +46,9 @@ beforeEach(() => {
 test('muestra el título con el período y una deuda en cada sentido', async () => {
   jest.mocked(fetchBalances).mockResolvedValue([{ otherId: 'm-beto', owedMinor: -125050 }, { otherId: 'm-caro', owedMinor: 30000 }]);
   await open();
-  expect(await screen.findByText(es.balances.owesYou('Beto', 'ARS 1.250,50'))).toBeTruthy();
-  expect(screen.getByText(es.balances.youOwe('Caro', 'ARS 300,00'))).toBeTruthy();
-  expect(screen.getByText(es.balances.title)).toBeTruthy();
-  expect(screen.getByText(/25\/11\/2026.*24\/12\/2026|25 nov/)).toBeTruthy();
+  expect(await screen.findByRole('button', { name: es.balances.owesYou('Beto', 'ARS 1.250,50') })).toBeTruthy();
+  expect(screen.getByRole('button', { name: es.balances.youOwe('Caro', 'ARS 300,00') })).toBeTruthy();
+  expect(screen.getByText(`${es.balances.title} · 25 nov 2026 – 24 dic 2026`)).toBeTruthy();
 });
 
 test('arriba aparecen los pagos que esperan mi confirmación', async () => {
@@ -59,7 +58,23 @@ test('arriba aparecen los pagos que esperan mi confirmación', async () => {
   }]);
   await open();
   expect(await screen.findByText(es.payments.line('Beto', 'Ana', 'ARS 50,00'))).toBeTruthy();
-  expect(screen.getByRole('button', { name: es.payments.confirm })).toBeTruthy();
+  expect(screen.getByRole('button', { name: es.payments.confirm(null) })).toBeTruthy();
+});
+
+test('el bloque muestra el neto de lo que veo', async () => {
+  jest.mocked(fetchBalances).mockResolvedValue([{ otherId: 'm-beto', owedMinor: -125050 }, { otherId: 'm-caro', owedMinor: 30000 }]);
+  await open();
+  expect(await screen.findByRole('header', { name: es.balances.net.owed })).toBeTruthy();
+  expect(screen.getByText('ARS 950,50')).toBeTruthy();
+});
+
+test('mirando a alguien a cargo, el bloque habla de esa persona', async () => {
+  jest.mocked(fetchMembers).mockResolvedValue(household([ANA, BETO, CARO, FONDO]) as never);
+  jest.mocked(fetchBalances).mockImplementation(async (id) => (id === 'm-fondo' ? [{ otherId: 'm-beto', owedMinor: -5000 }] : []));
+  await open();
+  await fireEvent.press(await screen.findByRole('radio', { name: 'Fondo' }));
+  expect(await screen.findByRole('header', { name: es.balances.net.owedFor('Fondo') })).toBeTruthy();
+  expect(screen.queryByRole('header', { name: es.balances.net.settled })).toBeNull();
 });
 
 test('sin deudas dice que está al día', async () => {
@@ -70,7 +85,7 @@ test('sin deudas dice que está al día', async () => {
 test('sin deudas de todo el hogar no hay "Para saldar todo"', async () => {
   jest.mocked(fetchBalances).mockResolvedValue([{ otherId: 'm-beto', owedMinor: 100 }]);
   await open();
-  await screen.findByText(es.balances.youOwe('Beto', 'ARS 1,00'));
+  await screen.findByRole('button', { name: es.balances.youOwe('Beto', 'ARS 1,00') });
   expect(screen.queryByText(es.balances.transfersTitle)).toBeNull();
 });
 
@@ -94,7 +109,7 @@ test('un responsable elige el fondo y se piden los saldos del fondo, con su reda
   jest.mocked(fetchBalances).mockImplementation(async (id) => (id === 'm-fondo' ? [{ otherId: 'm-beto', owedMinor: -5000 }] : []));
   await open();
   await fireEvent.press(await screen.findByRole('radio', { name: 'Fondo' }));
-  expect(await screen.findByText(es.balances.owes('Beto', 'Fondo', 'ARS 50,00'))).toBeTruthy();
+  expect(await screen.findByRole('button', { name: es.balances.owes('Beto', 'Fondo', 'ARS 50,00') })).toBeTruthy();
   expect(fetchBalances).toHaveBeenCalledWith('m-fondo');
   expect(fetchBalances).toHaveBeenCalledWith(null);
 });
@@ -102,19 +117,19 @@ test('un responsable elige el fondo y se piden los saldos del fondo, con su reda
 test('una persona que ya no está en el hogar se muestra como ex miembro', async () => {
   jest.mocked(fetchBalances).mockResolvedValue([{ otherId: 'm-fuera', owedMinor: 700 }]);
   await open();
-  expect(await screen.findByText(es.balances.youOwe(es.balances.exMember, 'ARS 7,00'))).toBeTruthy();
+  expect(await screen.findByRole('button', { name: es.balances.youOwe(es.balances.exMember, 'ARS 7,00') })).toBeTruthy();
 });
 
 test('sin señal con una lectura anterior se ve lo guardado y cuándo se leyó', async () => {
   jest.mocked(fetchBalances).mockResolvedValueOnce([{ otherId: 'm-beto', owedMinor: 100 }]);
   const { client } = await open();
-  await screen.findByText(es.balances.youOwe('Beto', 'ARS 1,00'));
+  await screen.findByRole('button', { name: es.balances.youOwe('Beto', 'ARS 1,00') });
   expect(screen.queryByText(/Última lectura/)).toBeNull();
 
   jest.mocked(fetchBalances).mockRejectedValue(new Error('sin señal'));
   await act(async () => { await client.refetchQueries({ queryKey: ['balances'] }); });
   expect(await screen.findByText(/Última lectura/)).toBeTruthy();
-  expect(screen.getByText(es.balances.youOwe('Beto', 'ARS 1,00'))).toBeTruthy();
+  expect(screen.getByRole('button', { name: es.balances.youOwe('Beto', 'ARS 1,00') })).toBeTruthy();
 });
 
 test('el responsable de un ex miembro lo elige y ve sus saldos', async () => {
@@ -122,7 +137,7 @@ test('el responsable de un ex miembro lo elige y ve sus saldos', async () => {
   jest.mocked(fetchBalances).mockImplementation(async (id) => (id === 'm-dani' ? [{ otherId: 'm-beto', owedMinor: 4000 }] : []));
   await open();
   await fireEvent.press(await screen.findByRole('radio', { name: 'Dani' }));
-  expect(await screen.findByText(es.balances.owes('Dani', 'Beto', 'ARS 40,00'))).toBeTruthy();
+  expect(await screen.findByRole('button', { name: es.balances.owes('Dani', 'Beto', 'ARS 40,00') })).toBeTruthy();
 });
 
 test('un ex miembro a cargo sin saldo no se ofrece: no hay nada que ver', async () => {
@@ -148,7 +163,7 @@ test('un ex miembro que no está a cargo no se ofrece, pero se nombra', async ()
   jest.mocked(fetchFormerMembers).mockResolvedValue([{ id: 'm-dani', name: 'Dani', guardianId: 'm-caro' }]);
   jest.mocked(fetchBalances).mockResolvedValue([{ otherId: 'm-dani', owedMinor: 700 }]);
   await open();
-  expect(await screen.findByText(es.balances.youOwe('Dani', 'ARS 7,00'))).toBeTruthy();
+  expect(await screen.findByRole('button', { name: es.balances.youOwe('Dani', 'ARS 7,00') })).toBeTruthy();
   expect(screen.queryByText(es.balances.forMember)).toBeNull();
 });
 
@@ -156,9 +171,9 @@ test('un ex miembro que no está a cargo no se ofrece, pero se nombra', async ()
 test('tocar una persona abre su detalle', async () => {
   jest.mocked(fetchBalances).mockResolvedValue([{ otherId: 'm-beto', owedMinor: -100 }]);
   await open();
-  await fireEvent.press(await screen.findByText(es.balances.owesYou('Beto', 'ARS 1,00')));
+  await fireEvent.press(await screen.findByRole('button', { name: es.balances.owesYou('Beto', 'ARS 1,00') }));
   expect(await screen.findByText('detalle')).toBeTruthy();
-  await waitFor(() => expect(screen.queryByText(es.balances.title)).toBeNull());
+  await waitFor(() => expect(screen.queryByText(new RegExp(es.balances.title))).toBeNull());
 });
 
 // Las pestañas quedan montadas: al volver a ésta hay que leer de nuevo, y al abrirla no se lee dos veces.

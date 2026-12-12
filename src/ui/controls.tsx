@@ -1,15 +1,20 @@
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View, type TextInputProps } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Children, createContext, use, type ReactElement, type ReactNode } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { es } from '@/i18n/es';
 import { Icon } from '@/ui/Icon';
 import { makeStyles, useTheme } from '@/ui/theme';
+
+/** Dónde está una fila: adentro de un `Group` o de una `Card` no dibuja su propia tarjeta. */
+const Container = createContext<'group' | 'card' | null>(null);
 
 type ScreenProps = {
   title?: string;
   /** Flecha para volver: las pantallas interiores. */
   back?: boolean;
+  /** Una pestaña: la barra de abajo ya deja el margen de los botones del celular. */
+  tab?: boolean;
   /** El bloque de color (`Hero`): va a todo el ancho y el contenido lo monta. */
   hero?: ReactNode;
   /** Lo que queda fijo abajo, a la vista con el teclado abierto. */
@@ -17,13 +22,21 @@ type ScreenProps = {
   children?: ReactNode;
 };
 
+/** Para lo que dentro de una tarjeta necesita verse como un campo. */
+export const useInCard = () => use(Container) === 'card';
+
+/** Con la letra grande las filas pasan a dos renglones; con la normal, el importe se queda al lado. */
+const useLargeFont = () => useWindowDimensions().fontScale > 1.3;
+
 const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
-export function Screen({ title, back = false, hero, footer, children }: ScreenProps) {
+export function Screen({ title, back = false, tab = false, hero, footer, children }: ScreenProps) {
   const styles = useStyles();
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  // Con bloque de color el margen de abajo va aparte, para que no salga del color del bloque.
   return (
-    <SafeAreaView style={[styles.safe, hero ? styles.safeHero : null]} {...(hero ? { edges: ['top', 'left', 'right'] as const } : {})}>
+    <SafeAreaView testID="pantalla" style={[styles.safe, hero ? styles.safeHero : null]} {...(hero || tab ? { edges: ['top', 'left', 'right'] as const } : {})}>
       <KeyboardAvoidingView behavior="padding" style={styles.fill}>
         <ScrollView style={styles.scroll} contentContainerStyle={hero ? styles.withHero : styles.screen} keyboardShouldPersistTaps="handled">
           {hero}
@@ -45,6 +58,7 @@ export function Screen({ title, back = false, hero, footer, children }: ScreenPr
         </ScrollView>
         {footer && <View style={styles.footer}>{footer}</View>}
       </KeyboardAvoidingView>
+      {hero && !tab && <View testID="margen-abajo" style={[styles.underHero, { height: insets.bottom }]} />}
     </SafeAreaView>
   );
 }
@@ -60,10 +74,15 @@ export function Centered({ children }: { children: ReactNode }) {
   return <View style={styles.centered}>{children}</View>;
 }
 
-/** Un bloque blanco que agrupa. */
+/** Un bloque que agrupa; adentro de un `Group` es un renglón más. */
 export function Card({ children }: { children: ReactNode }) {
   const styles = useStyles();
-  return <View style={styles.card}>{children}</View>;
+  const grouped = use(Container) === 'group';
+  return (
+    <View style={grouped ? styles.groupedCard : styles.card}>
+      <Container value="card">{children}</Container>
+    </View>
+  );
 }
 
 /** El nombre de la app, grande, donde todavía no hay hogar. */
@@ -80,6 +99,12 @@ export function Help({ children }: { children: ReactNode }) {
 export function Label({ children }: { children: ReactNode }) {
   const styles = useStyles();
   return <Text style={styles.label}>{children}</Text>;
+}
+
+/** El título de una sección. */
+export function SectionTitle({ children }: { children: ReactNode }) {
+  const styles = useStyles();
+  return <Text accessibilityRole="header" style={styles.label}>{children}</Text>;
 }
 
 export function ErrorText({ children }: { children: ReactNode }) {
@@ -117,20 +142,74 @@ export function LinkButton({ label, onPress, disabled = false }: { label: string
   );
 }
 
-/** Una fila con flecha abre algo. `action` dice con palabras qué hace, en lugar de la flecha; `name`, cómo se la nombra. */
-export function Row({ label, detail, leading, action, name, onPress }: {
-  label: string; detail?: string; leading?: ReactNode; action?: string; name?: string; onPress: () => void;
-}) {
+
+/** Una tarjeta que agrupa filas, separadas por una línea. */
+export function Group({ title, children }: { title?: string; children: ReactNode }) {
   const styles = useStyles();
-  const { colors } = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={name ?? label} onPress={onPress} style={styles.row}>
+    <View style={styles.field}>
+      {title !== undefined && <Text accessibilityRole="header" style={styles.label}>{title}</Text>}
+      <View style={styles.group}>
+        <Container value="group">
+          {/* La clave del hijo, no su lugar: sumar una fila arriba no le borra lo escrito a las de abajo. */}
+          {Children.toArray(children).map((child, index) => (
+            <View key={(child as ReactElement).key ?? index} style={index > 0 && styles.divider}>{child}</View>
+          ))}
+        </Container>
+      </View>
+    </View>
+  );
+}
+
+/** Lo que va adelante de una fila: un ícono o una inicial. */
+export function Circle({ children }: { children: ReactNode }) {
+  const styles = useStyles();
+  return <View testID="circulo" style={styles.circle}>{children}</View>;
+}
+
+export function Initial({ name }: { name: string }) {
+  const styles = useStyles();
+  return <Circle><Text maxFontSizeMultiplier={1.3} style={styles.initial}>{name.trim().charAt(0).toUpperCase()}</Text></Circle>;
+}
+
+function useRowStyle() {
+  const styles = useStyles();
+  const container = use(Container);
+  const large = useLargeFont();
+  const base = container === 'group' ? styles.groupedRow : container === 'card' ? styles.cardRow : styles.row;
+  return [base, !large && styles.oneLine];
+}
+
+type RowContent = { label: string; detail?: string; leading?: ReactNode; /** El importe, a la derecha. */ amount?: string; /** A favor. */ positive?: boolean };
+
+function RowBody({ label, detail, leading, amount, positive, trailing }: RowContent & { trailing?: ReactNode }) {
+  const styles = useStyles();
+  const large = useLargeFont();
+  return (
+    <>
       {leading}
-      <View style={styles.fill}>
+      <View style={large ? styles.rowTextLarge : styles.rowText}>
         <Text style={styles.rowLabel}>{label}</Text>
         {detail && <Text style={styles.help}>{detail}</Text>}
       </View>
-      {action ? <Text style={styles.linkText}>{action}</Text> : <Icon name="chevron-right" color={colors.muted} />}
+      {amount !== undefined && <Text style={[styles.rowAmount, positive && styles.positive]}>{amount}</Text>}
+      {trailing}
+    </>
+  );
+}
+
+/** Una fila con flecha abre algo. `action` dice con palabras qué hace, en lugar de la flecha; `name`, cómo se la nombra. */
+export function Row({ action, name, onPress, ...content }: RowContent & { action?: string; name?: string; onPress: () => void }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const bare = useRowStyle();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={name ?? content.label} onPress={onPress} style={bare}>
+      <RowBody
+        {...content}
+        // Importe o flecha: los dos juntos le quitan lugar al nombre.
+        trailing={action ? <Text style={styles.linkText}>{action}</Text> : content.amount === undefined && <Icon name="chevron-right" color={colors.muted} />}
+      />
     </Pressable>
   );
 }
@@ -139,13 +218,14 @@ export function Row({ label, detail, leading, action, name, onPress }: {
 export function CheckRow({ label, checked, onToggle }: { label: string; checked: boolean; onToggle: () => void }) {
   const styles = useStyles();
   const { colors } = useTheme();
+  const rowStyle = useRowStyle();
   return (
     <Pressable
       accessibilityRole="checkbox"
       accessibilityLabel={label}
       accessibilityState={{ checked }}
       onPress={onToggle}
-      style={styles.row}
+      style={rowStyle}
     >
       <Text style={[styles.rowLabel, styles.fill]}>{label}</Text>
       <Icon name={checked ? 'checkbox-marked' : 'checkbox-blank-outline'} size={24} color={checked ? colors.accent : colors.muted} />
@@ -154,15 +234,22 @@ export function CheckRow({ label, checked, onToggle }: { label: string; checked:
 }
 
 /** Una fila que solo informa. */
-export function InfoRow({ label, detail, leading }: { label: string; detail?: string; leading?: ReactNode }) {
+export function InfoRow(content: RowContent) {
+  const styles = useStyles();
+  const bare = useRowStyle();
+  return (
+    <View style={bare}>
+      <RowBody {...content} />
+    </View>
+  );
+}
+
+/** Para los vacíos y las esperas. */
+export function Empty({ children }: { children: ReactNode }) {
   const styles = useStyles();
   return (
-    <View style={styles.row}>
-      {leading}
-      <View style={styles.fill}>
-        <Text style={styles.rowLabel}>{label}</Text>
-        {detail && <Text style={styles.help}>{detail}</Text>}
-      </View>
+    <View style={[styles.card, typeof children === 'string' && styles.empty]}>
+      {typeof children === 'string' ? <Text style={[styles.help, styles.center]}>{children}</Text> : children}
     </View>
   );
 }
@@ -287,7 +374,7 @@ export function BigFigure({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.card}>
       <Text style={styles.help}>{label}</Text>
-      <Text style={styles.figure}>{value}</Text>
+      <Text maxFontSizeMultiplier={1.3} style={styles.figure}>{value}</Text>
     </View>
   );
 }
@@ -334,6 +421,7 @@ const useStyles = makeStyles((c) => ({
   amount: { flex: 1, minHeight: 72, fontSize: 48, fontVariant: ['tabular-nums'], textAlign: 'right', color: c.text },
   safe: { flex: 1, backgroundColor: c.bg },
   safeHero: { backgroundColor: c.hero },
+  underHero: { backgroundColor: c.bg },
   fill: { flex: 1 },
   scroll: { flex: 1, backgroundColor: c.bg },
   screen: { padding: 16, gap: 14, flexGrow: 1 },
@@ -355,7 +443,22 @@ const useStyles = makeStyles((c) => ({
   buttonText: { color: c.onAccent, fontSize: 16, fontWeight: '700', textAlign: 'center' },
   link: { minHeight: 48, justifyContent: 'center' },
   linkText: { color: c.accent, fontSize: 16, fontWeight: '700' },
-  row: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: c.card, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 12, elevation: 1, shadowOpacity: 0.07, shadowRadius: 10, shadowOffset: { width: 0, height: 2 } },
+  row: { minHeight: 48, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, backgroundColor: c.card, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 12, elevation: 1, shadowOpacity: 0.07, shadowRadius: 10, shadowOffset: { width: 0, height: 2 } },
+  groupedRow: { minHeight: 56, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12 },
+  cardRow: { minHeight: 48, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
+  groupedCard: { padding: 14, gap: 10 },
+  group: { backgroundColor: c.card, borderRadius: 18, overflow: 'hidden', elevation: 1, shadowOpacity: 0.07, shadowRadius: 10, shadowOffset: { width: 0, height: 2 } },
+  divider: { borderTopWidth: 1, borderTopColor: c.line },
+  circle: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.soft, alignItems: 'center', justifyContent: 'center' },
+  initial: { fontSize: 16, fontWeight: '700', color: c.text },
+  oneLine: { flexWrap: 'nowrap' },
+  rowText: { flex: 1 },
+  // Con letra grande el importe baja de renglón en vez de apretar el texto.
+  rowTextLarge: { flexGrow: 1, flexShrink: 1, flexBasis: 140 },
+  rowAmount: { flexShrink: 0, marginLeft: 'auto', fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'], color: c.text },
+  positive: { color: c.positive },
+  empty: { alignItems: 'center' },
+  center: { textAlign: 'center' },
   rowLabel: { fontSize: 16, color: c.text },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: 48, minWidth: 48, paddingHorizontal: 14, borderRadius: 24, borderWidth: 1, borderColor: c.line, backgroundColor: c.card, alignItems: 'center', justifyContent: 'center' },

@@ -2,7 +2,7 @@ import { paymentActions, showsRejected, type PayParty } from '@/domain/payments'
 import { PaymentCard } from '@/features/payments/PaymentCard';
 import { usePayments } from '@/features/payments/usePayments';
 import { es } from '@/i18n/es';
-import { Label } from '@/ui/controls';
+import { SectionTitle } from '@/ui/controls';
 
 type Props = { meId: string; people: (PayParty & { name: string })[]; money: (minor: number) => string };
 
@@ -17,7 +17,7 @@ export function PaymentsSection({ meId, people, money }: Props) {
   if (shown.length === 0) return null;
   return (
     <>
-      <Label>{es.payments.title}</Label>
+      <SectionTitle>{es.payments.title}</SectionTitle>
       {[...shown].sort((a, b) => rank(a) - rank(b)).map((p) => <PaymentCard key={p.id} payment={p} meId={meId} people={people} money={money} />)}
     </>
   );

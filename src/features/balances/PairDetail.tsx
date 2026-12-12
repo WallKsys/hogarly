@@ -11,7 +11,8 @@ import { PaymentForm } from '@/features/payments/PaymentForm';
 import { usePayments } from '@/features/payments/usePayments';
 import { es } from '@/i18n/es';
 import { formatDate, formatMoney } from '@/i18n/format';
-import { Button, Help, InfoRow, Label, Row } from '@/ui/controls';
+import { Button, Card, Empty, Group, Help, InfoRow, Row, Screen, SectionTitle } from '@/ui/controls';
+import { Hero } from '@/ui/Hero';
 import { QueryStatus } from '@/ui/QueryStatus';
 
 /** Lo que `memberId` y `otherId` se deben, renglón por renglón. Los pagos sin confirmar van aparte y no suman. */
@@ -25,7 +26,13 @@ export function PairDetail({ memberId, otherId }: { memberId: string; otherId: s
   const [paying, setPaying] = useState(false);
   const [saved, setSaved] = useState<string>();
 
-  if (!members.data || !me || !info.data || !lines.data) return <QueryStatus query={[members, info, lines].find((q) => !q.data) ?? lines} />;
+  if (!members.data || !me || !info.data || !lines.data) {
+    return (
+      <Screen back title={es.balances.tab}>
+        <QueryStatus query={[members, info, lines].find((q) => !q.data) ?? lines} />
+      </Screen>
+    );
+  }
   const nameOf = (id: string) => people.find((m) => m.id === id)?.name ?? es.balances.exMember;
   const { currencyCode, exponent } = info.data;
   const money = (minor: number) => formatMoney(Math.abs(minor), currencyCode, exponent);
@@ -35,9 +42,9 @@ export function PairDetail({ memberId, otherId }: { memberId: string; otherId: s
   const other = nameOf(otherId);
   const subject = nameOf(memberId);
 
-  const heading = total === 0 ? es.balances.detailTotalZero(other)
-    : memberId === me.id ? (total > 0 ? es.balances.detailTotalOwes(other, money(total)) : es.balances.detailTotalOwed(other, money(total)))
-    : (total > 0 ? es.balances.owes(subject, other, money(total)) : es.balances.owes(other, subject, money(total)));
+  const heading = total === 0 ? (memberId === me.id ? es.balances.detailTotalZero(other) : es.balances.settledThird(subject, other))
+    : memberId === me.id ? (total > 0 ? es.balances.detailOwesTo(other) : es.balances.detailOwedBy(other))
+    : (total > 0 ? es.balances.owesThird(subject, other) : es.balances.owesThird(other, subject));
 
   // Quién le pagaría a quién, y si quien mira puede cargarlo.
   const [fromId, toId] = total > 0 ? [memberId, otherId] : [otherId, memberId];
@@ -57,41 +64,42 @@ export function PairDetail({ memberId, otherId }: { memberId: string; otherId: s
     const payment = l.kind === 'payment' ? payments.data?.find((p) => p.id === l.paymentId) : undefined;
     if (payment) return card(payment);
     const title = l.kind === 'payment' ? es.balances.payment : l.concept ?? es.balances.noConcept;
+    const amount = `${l.amountMinor < 0 ? '−' : ''}${money(l.amountMinor)}`;
     const detail = [
-      `${l.amountMinor < 0 ? '−' : ''}${money(l.amountMinor)}`,
       formatDate(l.occurredOn),
       l.installmentCount > 1 ? es.balances.installment(l.installmentNumber, l.installmentCount) : null,
       l.kind === 'refund' ? es.balances.refund : null,
     ].filter(Boolean).join(' · ');
     const key = `${l.purchaseId ?? l.paymentId}-${l.installmentNumber}-${index}`;
     return l.purchaseId !== null && l.concept !== null
-      ? <Row key={key} label={title} detail={detail} onPress={() => router.push({ pathname: '/gasto/[id]', params: { id: l.purchaseId! } })} />
-      : <InfoRow key={key} label={title} detail={detail} />;
+      ? <Row key={key} label={title} detail={detail} amount={amount} onPress={() => router.push({ pathname: '/gasto/[id]', params: { id: l.purchaseId! } })} />
+      : <InfoRow key={key} label={title} detail={detail} amount={amount} />;
   };
 
   return (
-    <>
-      <Label>{heading}</Label>
+    <Screen back hero={<Hero back title={heading} {...(total !== 0 && { figure: money(total) })} />}>
       {lines.isError && <Help>{es.offline.title}</Help>}
       {saved && <Help>{saved === 'confirmed' ? es.payments.savedConfirmed : es.payments.savedPending}</Help>}
       {can !== null && waiting > 0 && <Help>{es.payments.alreadyPending(money(waiting))}</Help>}
-      {can !== null && (paying
-        ? <PaymentForm fromId={fromId} toId={toId} suggestedMinor={Math.max(Math.abs(total) - waiting, 0)} onDone={(status) => { setPaying(false); setSaved(status); }} />
-        : <Button label={payLabel} onPress={() => { setSaved(undefined); setPaying(true); }} />)}
-      {lines.data.length === 0 && <Help>{es.balances.empty}</Help>}
-      {counted.map(row)}
+      {can !== null && (paying ? (
+        <Card>
+          <PaymentForm fromId={fromId} toId={toId} suggestedMinor={Math.max(Math.abs(total) - waiting, 0)} onDone={(status) => { setPaying(false); setSaved(status); }} />
+        </Card>
+      ) : <Button label={payLabel} onPress={() => { setSaved(undefined); setPaying(true); }} />)}
+      {lines.data.length === 0 && <Empty>{es.balances.empty}</Empty>}
       {pending.length > 0 && (
         <>
-          <Label>{es.balances.pendingTitle}</Label>
+          <SectionTitle>{es.balances.pendingTitle}</SectionTitle>
           {pending.map(row)}
         </>
       )}
+      {counted.length > 0 && <Group title={es.balances.sources}>{counted.map(row)}</Group>}
       {rejected.length > 0 && (
         <>
-          <Label>{es.payments.rejectedTitle}</Label>
+          <SectionTitle>{es.payments.rejectedTitle}</SectionTitle>
           {rejected.map(card)}
         </>
       )}
-    </>
+    </Screen>
   );
 }

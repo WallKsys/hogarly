@@ -5,7 +5,7 @@ import { archiveMethod, type Method } from '@/features/payment-methods/api';
 import { MethodPage } from '@/features/payment-methods/MethodPage';
 import { StatementList } from '@/features/payment-methods/StatementList';
 import { es } from '@/i18n/es';
-import { Button, ErrorText, Help, Label, LinkButton, Row } from '@/ui/controls';
+import { Button, ErrorText, Group, Help, LinkButton, Row, SectionTitle } from '@/ui/controls';
 import { useSave } from '@/ui/useSave';
 
 const nameOf = (members: Member[], id: string | null) => members.find((m) => m.id === id)?.name;
@@ -36,10 +36,13 @@ function Cards({ method, members }: { method: Method; members: Member[] }) {
   const open = (cardId: string) => router.push(`/configuracion/medio/${method.id}/tarjeta/${cardId}`);
   return (
     <>
-      <Label>{es.methods.cards}</Label>
-      {method.cards.map((card) => (
-        <Row key={card.id} label={card.label ?? es.methods.unnamedCard} detail={nameOf(members, card.holderId)} onPress={() => open(card.id)} />
-      ))}
+      {method.cards.length === 0 ? <SectionTitle>{es.methods.cards}</SectionTitle> : (
+        <Group title={es.methods.cards}>
+          {method.cards.map((card) => (
+            <Row key={card.id} label={card.label ?? es.methods.unnamedCard} detail={nameOf(members, card.holderId)} onPress={() => open(card.id)} />
+          ))}
+        </Group>
+      )}
       {canAdd && (
         <>
           <LinkButton label={es.methods.addCard} onPress={() => open('nueva')} />

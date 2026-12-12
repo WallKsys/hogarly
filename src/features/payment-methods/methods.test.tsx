@@ -13,6 +13,8 @@ import { archiveCard, archiveMethod, fetchMethods, saveCard, saveMethod, type Me
 import { MethodForm } from '@/features/payment-methods/MethodForm';
 import { es } from '@/i18n/es';
 import { ApiError } from '@/lib/api';
+import { openRow, pickOn } from '@/test/form';
+import { toDate } from '@/ui/calendarDate';
 import { renderScreen } from '@/test/renderScreen';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
@@ -141,19 +143,20 @@ test('"a mano" guarda {"kind":"manual"} y pide la fecha', async () => {
   await choose(es.dateRule.manual, 0);
   await choose(es.dateRule.manual, 1);
   expect(saveButton()).toBeDisabled();
-  await fireEvent.changeText(screen.getByLabelText(es.methods.firstClosing), '17/12/2026');
+  await pickOn(es.methods.firstClosing, '2026-12-17');
   await press(es.settings.save);
   expect(saved()).toMatchObject({ closing: { kind: 'manual' }, due: { kind: 'manual' }, firstClosesOn: '2026-12-17', firstCycleOffset: 0 });
 });
 
-test('una primera fecha que ya pasó no se guarda', async () => {
+test('el primer cierre no deja elegir días pasados', async () => {
   await openAt('nuevo');
   await choose(es.methods.kinds.credit);
   await typeName('Visa 2');
   await choose('Ana');
   await choose(es.dateRule.manual, 0);
   await choose(es.dateRule.manual, 1);
-  await fireEvent.changeText(screen.getByLabelText(es.methods.firstClosing), '20/12/2025');
+  await openRow(es.methods.firstClosing);
+  expect((await screen.findByTestId('calendario')).props.minimumDate).toEqual(toDate('2026-12-02'));
   expect(saveButton()).toBeDisabled();
 });
 
@@ -181,7 +184,7 @@ test('el detalle abre los datos, y al editar no vuelve a pedir el primer cierre'
   await openAt('visa');
   await press(es.methods.data);
   await typeName('Visa Oro');
-  expect(screen.queryByLabelText(es.methods.firstClosing)).toBeNull();
+  expect(screen.queryByRole('button', { name: new RegExp(`^${es.methods.firstClosing}:`) })).toBeNull();
   expect(screen.getByRole('radio', { name: es.methods.kinds.credit })).toBeChecked();
   await press(es.settings.save);
   expect(saved()).toMatchObject({ id: 'visa', version: 1, name: 'Visa Oro', payerId: 'ana', firstClosesOn: null, firstCycleOffset: null });

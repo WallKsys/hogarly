@@ -5,7 +5,7 @@ import { addUnconnectedMember, enableFund } from '@/features/members/api';
 import { useMembers } from '@/features/members/useMembers';
 import { es } from '@/i18n/es';
 import { errorText } from '@/lib/api';
-import { Button, ErrorText, Field, InfoRow, LinkButton, Row, Screen } from '@/ui/controls';
+import { Button, Card, ErrorText, Field, Group, InfoRow, Initial, LinkButton, Row, Screen } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
 
@@ -26,22 +26,27 @@ export default function MembersScreen() {
 
   return (
     <Screen back title={es.members.title}>
-      {members.map((member) =>
-        isAdmin ? (
-          <Row key={member.id} label={member.name} detail={detail(member, members)} onPress={() => router.push(`/configuracion/miembro/${member.id}`)} />
-        ) : (
-          <InfoRow key={member.id} label={member.name} detail={detail(member, members)} />
-        ),
-      )}
+      <Group>
+        {members.map((member) =>
+          isAdmin ? (
+            <Row
+              key={member.id} label={member.name} detail={detail(member, members)} leading={<Initial name={member.name} />}
+              onPress={() => router.push(`/configuracion/miembro/${member.id}`)}
+            />
+          ) : (
+            <InfoRow key={member.id} label={member.name} detail={detail(member, members)} leading={<Initial name={member.name} />} />
+          ),
+        )}
+      </Group>
       {isAdmin && (
-        <>
+        <Card>
           <Field label={es.members.newName} value={name} onChangeText={setName} maxLength={40} />
           <Button label={es.onboarding.addMember} disabled={add.isPending || !name.trim()} onPress={() => add.mutate({ name, guardianId: me.id })} />
           {!members.some((m) => m.kind === 'fund') && (
             <LinkButton label={es.members.enableFund} disabled={fund.isPending} onPress={() => fund.mutate({ name: es.members.fund, guardianId: me.id })} />
           )}
           <ErrorText>{errorText(add.error ?? fund.error)}</ErrorText>
-        </>
+        </Card>
       )}
     </Screen>
   );

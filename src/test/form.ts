@@ -20,3 +20,9 @@ export const pickDay = async (day: LocalDate) => {
   await pick(es.expenses.date, es.expenses.otherDate);
   await fireEvent(await screen.findByTestId('calendario'), 'valueChange', {}, toDate(day));
 };
+
+/** Abre una fila de fecha (`CalendarRow`) y elige un día. */
+export const pickOn = async (label: string, day: LocalDate) => {
+  await openRow(label);
+  await fireEvent(await screen.findByTestId('calendario'), 'valueChange', {}, toDate(day));
+};
