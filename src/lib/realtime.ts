@@ -4,7 +4,8 @@ import { supabase } from '@/lib/supabase';
 
 export type HouseholdTable = 'households' | 'household_members' | 'household_invitations' | 'billing_cycles'
   | 'categories' | 'payment_methods' | 'payment_cards' | 'card_statements' | 'budget_configs'
-  | 'purchases' | 'transactions' | 'transaction_shares' | 'recurring_expenses' | 'recurring_shares' | 'recurring_occurrences';
+  | 'purchases' | 'transactions' | 'transaction_shares' | 'recurring_expenses' | 'recurring_shares' | 'recurring_occurrences'
+  | 'settlement_payments';
 
 /** Tabla → primer elemento de las queryKey que la leen (directo o por una relación). */
 export const TABLE_QUERIES: Record<HouseholdTable, string[]> = {
@@ -23,6 +24,7 @@ export const TABLE_QUERIES: Record<HouseholdTable, string[]> = {
   recurring_expenses: ['recurring'],
   recurring_shares: ['recurring'],
   recurring_occurrences: ['occurrences', 'expenses', 'expense'],
+  settlement_payments: ['balances'],
 };
 
 const DEBOUNCE_MS = 300;

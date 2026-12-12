@@ -196,3 +196,7 @@ test('lo que cambia un saldo (gastos, partes, hogar, miembros y períodos) relee
     expect(TABLE_QUERIES[table]).toContain('balances');
   }
 });
+
+test('un pago que cambia relee "balances" (saldos, detalle y pagos)', () => {
+  expect(TABLE_QUERIES.settlement_payments).toEqual(['balances']);
+});
