@@ -196,14 +196,16 @@ Los fijos no tienen tarea diaria: las ocurrencias de cada período se crean al g
 
 | # | Qué hacer | Qué tiene que pasar | Resultado |
 |---|---|---|---|
-| 1 | A: Gastos → **Fijos** → "Nuevo fijo": "Alquiler", 1.000,00, común, efectivo, regla "día" de dentro de un par de días | Guarda y vuelve; en "Para confirmar este período" aparece con su estimación y fecha; en Movimientos **no** hay ningún gasto nuevo | Pendiente |
-| 2 | A: "Confirmar" sin cambiar el monto | Dice "Guardado." y "Cuenta en …"; en Movimientos aparece el gasto de 1.000,00 repartido como el hogar; el fijo pasa a "Confirmado" | Pendiente |
-| 3 | A: otro fijo, "Confirmar" con otro monto (1.200,00) y elegir "Sí" a la estimación | El gasto sale por 1.200,00; al abrir el fijo, la estimación es 1.200,00 | Pendiente |
-| 4 | A: "Saltear" una pendiente y confirmar la pregunta | Pasa a "Salteado" y no suma a nada | Pendiente |
-| 5 | A: fijo con "Confirmar solo al llegar su día" y la regla en el día de hoy | Al volver a abrir Gastos queda "Confirmado" y el gasto está en Movimientos, sin tocar nada | Pendiente |
-| 6 | A: fijo "Algunas personas" 70/30 y confirmarlo | El gasto se reparte 70/30 en plata | Pendiente |
-| 7 | A: fijo con una persona privada (por ejemplo B); mirar desde C | C no ve el fijo, ni su pendiente, ni el gasto; B sí | Pendiente |
-| 8 | A: abrir un fijo → Editar → cambiar la estimación; mirar la pendiente | La pendiente toma la estimación nueva | Pendiente |
-| 9 | A: abrir un fijo → "Dejar de repetir este fijo" y confirmar | Dice cuándo terminó y deja de crear ocurrencias | Pendiente |
-| 10 | Los dos celulares abiertos en Fijos; A confirma una pendiente | B ve el cambio sin salir de la pantalla; abrir Gastos en los dos a la vez no duplica nada | Pendiente |
-| 11 | B (miembro común): abrir un fijo común de A | No ve Editar, Terminar, Confirmar ni Saltear | Pendiente |
+| 1 | A: Gastos → **Fijos** → "Nuevo fijo": "Alquiler", 1.000,00, común, efectivo, regla "día" de dentro de un par de días | Guarda y vuelve; en "Para confirmar este período" aparece con su estimación y fecha; en Movimientos **no** hay ningún gasto nuevo | Pasó |
+| 2 | A: "Confirmar" sin cambiar el monto | Dice "Guardado." y "Cuenta en …"; en Movimientos aparece el gasto de 1.000,00 repartido como el hogar; el fijo pasa a "Confirmado" | Pasó |
+| 3 | A: otro fijo, "Confirmar" con otro monto (1.200,00) y elegir "Sí" a la estimación | El gasto sale por 1.200,00; al abrir el fijo, la estimación es 1.200,00 | Pasó |
+| 4 | A: "Saltear" una pendiente y confirmar la pregunta | Pasa a "Salteado" y no suma a nada | Pasó |
+| 5 | A: fijo con "Confirmar solo al llegar su día" y la regla en el día de hoy | Al volver a abrir Gastos queda "Confirmado" y el gasto está en Movimientos, sin tocar nada | Pasó |
+| 6 | A: fijo "Algunas personas" 70/30 y confirmarlo | El gasto se reparte 70/30 en plata | Pasó |
+| 7 | A: fijo con una persona privada (por ejemplo B); mirar desde C | C no ve el fijo, ni su pendiente, ni el gasto; B sí | Pasó |
+| 8 | A: abrir un fijo → Editar → cambiar la estimación; mirar la pendiente | La pendiente toma la estimación nueva | Pasó |
+| 9 | A: abrir un fijo → "Dejar de repetir este fijo" y confirmar | Dice cuándo terminó y deja de crear ocurrencias | Pasó |
+| 10 | Los dos celulares abiertos en Fijos; A confirma una pendiente | B ve el cambio sin salir de la pantalla; abrir Gastos en los dos a la vez no duplica nada | Pasó |
+| 11 | B (miembro común): abrir un fijo común de A | No ve Editar, Terminar, Confirmar ni Saltear | Pasó |
+
+Hecha el 2026-12-12 en los celulares, contra el remoto, con la migración 000021 aplicada y `api` vuelta a subir. Pasaron las 11 pruebas.
