@@ -1,4 +1,4 @@
-import { isPayerSide, marks, nextStatus, paymentActions, registration, type PaymentStatus, type PayParty } from './payments.ts';
+import { isPayerSide, marks, nextStatus, paymentActions, registration, showsRejected, type PaymentStatus, type PayParty } from './payments.ts';
 
 const person = (id: string, over: Partial<PayParty> = {}): PayParty => ({ id, userId: `u-${id}`, active: true, guardianId: null, ...over });
 const ana = person('ana');
@@ -75,4 +75,14 @@ test('el lado que paga es la persona o quien habla por ella', () => {
   expect(isPayerSide('beto', 'beto', home)).toBe(true);
   expect(isPayerSide('ana', 'abuela', home)).toBe(true);
   expect(isPayerSide('ana', 'beto', home)).toBe(false);
+});
+
+test('un rechazado se muestra al lado que paga durante 30 días', () => {
+  const now = new Date('2026-12-31T12:00:00Z');
+  const rejected = (resolvedAt: string | null, status: PaymentStatus = 'rejected') => ({ fromId: 'beto', status, resolvedAt });
+  expect(showsRejected('beto', rejected('2026-12-01T12:00:00Z'), home, now)).toBe(true);
+  expect(showsRejected('beto', rejected('2026-11-30T12:00:00Z'), home, now)).toBe(false);
+  expect(showsRejected('ana', rejected('2026-12-30T12:00:00Z'), home, now)).toBe(false);
+  expect(showsRejected('beto', rejected('2026-12-30T12:00:00Z', 'pending'), home, now)).toBe(false);
+  expect(showsRejected('beto', rejected(null), home, now)).toBe(false);
 });

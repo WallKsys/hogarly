@@ -1,0 +1,62 @@
+import { useState } from 'react';
+import { paymentActions, type PayParty } from '@/domain/payments';
+import { cancelPayment, confirmPayment, rejectPayment, undoConfirmation, type Payment } from '@/features/payments/api';
+import { PaymentForm } from '@/features/payments/PaymentForm';
+import { es } from '@/i18n/es';
+import { formatDate } from '@/i18n/format';
+import { errorText, isNoSignal } from '@/lib/api';
+import { Button, ErrorText, Field, Help, InfoRow, LinkButton } from '@/ui/controls';
+import { useSave } from '@/ui/useSave';
+
+type Props = { payment: Payment; meId: string; people: (PayParty & { name: string })[]; money: (minor: number) => string };
+
+/** Un pago y lo que quien mira puede hacer con él. */
+export function PaymentCard({ payment, meId, people, money }: Props) {
+  // Lo que se abrió, con su versión: si alguien lo cambia mientras tanto, se rechaza en vez de pisarlo.
+  const [open, setOpen] = useState<{ kind: 'edit' | 'reject' | 'cancel'; payment: Payment } | null>(null);
+  const [note, setNote] = useState('');
+  const save = useSave((send: () => Promise<unknown>) => send(), () => setOpen(null));
+  const actions = paymentActions(meId, payment, people);
+  const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? es.balances.exMember;
+  const version = { paymentId: payment.id, version: payment.version };
+  const busy = save.isPending;
+  const start = (kind: 'edit' | 'reject' | 'cancel') => { save.reset(); setOpen({ kind, payment }); };
+
+  const status = payment.status === 'pending' ? es.payments.pending
+    : payment.status === 'rejected' ? es.payments.rejected(payment.rejectionNote ?? '') : es.payments.confirmed;
+  const detail = [formatDate(payment.paidOn), status, payment.note].filter(Boolean).join(' · ');
+
+  if (open?.kind === 'edit' && actions.includes('edit')) {
+    return <PaymentForm fromId={payment.fromId} toId={payment.toId} suggestedMinor={open.payment.amountMinor} payment={open.payment} onDone={() => setOpen(null)} />;
+  }
+  return (
+    <>
+      <InfoRow label={es.payments.line(nameOf(payment.fromId), nameOf(payment.toId), money(payment.amountMinor))} detail={detail} />
+      {open?.kind === 'reject' && actions.includes('reject') ? (
+        <>
+          <Field label={es.payments.rejectNote} value={note} onChangeText={setNote} maxLength={200} />
+          <Button
+            label={es.payments.rejectSend} disabled={!note.trim() || busy}
+            onPress={() => note.trim() && save.mutate(() => rejectPayment({ paymentId: open.payment.id, version: open.payment.version, note: note.trim() }))}
+          />
+          <LinkButton label={es.payments.back} onPress={() => setOpen(null)} />
+        </>
+      ) : open?.kind === 'cancel' && actions.includes('cancel') ? (
+        <>
+          <Help>{es.payments.cancelAsk}</Help>
+          <Button label={es.payments.cancelYes} disabled={busy} onPress={() => save.mutate(() => cancelPayment({ paymentId: open.payment.id, version: open.payment.version }))} />
+          <LinkButton label={es.payments.back} onPress={() => setOpen(null)} />
+        </>
+      ) : (
+        <>
+          {actions.includes('confirm') && <Button label={es.payments.confirm} disabled={busy} onPress={() => save.mutate(() => confirmPayment(version))} />}
+          {actions.includes('reject') && <LinkButton label={es.payments.reject} onPress={() => start('reject')} />}
+          {actions.includes('edit') && <LinkButton label={es.payments.edit} onPress={() => start('edit')} />}
+          {actions.includes('cancel') && <LinkButton label={es.payments.cancel} onPress={() => start('cancel')} />}
+          {actions.includes('undo') && <LinkButton label={es.payments.undo} disabled={busy} onPress={() => save.mutate(() => undoConfirmation(version))} />}
+        </>
+      )}
+      <ErrorText>{isNoSignal(save.error) ? es.payments.needsSignal : errorText(save.error)}</ErrorText>
+    </>
+  );
+}

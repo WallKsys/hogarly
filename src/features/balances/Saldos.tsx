@@ -6,6 +6,7 @@ import { balancesKey, fetchBalances } from '@/features/balances/api';
 import { minimalTransfers } from '@/domain/transfers';
 import { useBalances } from '@/features/balances/useBalances';
 import { useRoster } from '@/features/balances/useRoster';
+import { PaymentsSection } from '@/features/payments/PaymentsSection';
 import { es } from '@/i18n/es';
 import { formatDate, formatMoney } from '@/i18n/format';
 import { Chips, Help, Label, Row } from '@/ui/controls';
@@ -43,6 +44,7 @@ export function Saldos() {
       <Label>{es.balances.title}</Label>
       <Help>{`${formatDate(startsOn)} – ${formatDate(endsOn)}`}</Help>
       {pairs.isError && <Help>{es.balances.lastRead(new Date(pairs.dataUpdatedAt).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }))}</Help>}
+      <PaymentsSection meId={me.id} people={people} money={money} />
       {represented.length > 1 && (
         <Chips
           label={es.balances.forMember}

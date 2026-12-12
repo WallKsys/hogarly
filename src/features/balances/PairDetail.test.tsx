@@ -1,5 +1,5 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { registerPayment } from '@/features/payments/api';
+import { fetchPayments, registerPayment } from '@/features/payments/api';
 import { Text } from 'react-native';
 import { fetchDetail, fetchFormerMembers, type BalanceLine } from '@/features/balances/api';
 import { PairDetail } from '@/features/balances/PairDetail';
@@ -37,6 +37,7 @@ beforeEach(() => {
   } as never);
   jest.mocked(fetchDetail).mockResolvedValue([]);
   jest.mocked(fetchFormerMembers).mockResolvedValue([]);
+  jest.mocked(fetchPayments).mockResolvedValue([]);
 });
 afterEach(async () => { for (let i = 0; i < 50; i++) await Promise.resolve(); });
 
@@ -174,4 +175,32 @@ test('el responsable carga lo que cobró quien tiene a cargo', async () => {
   await open('m-fondo');
   await screen.findByText(es.balances.owes('Beto', 'Fondo', 'ARS 100,00'));
   expect(screen.getByRole('button', { name: es.payments.receivedFor('Fondo') })).toBeTruthy();
+});
+
+const paid = (over: Record<string, unknown> = {}) => ({
+  id: 'pay1', fromId: 'm-ana', toId: 'm-beto', amountMinor: 3000, paidOn: '2026-12-10', note: null, status: 'pending' as const, version: 1,
+  rejectionNote: null, resolvedAt: null, ...over,
+});
+
+test('un pago del par sale una sola vez, con sus botones', async () => {
+  jest.mocked(fetchDetail).mockResolvedValue([
+    line({ amountMinor: 10000 }),
+    line({ kind: 'payment', purchaseId: null, paymentId: 'pay1', concept: null, amountMinor: -3000, pending: true }),
+  ]);
+  jest.mocked(fetchPayments).mockResolvedValue([paid()]);
+  await open();
+  expect(await screen.findByText(es.payments.line('Ana', 'Beto', 'ARS 30,00'))).toBeTruthy();
+  expect(screen.queryByText(es.balances.payment)).toBeNull();
+  expect(screen.getByRole('button', { name: es.payments.edit })).toBeTruthy();
+});
+
+test('los rechazados del par se le muestran a quien pagó, y los de otros pares no', async () => {
+  jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: 10000 })]);
+  jest.mocked(fetchPayments).mockResolvedValue([
+    paid({ status: 'rejected', rejectionNote: 'No llegó', resolvedAt: new Date().toISOString() }),
+    paid({ id: 'pay2', toId: 'm-fondo', amountMinor: 900 }),
+  ]);
+  await open();
+  expect(await screen.findByText(new RegExp(es.payments.rejected('No llegó')))).toBeTruthy();
+  expect(screen.queryByText(es.payments.line('Ana', 'Fondo', 'ARS 9,00'))).toBeNull();
 });

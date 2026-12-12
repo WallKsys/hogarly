@@ -278,7 +278,7 @@ export const es = {
     amount: 'Monto',
     note: 'Nota (opcional)',
     save: 'Guardar',
-    line: (from: string, to: string, money: string) => `${from} le paga ${money} a ${to}`,
+    line: (from: string, to: string, money: string) => `Pago de ${from} a ${to}: ${money}`,
     pending: 'Por confirmar',
     confirmed: 'Confirmado',
     rejected: (note: string) => `Rechazado: ${note}`,

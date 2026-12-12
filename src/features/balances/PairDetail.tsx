@@ -1,12 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { registration } from '@/domain/payments';
+import { registration, showsRejected } from '@/domain/payments';
 import { useSession } from '@/features/auth/SessionProvider';
 import { detailKey, fetchDetail, type BalanceLine } from '@/features/balances/api';
 import { fetchHouseholdInfo, householdInfoKey } from '@/features/expenses/api';
 import { useRoster } from '@/features/balances/useRoster';
+import { PaymentCard } from '@/features/payments/PaymentCard';
 import { PaymentForm } from '@/features/payments/PaymentForm';
+import { usePayments } from '@/features/payments/usePayments';
 import { es } from '@/i18n/es';
 import { formatDate, formatMoney } from '@/i18n/format';
 import { Button, Help, InfoRow, Label, Row } from '@/ui/controls';
@@ -19,6 +21,7 @@ export function PairDetail({ memberId, otherId }: { memberId: string; otherId: s
   const { me, members, people } = useRoster();
   const info = useQuery({ queryKey: householdInfoKey(userId), queryFn: fetchHouseholdInfo });
   const lines = useQuery({ queryKey: detailKey(userId, memberId, otherId), queryFn: () => fetchDetail(memberId, otherId) });
+  const payments = usePayments();
   const [paying, setPaying] = useState(false);
   const [saved, setSaved] = useState<string>();
 
@@ -41,7 +44,14 @@ export function PairDetail({ memberId, otherId }: { memberId: string; otherId: s
   const can = total === 0 ? null : registration(me.id, fromId, toId, people);
   const payLabel = can === 'pending' ? es.payments.register : memberId === me.id ? es.payments.received : es.payments.receivedFor(subject);
 
+  const card = (p: NonNullable<typeof payments.data>[number]) => <PaymentCard key={p.id} payment={p} meId={me.id} people={people} money={money} />;
+  const pair = [memberId, otherId];
+  const rejected = (payments.data ?? []).filter((p) => pair.includes(p.fromId) && pair.includes(p.toId) && showsRejected(me.id, p, people, new Date()));
+
   const row = (l: BalanceLine, index: number) => {
+    // Un pago se ve como tarjeta, con sus botones; si todavía no se leyó, queda el renglón.
+    const payment = l.kind === 'payment' ? payments.data?.find((p) => p.id === l.paymentId) : undefined;
+    if (payment) return card(payment);
     const title = l.kind === 'payment' ? es.balances.payment : l.concept ?? es.balances.noConcept;
     const detail = [
       `${l.amountMinor < 0 ? '−' : ''}${money(l.amountMinor)}`,
@@ -71,6 +81,7 @@ export function PairDetail({ memberId, otherId }: { memberId: string; otherId: s
           {pending.map(row)}
         </>
       )}
+      {rejected.map(card)}
     </>
   );
 }

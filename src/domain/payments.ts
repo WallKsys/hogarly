@@ -55,3 +55,12 @@ export function registration(meId: string, fromId: string, toId: string, people:
 /** Lo que queda anotado al confirmar o rechazar. */
 export const marks = (meId: string, fromId: string, toId: string, people: PayParty[]): { onBehalf: boolean; byPayer: boolean } =>
   ({ onBehalf: meId !== toId, byPayer: isPayerSide(meId, fromId, people) });
+
+/** Los rechazados se le muestran a quien pagó durante este tiempo (para que vea la nota). */
+const REJECTED_DAYS = 30;
+
+export const showsRejected = (
+  meId: string, payment: { fromId: string; status: PaymentStatus; resolvedAt: string | null }, people: PayParty[], now: Date,
+): boolean =>
+  payment.status === 'rejected' && payment.resolvedAt !== null && isPayerSide(meId, payment.fromId, people)
+  && now.getTime() - Date.parse(payment.resolvedAt) <= REJECTED_DAYS * 24 * 60 * 60 * 1000;
