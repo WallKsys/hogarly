@@ -19,7 +19,7 @@ export function LoadButton() {
 }
 
 const useStyles = makeStyles((c) => ({
-  slot: { flex: 1.3, alignItems: 'center', justifyContent: 'center' },
+  slot: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   pill: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 14, borderRadius: 18, backgroundColor: c.accent },
   label: { fontSize: 14, fontWeight: '700', color: c.onAccent },
 }));

@@ -450,3 +450,17 @@ test('un nombre de hogar largo deja el engranaje a la vista', async () => {
   expect(StyleSheet.flatten(title.props.style)).toMatchObject({ flexShrink: 1 });
   expect(screen.getByLabelText(es.settings.title)).toBeTruthy();
 });
+
+test('la casilla de Cargar es más ancha que las otras, para que la pastilla no se corte', async () => {
+  householdId.mockResolvedValue('h1');
+  await open();
+  await screen.findByText(es.balances.tab);
+  // El ancho lo decide el envoltorio que pone la barra, no el botón.
+  let node = screen.getByRole('button', { name: es.nav.load }).parent;
+  const flexes: unknown[] = [];
+  while (node) {
+    flexes.push((StyleSheet.flatten(node.props.style) as { flex?: number } | undefined)?.flex);
+    node = node.parent;
+  }
+  expect(flexes).toContain(1.3);
+});

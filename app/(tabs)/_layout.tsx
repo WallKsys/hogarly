@@ -25,7 +25,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={{ title: es.home.tab, tabBarIcon: icon('home-outline') }} />
       <Tabs.Screen name="gastos" options={{ title: es.expenses.tab, tabBarIcon: icon('format-list-bulleted') }} />
       <Tabs.Screen name="saldos" options={{ title: es.balances.tab, tabBarIcon: icon('swap-horizontal'), href: settlement.data === true ? undefined : null }} />
-      <Tabs.Screen name="nuevo" options={{ title: es.nav.load, tabBarButton: () => <LoadButton /> }} />
+      <Tabs.Screen name="nuevo" options={{ title: es.nav.load, tabBarItemStyle: { flex: 1.3 }, tabBarButton: () => <LoadButton /> }} />
     </Tabs>
   );
 }

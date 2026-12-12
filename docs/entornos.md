@@ -303,10 +303,10 @@ Antes de instalar, en un celular: modo avión, cargar un gasto y dejarlo en "Sin
 | 1 | Instalar encima | Abre con la misma cuenta y el mismo hogar | |
 | 2 | El gasto cargado sin señal | Sigue en "Sin enviar" y sale al recuperar la señal | |
 | 3 | Celular en claro | Inicio, Gastos, Cargar, Saldos, un detalle, Configuración: verde y tarjetas, todo se lee | |
-| 4 | Celular en oscuro | Las mismas, en oscuro; ningún texto negro sobre fondo oscuro ni destellos blancos al cambiar de pantalla | |
-| 5 | Cambiar el modo con la app abierta | La app cambia sola | |
+| 4 | Celular en oscuro | Las mismas, en oscuro; ningún texto negro sobre fondo oscuro, al escribir se ve el cursor, y no hay destellos blancos al cambiar de pantalla | |
+| 5 | Cambiar el modo con la app abierta | La app cambia sola, también la barra de botones de Android (si no, cerrar y abrir) | |
 | 6 | Ir a Inicio y volver a otra pestaña | La hora y la batería se leen en las dos | |
-| 7 | Letra del celular al máximo | Inicio y la barra de abajo se ven enteros | |
+| 7 | Letra del celular al máximo | Inicio y la barra de abajo se ven enteros, y el botón Cargar no toca el borde | |
 | 8 | Pantallas interiores | La flecha de arriba vuelve a la anterior | |
 | 9 | Hogar sin "Dividir gastos y saldos" | La barra no tiene Saldos | |
 | 10 | Cargar un gasto | Pide los mismos toques que antes | |
