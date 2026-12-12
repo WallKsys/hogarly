@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import type { Member } from '@/domain/permissions';
 import { useSession } from '@/features/auth/SessionProvider';
 import { createInvitation, fetchInvitations, invitationsKey, revokeInvitation, type Invitation } from '@/features/invitations/api';
@@ -7,7 +7,7 @@ import { useMembers } from '@/features/members/useMembers';
 import { ApiError } from '@/lib/api';
 import { es } from '@/i18n/es';
 import { formatDate } from '@/i18n/format';
-import { Button, Chips, ErrorText, Field, Help, InfoRow, Label, LinkButton, Screen } from '@/ui/controls';
+import { Button, Card, Chips, ErrorText, Field, Group, Help, InfoRow, LinkButton, Screen } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
 
@@ -27,7 +27,7 @@ function InviteForm({ claimable }: { claimable: Member[] }) {
   });
   const repeated = send.error instanceof ApiError && send.error.key === 'already_exists';
   return (
-    <>
+    <Card>
       <Field label={es.invitations.email} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
       <Chips<'admin' | 'member'> label={es.invitations.role} options={ROLES} value={role} onChange={setRole} />
       {claimable.length > 0 && (
@@ -47,7 +47,7 @@ function InviteForm({ claimable }: { claimable: Member[] }) {
         disabled={send.isPending || !email.includes('@')}
         onPress={() => send.mutate({ email, role, memberId: memberId || null })}
       />
-    </>
+    </Card>
   );
 }
 
@@ -64,15 +64,18 @@ function Sent() {
   const past = query.data.filter((i) => i.status !== 'pending');
   return (
     <>
-      {pending.map((i) => (
-        <Fragment key={i.id}>
-          <InvitationRow invitation={i} />
-          <LinkButton label={es.invitations.revoke(i.email)} disabled={revoke.isPending} onPress={() => revoke.mutate(i.id)} />
-        </Fragment>
-      ))}
+      {pending.length > 0 && (
+        <Group>
+          {pending.map((i) => (
+            <Card key={i.id}>
+              <InvitationRow invitation={i} />
+              <LinkButton label={es.invitations.revoke(i.email)} disabled={revoke.isPending} onPress={() => revoke.mutate(i.id)} />
+            </Card>
+          ))}
+        </Group>
+      )}
       <ErrorText>{revoke.isError ? es.settings.failed : undefined}</ErrorText>
-      {past.length > 0 && <Label>{es.invitations.history}</Label>}
-      {past.map((i) => <InvitationRow key={i.id} invitation={i} />)}
+      {past.length > 0 && <Group title={es.invitations.history}>{past.map((i) => <InvitationRow key={i.id} invitation={i} />)}</Group>}
     </>
   );
 }
@@ -86,8 +89,8 @@ export default function InvitationsScreen() {
         : (
           <>
             <Help>{es.invitations.help}</Help>
-            <InviteForm claimable={query.data.members.filter((m) => m.kind === 'person' && m.userId === null)} />
             <Sent />
+            <InviteForm claimable={query.data.members.filter((m) => m.kind === 'person' && m.userId === null)} />
           </>
         )}
     </Screen>

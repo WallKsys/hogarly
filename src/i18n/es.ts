@@ -329,6 +329,8 @@ export const es = {
     signOutFailed: 'No pudimos cerrar la sesión. Probá de nuevo.',
   },
   settings: {
+    account: 'Tu cuenta',
+    household: 'El hogar',
     versionOnly: (version: string) => `Versión ${version}`,
     versionApk: (version: string, when: string) => `Versión ${version} · instalada con el APK del ${when}`,
     versionUpdate: (version: string, when: string) => `Versión ${version} · actualizada el ${when}`,

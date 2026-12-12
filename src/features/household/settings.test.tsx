@@ -1,5 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 import Categorias from '../../../app/configuracion/categorias';
+import Configuracion from '../../../app/configuracion';
 import Periodo from '../../../app/configuracion/periodo';
 import { useSession } from '@/features/auth/SessionProvider';
 import { fetchCategories, saveCategory } from '@/features/household/categories';
@@ -10,6 +11,8 @@ import { ApiError } from '@/lib/api';
 import { renderScreen } from '@/test/renderScreen';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/features/auth/api', () => ({ signOut: jest.fn() }));
+jest.mock('@/offline/OutboxProvider', () => ({ ...jest.requireActual('@/offline/OutboxProvider'), useOutbox: () => ({ waiting: 0, rejected: 0, wipe: async () => {} }) }));
 jest.mock('@/features/auth/SessionProvider', () => ({ useSession: jest.fn() }));
 jest.mock('@/features/members/api', () => ({ ...jest.requireActual('@/features/members/api'), fetchMembers: jest.fn() }));
 jest.mock('@/features/household/period', () => ({ ...jest.requireActual('@/features/household/period'), fetchPeriodSettings: jest.fn(), setPeriodRule: jest.fn() }));
@@ -30,6 +33,23 @@ beforeEach(() => {
   jest.mocked(fetchCategories).mockResolvedValue([{ id: 'c1', name: 'Comida' }]);
   jest.mocked(setPeriodRule).mockResolvedValue();
   jest.mocked(saveCategory).mockResolvedValue('nueva');
+});
+
+test('la configuración se ve en dos grupos', async () => {
+  await renderScreen(Configuracion);
+  expect(await screen.findByRole('header', { name: es.settings.account })).toBeTruthy();
+  expect(screen.getByRole('header', { name: es.settings.household })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: es.split.title })).toBeTruthy();
+  expect(screen.getByRole('button', { name: es.leave.title })).toBeTruthy();
+});
+
+test('un miembro común no ve lo que es de quien administra', async () => {
+  asRole('member');
+  await renderScreen(Configuracion);
+  expect(await screen.findByRole('button', { name: es.members.title })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: es.split.title })).toBeNull();
+  expect(screen.queryByRole('button', { name: es.invitations.title })).toBeNull();
+  expect(screen.queryByRole('button', { name: es.settings.period })).toBeNull();
 });
 
 test('antes de guardar muestra el empalme', async () => {

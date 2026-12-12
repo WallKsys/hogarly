@@ -10,7 +10,7 @@ import { ResourceList } from '@/features/members/ResourceList';
 import { useMembers } from '@/features/members/useMembers';
 import { es } from '@/i18n/es';
 import { errorText } from '@/lib/api';
-import { Button, CheckRow, ErrorText, Field, Help, Label, Screen } from '@/ui/controls';
+import { Button, CheckRow, ErrorText, Field, Group, Help, Screen } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 
 function useLeave() {
@@ -68,8 +68,7 @@ function Leave({ household, me }: { household: Household; me: Member }) {
       <Help>{es.leave.help}</Help>
       {needsSuccessor && others.length === 1 && <Help>{es.leave.willAdminister(others[0]?.name ?? '')}</Help>}
       {needsSuccessor && others.length > 1 && (
-        <>
-          <Label>{es.leave.chooseAdmins}</Label>
+        <Group title={es.leave.chooseAdmins}>
           {others.map((m) => (
             <CheckRow
               key={m.id}
@@ -78,7 +77,7 @@ function Leave({ household, me }: { household: Household; me: Member }) {
               onToggle={() => setChosen((c) => (c.includes(m.id) ? c.filter((id) => id !== m.id) : [...c, m.id]))}
             />
           ))}
-        </>
+        </Group>
       )}
       <ResourceList resources={resources.data} />
       {share.view}

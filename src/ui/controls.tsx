@@ -197,13 +197,14 @@ export function Row({ action, name, onPress, ...content }: RowContent & { action
 export function CheckRow({ label, checked, onToggle }: { label: string; checked: boolean; onToggle: () => void }) {
   const styles = useStyles();
   const { colors } = useTheme();
+  const rowStyle = useRowStyle();
   return (
     <Pressable
       accessibilityRole="checkbox"
       accessibilityLabel={label}
       accessibilityState={{ checked }}
       onPress={onToggle}
-      style={styles.row}
+      style={rowStyle}
     >
       <Text style={[styles.rowLabel, styles.fill]}>{label}</Text>
       <Icon name={checked ? 'checkbox-marked' : 'checkbox-blank-outline'} size={24} color={checked ? colors.accent : colors.muted} />

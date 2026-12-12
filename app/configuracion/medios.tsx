@@ -1,15 +1,19 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
+import { methodKind } from '@/domain/methodKind';
 import { canManage } from '@/domain/permissions';
 import { useSession } from '@/features/auth/SessionProvider';
 import { useMembers } from '@/features/members/useMembers';
 import { fetchMethods, methodsKey, type Method } from '@/features/payment-methods/api';
 import { es } from '@/i18n/es';
-import { Help, InfoRow, LinkButton, Row, Screen } from '@/ui/controls';
+import { Circle, Group, Help, InfoRow, LinkButton, Row, Screen } from '@/ui/controls';
+import { Icon } from '@/ui/Icon';
 import { QueryStatus } from '@/ui/QueryStatus';
+import { useTheme } from '@/ui/theme';
 
 export default function MethodsScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
   const { userId } = useSession();
   const { query, me, isAdmin } = useMembers();
   const methods = useQuery({ queryKey: methodsKey(userId), queryFn: fetchMethods });
@@ -22,14 +26,21 @@ export default function MethodsScreen() {
     const mine = method.cards.filter((c) => c.holderId === me.id).map((c) => c.label ?? es.methods.unnamedCard);
     return mine.length > 0 ? `${payer(method.payerId)} · ${es.methods.yourCards(mine)}` : payer(method.payerId);
   };
+  const mark = (method: Method) => (
+    <Circle><Icon name={methodKind(method) === 'cash' ? 'cash' : 'credit-card-outline'} color={colors.accent} /></Circle>
+  );
   return (
     <Screen back title={es.methods.title}>
-      {methods.data.map((method) =>
-        canManage(method.payerId, me, members) ? (
-          <Row key={method.id} label={method.name} detail={detail(method)} onPress={() => router.push(`/configuracion/medio/${method.id}`)} />
-        ) : (
-          <InfoRow key={method.id} label={method.name} detail={detail(method)} />
-        ),
+      {methods.data.length > 0 && (
+        <Group>
+          {methods.data.map((method) =>
+            canManage(method.payerId, me, members) ? (
+              <Row key={method.id} label={method.name} detail={detail(method)} leading={mark(method)} onPress={() => router.push(`/configuracion/medio/${method.id}`)} />
+            ) : (
+              <InfoRow key={method.id} label={method.name} detail={detail(method)} leading={mark(method)} />
+            ),
+          )}
+        </Group>
       )}
       {!isAdmin && <Help>{es.methods.ownOnly}</Help>}
       <LinkButton label={es.methods.add} onPress={() => router.push('/configuracion/medio/nuevo')} />
