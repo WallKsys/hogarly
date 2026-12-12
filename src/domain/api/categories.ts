@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { currencyCode } from './purchases.ts';
 
 const name = z.string().trim().min(1).max(40);
 
@@ -21,6 +22,8 @@ export const categories = {
   setBudget: {
     input: z.strictObject({
       amountMinor: z.int().positive(),
+      /** Sin ella, la que el tope ya tiene (o la del hogar). */
+      currencyCode: currencyCode.optional(),
       thresholds: z.array(z.int().min(1).max(200)).min(1).max(5)
         .refine((t) => new Set(t).size === t.length, 'Umbrales repetidos'),
     }),

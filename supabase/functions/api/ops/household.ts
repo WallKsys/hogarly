@@ -77,8 +77,12 @@ export async function createHousehold(ctx: Ctx, input: In<'createHousehold'>): P
 export async function updateHousehold(ctx: Ctx, input: In<'updateHousehold'>): Promise<null> {
   const { householdId } = await admin(ctx.tx);
   if (input.timeZone !== undefined) await checkTimeZone(ctx, input.timeZone);
+  const exponent = input.currencyCode === undefined ? undefined : currencyExponent(input.currencyCode);
+  if (input.currencyCode !== undefined && exponent === undefined) throw new DomainError('bad_input');
   const changes = Object.fromEntries(Object.entries({
     name: input.name,
+    currency_code: input.currencyCode,
+    currency_exponent: exponent,
     default_visibility: input.defaultVisibility,
     settlement_enabled: input.settlementEnabled,
     card_counting: input.cardCounting,

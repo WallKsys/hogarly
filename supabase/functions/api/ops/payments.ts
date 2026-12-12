@@ -8,6 +8,7 @@ import type { Ctx } from '../db.ts';
 import { rule } from './access.ts';
 import { me } from './me.ts';
 import { householdMembers } from './members.ts';
+import { checkCurrency } from './purchases.ts';
 import { householdToday } from './statements.ts';
 
 type In<O extends keyof typeof contract> = z.output<(typeof contract)[O]['input']>;
@@ -30,6 +31,7 @@ export async function registerPayment(ctx: Ctx, input: In<'registerPayment'>): P
   await tx`select pg_advisory_xact_lock(hashtextextended(${input.id}, 0))`;
   const [existing] = await find(tx, input.id);
   if (existing) return { paymentId: input.id, version: existing.version, status: existing.status };
+  checkCurrency(input.currencyCode);
 
   const [home] = await tx<{ on: boolean }[]>`select settlement_enabled as on from public.households where id = ${householdId}`;
   if (!home!.on) throw rule('settlement_off');
@@ -42,9 +44,10 @@ export async function registerPayment(ctx: Ctx, input: In<'registerPayment'>): P
   const resolved = status === 'confirmed' ? marks(memberId, input.fromId, input.toId, people) : null;
   await tx`
     insert into public.settlement_payments (id, household_id, from_member_id, to_member_id, amount_minor, paid_on, note, status,
-      created_by_member_id, resolved_by_member_id, resolved_at, resolved_on_behalf, resolved_by_payer)
+      created_by_member_id, resolved_by_member_id, resolved_at, resolved_on_behalf, resolved_by_payer, currency_code)
     values (${input.id}, ${householdId}, ${input.fromId}, ${input.toId}, ${input.amount}, ${input.paidOn}, ${input.note || null}, ${status},
-      ${memberId}, ${resolved && memberId}, ${resolved && ctx.now}, ${resolved?.onBehalf ?? false}, ${resolved?.byPayer ?? false})`;
+      ${memberId}, ${resolved && memberId}, ${resolved && ctx.now}, ${resolved?.onBehalf ?? false}, ${resolved?.byPayer ?? false},
+      ${input.currencyCode ?? null})`;
   return { paymentId: input.id, version: 1, status };
 }
 

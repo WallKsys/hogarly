@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { periodRule } from './household.ts';
-import { split } from './purchases.ts';
+import { currencyCode, split } from './purchases.ts';
 
 const localDate = z.iso.date();
 /** La que se abrió (ediciones a la vez): si alguien lo cambió antes, `stale`. */
@@ -22,6 +22,8 @@ export const recurring = {
       paidById: z.guid().optional(),
       /** En la unidad mínima de la moneda. */
       estimated: z.int().positive(),
+      /** Sin ella, la que ya tiene (o la del hogar). La pendiente la sigue; lo confirmado no cambia. */
+      currencyCode: currencyCode.optional(),
       dateRule: periodRule,
       autoConfirm: z.boolean(),
       split,
@@ -35,7 +37,11 @@ export const recurring = {
    * `amount` por defecto es la estimación; `updateEstimate` la cambia también para las próximas.
    */
   confirmOccurrence: {
-    input: z.strictObject({ occurrenceId: z.guid(), amount: z.int().positive().optional(), updateEstimate: z.boolean().optional() }),
+    input: z.strictObject({
+      occurrenceId: z.guid(), amount: z.int().positive().optional(), updateEstimate: z.boolean().optional(),
+      /** La que se cobró esta vez, si no es la del fijo; el monto va junto y la estimación no se actualiza. */
+      currencyCode: currencyCode.optional(),
+    }).refine((v) => v.currencyCode === undefined || v.amount !== undefined),
     output: z.strictObject({
       purchaseId: z.guid(),
       version,

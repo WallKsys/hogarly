@@ -317,3 +317,24 @@ describe('currentPeriod', () => {
     expect(await failure(call(NOBODY, 'currentPeriod', {}))).toEqual({ key: 'no_household' });
   });
 });
+
+describe('updateHousehold: la moneda predeterminada', () => {
+  const money = async ({ tx }: Ctx) => (await tx`select currency_code::text as code, currency_exponent as exponent from public.households`)[0];
+
+  test('guarda el código y sus decimales, sin tocar el tope ya puesto', async () => {
+    const got = await asMember(ANA, async (ctx) => {
+      await run(ctx, 'setBudget', { amountMinor: 1_000, thresholds: [100] });
+      await run(ctx, 'updateHousehold', { currencyCode: 'CLP' });
+      return { home: await money(ctx), budget: (await ctx.tx`select currency_code::text as c from public.budget_configs`)[0]!.c };
+    });
+    expect(got).toEqual({ home: { code: 'CLP', exponent: 0 }, budget: 'ARS' });
+  });
+
+  test('solo quien administra', async () => {
+    expect(await failure(call(BETO, 'updateHousehold', { currencyCode: 'USD' }))).toEqual({ key: 'no_permission' });
+  });
+
+  test('una moneda que no existe es bad_input', async () => {
+    expect(await failure(call(ANA, 'updateHousehold', { currencyCode: 'XYZ' }))).toEqual({ key: 'bad_input' });
+  });
+});

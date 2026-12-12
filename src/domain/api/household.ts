@@ -39,6 +39,8 @@ export const household = {
   updateHousehold: {
     input: z.strictObject({
       name: name(60).optional(),
+      /** La predeterminada: solo sugiere, no toca lo cargado. */
+      currencyCode: z.string().regex(/^[A-Z]{3}$/).optional(),
       defaultVisibility: z.enum(['open', 'private']).optional(),
       settlementEnabled: z.boolean().optional(),
       cardCounting: z.enum(['purchase_date', 'closing_date', 'due_date']).optional(),

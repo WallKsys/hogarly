@@ -107,3 +107,33 @@ test('el responsable carga y confirma lo que le paga quien tiene a cargo', async
   expect(await call(ANA, 'undoConfirmation', { paymentId: PAY, version: 1 })).toEqual({ version: 2 });
   expect(await call(ANA, 'confirmPayment', { paymentId: PAY, version: 2 })).toEqual({ version: 3 });
 });
+
+describe('monedas', () => {
+  const currency = () => asOwner(async (tx) =>
+    (await tx`select currency_code::text as c from public.settlement_payments where id = ${PAY}`)[0]!.c as string);
+  const byCurrency = (user: string) => asMember(user, async ({ tx }) => (await tx`
+    select currency_code as currency, owed_minor::int as owed from public.my_balances() order by 1`).map((r) => [r.currency, r.owed]), { now: NOW });
+
+  test('sin moneda, el pago nace en la del hogar', async () => {
+    await register(BETO, B, A);
+    expect(await currency()).toBe('ARS');
+  });
+
+  test('un pago en USD confirmado baja solo lo que se debe en USD', async () => {
+    await register(ANA, B, A, { currencyCode: 'USD' });
+    expect(await currency()).toBe('USD');
+    expect(await byCurrency(BETO)).toEqual([['USD', -1000]]);
+  });
+
+  test('editar no cambia la moneda, y mandarla es bad_input', async () => {
+    await register(BETO, B, A, { currencyCode: 'USD' });
+    await expect(call(BETO, 'updatePayment', { paymentId: PAY, version: 1, amount: 1500, paidOn: TODAY, currencyCode: 'ARS' }))
+      .rejects.toMatchObject({ key: 'bad_input' });
+    await call(BETO, 'updatePayment', { paymentId: PAY, version: 1, amount: 1500, paidOn: TODAY });
+    expect(await currency()).toBe('USD');
+  });
+
+  test('una moneda que no existe es bad_input', async () => {
+    await expect(register(BETO, B, A, { currencyCode: 'XYZ' })).rejects.toMatchObject({ key: 'bad_input' });
+  });
+});
