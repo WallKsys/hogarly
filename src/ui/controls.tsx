@@ -12,12 +12,14 @@ type ScreenProps = {
   back?: boolean;
   /** El bloque de color (`Hero`): va a todo el ancho y el contenido lo monta. */
   hero?: ReactNode;
+  /** Lo que queda fijo abajo, a la vista con el teclado abierto. */
+  footer?: ReactNode;
   children?: ReactNode;
 };
 
 const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
-export function Screen({ title, back = false, hero, children }: ScreenProps) {
+export function Screen({ title, back = false, hero, footer, children }: ScreenProps) {
   const styles = useStyles();
   const { colors } = useTheme();
   return (
@@ -41,6 +43,7 @@ export function Screen({ title, back = false, hero, children }: ScreenProps) {
             </>
           )}
         </ScrollView>
+        {footer && <View style={styles.footer}>{footer}</View>}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -213,7 +216,105 @@ export function Chips<T extends string | number>({ label, options, value, onChan
   );
 }
 
+type Option<T> = { value: T; label: string };
+
+/** Dos opciones excluyentes, partidas a lo ancho. */
+export function Segmented<T extends string>({ label, options, value, onChange }: {
+  label: string;
+  options: readonly Option<T>[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  const styles = useStyles();
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.segmented}>
+      {options.map((option) => {
+        const selected = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: selected }}
+            onPress={() => onChange(option.value)}
+            style={[styles.segment, selected && styles.chipSelected]}
+          >
+            <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{option.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Opciones una debajo de otra, para las hojas. */
+export function ChoiceList<T extends string>({ label, options, value, onChange }: {
+  label: string;
+  options: readonly Option<T>[];
+  value: T | null;
+  onChange: (value: T) => void;
+}) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.choices}>
+      {options.map((option) => {
+        const selected = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            accessibilityRole="radio"
+            accessibilityLabel={option.label}
+            accessibilityState={{ checked: selected }}
+            onPress={() => onChange(option.value)}
+            style={styles.row}
+          >
+            <Text style={[styles.rowLabel, styles.fill]}>{option.label}</Text>
+            <Icon name={selected ? 'radiobox-marked' : 'radiobox-blank'} color={selected ? colors.accent : colors.muted} />
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** El monto, grande, con la moneda al lado. */
+export function AmountField({ label, value, onChangeText, currency, error }: {
+  label: string;
+  value: string;
+  onChangeText: (value: string) => void;
+  currency: string;
+  error?: string;
+}) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  return (
+    <View style={styles.field}>
+      <Label>{label}</Label>
+      <View style={styles.amountBox}>
+        <Text style={styles.currency}>{currency}</Text>
+        <TextInput
+          accessibilityLabel={label}
+          keyboardType="decimal-pad"
+          onChangeText={onChangeText}
+          placeholder="0"
+          placeholderTextColor={colors.muted}
+          style={styles.amount}
+          value={value}
+        />
+      </View>
+      <ErrorText>{error}</ErrorText>
+    </View>
+  );
+}
+
 const useStyles = makeStyles((c) => ({
+  footer: { paddingHorizontal: 16, paddingVertical: 10, backgroundColor: c.bg, borderTopWidth: 1, borderTopColor: c.line },
+  segmented: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 18, backgroundColor: c.card },
+  segment: { flex: 1, minHeight: 48, paddingHorizontal: 10, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  choices: { gap: 8 },
+  amountBox: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 18, borderWidth: 1, borderColor: c.line, backgroundColor: c.card, paddingHorizontal: 14 },
+  currency: { fontSize: 18, fontWeight: '700', color: c.muted },
+  amount: { flex: 1, minHeight: 72, fontSize: 48, fontVariant: ['tabular-nums'], textAlign: 'right', color: c.text },
   safe: { flex: 1, backgroundColor: c.bg },
   safeHero: { backgroundColor: c.hero },
   fill: { flex: 1 },

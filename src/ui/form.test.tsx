@@ -1,0 +1,90 @@
+import { fireEvent, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
+import { es } from '@/i18n/es';
+import { openRow } from '@/test/form';
+import { renderScreen } from '@/test/renderScreen';
+import { AmountField, Button, ChoiceList, Screen, Segmented } from '@/ui/controls';
+import { Sheet, SheetRow } from '@/ui/Sheet';
+
+jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+
+const styleOf = (element: { props: { style?: unknown } }) => StyleSheet.flatten(element.props.style as never) as Record<string, unknown>;
+const OPTIONS = [{ value: 'a', label: 'Una' }, { value: 'b', label: 'Otra' }] as const;
+const Row = ({ error }: { error?: string }) => (
+  <Screen>
+    <SheetRow label="Pagó" value="Ana" error={error}>
+      {(close) => <Button label="Elegir a Beto" onPress={close} />}
+    </SheetRow>
+  </Screen>
+);
+
+test('la fila muestra su valor y abre la hoja', async () => {
+  await renderScreen(() => <Row />);
+  expect(screen.getByRole('button', { name: 'Pagó: Ana' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Elegir a Beto' })).toBeNull();
+  await openRow('Pagó');
+  expect(screen.getByRole('button', { name: 'Elegir a Beto' })).toBeTruthy();
+});
+
+test('la hoja se cierra con Cerrar y desde adentro', async () => {
+  await renderScreen(() => <Row />);
+  await openRow('Pagó');
+  await fireEvent.press(screen.getByRole('button', { name: es.nav.close }));
+  expect(screen.queryByRole('button', { name: 'Elegir a Beto' })).toBeNull();
+  await openRow('Pagó');
+  await fireEvent.press(screen.getByRole('button', { name: 'Elegir a Beto' }));
+  expect(screen.queryByRole('button', { name: 'Elegir a Beto' })).toBeNull();
+});
+
+test('el botón atrás del celular cierra la hoja', async () => {
+  const onClose = jest.fn();
+  await renderScreen(() => <Sheet title="T" visible onClose={onClose}><Button label="x" onPress={() => {}} /></Sheet>);
+  await fireEvent(screen.getByTestId('hoja'), 'requestClose');
+  expect(onClose).toHaveBeenCalled();
+});
+
+test('el error de la fila se lee sin abrirla', async () => {
+  await renderScreen(() => <Row error="Elegí una persona." />);
+  expect(screen.getByRole('alert')).toHaveTextContent('Elegí una persona.');
+});
+
+test('el valor de una fila baja de renglón con letra grande', async () => {
+  await renderScreen(() => <Row />);
+  const style = styleOf(screen.getByRole('button', { name: 'Pagó: Ana' }));
+  expect(style.flexWrap).toBe('wrap');
+  expect(style.height).toBeUndefined();
+});
+
+test('el selector partido y la lista marcan una sola', async () => {
+  const onChange = jest.fn();
+  await renderScreen(() => (
+    <Screen>
+      <Segmented label="Qué" options={OPTIONS} value="a" onChange={onChange} />
+      <ChoiceList label="Cuál" options={[{ value: 'c', label: 'Ce' }, { value: 'd', label: 'De' }]} value="d" onChange={onChange} />
+    </Screen>
+  ));
+  expect(screen.getByRole('radio', { name: 'Una' })).toBeChecked();
+  expect(screen.getByRole('radio', { name: 'Otra' })).not.toBeChecked();
+  expect(screen.getByRole('radio', { name: 'De' })).toBeChecked();
+  await fireEvent.press(screen.getByRole('radio', { name: 'Otra' }));
+  expect(onChange).toHaveBeenCalledWith('b');
+});
+
+test('el monto grande usa cifras de ancho fijo y muestra la moneda', async () => {
+  await renderScreen(() => <Screen><AmountField label="Monto" value="10" onChangeText={() => {}} currency="ARS" /></Screen>);
+  const style = styleOf(screen.getByLabelText('Monto'));
+  expect(style.fontSize).toBe(48);
+  expect(style.fontVariant).toEqual(['tabular-nums']);
+  expect(screen.getByText('ARS')).toBeTruthy();
+});
+
+test('el pie queda fuera de lo que se desplaza', async () => {
+  await renderScreen(() => <Screen back title="X" footer={<Button label="Guardar" onPress={() => {}} />}><Button label="Adentro" onPress={() => {}} /></Screen>);
+  const scrolled = (name: string) => {
+    let node: ReturnType<typeof screen.getByRole> | null = screen.getByRole('button', { name });
+    while (node && node.type !== 'RCTScrollView') node = node.parent;
+    return node !== null;
+  };
+  expect(scrolled('Adentro')).toBe(true);
+  expect(scrolled('Guardar')).toBe(false);
+});

@@ -299,6 +299,7 @@ export const es = {
   nav: {
     back: 'Atrás',
     load: 'Cargar',
+    close: 'Cerrar',
   },
   home: {
     administers: 'Administrás este hogar.',
