@@ -79,6 +79,8 @@ $$, array[
   'transaction_shares INSERT amount_minor,household_id,member_id,transaction_id',
   'recurring_expenses INSERT auto_confirm,card_id,category_id,concept,created_by_member_id,date_rule,ends_on,estimated_minor,household_id,id,paid_by_member_id,payment_method_id,scope,split_basis,starts_on,visibility',
   'recurring_expenses UPDATE auto_confirm,card_id,category_id,concept,date_rule,ends_on,estimated_minor,paid_by_member_id,payment_method_id,scope,split_basis,starts_on,visibility',
+  'settlement_payments INSERT amount_minor,created_by_member_id,from_member_id,household_id,id,note,paid_on,resolved_at,resolved_by_member_id,resolved_by_payer,resolved_on_behalf,status,to_member_id',
+  'settlement_payments UPDATE amount_minor,note,paid_on,rejection_note,resolved_at,resolved_by_member_id,resolved_by_payer,resolved_on_behalf,status',
   'recurring_shares INSERT household_id,member_id,recurring_id,weight',
   'recurring_occurrences INSERT cycle_id,estimated_minor,expected_on,household_id,id,recurring_id',
   'recurring_occurrences UPDATE estimated_minor,expected_on,status,transaction_id',
@@ -159,6 +161,8 @@ $$, array[
   'recurring_expenses.recurring_read SELECT authenticated',
   'recurring_shares.recurring_shares_read SELECT authenticated',
   'recurring_occurrences.occurrences_read SELECT authenticated',
+  'settlement_payments.payments_api_insert INSERT hogarly_api',
+  'settlement_payments.payments_api_update UPDATE hogarly_api',
   'settlement_payments.payments_read SELECT authenticated',
   'messages.household_listens SELECT authenticated'],
   'las políticas son exactamente estas');
@@ -179,6 +183,8 @@ $$, array[
   'public.balance_breakdown(p_member uuid, p_other uuid) app,api',
   'public.household_transfers() app,api',
   'public.my_balances(p_member uuid) app,api',
+  'private.needs_third_party(p_from uuid, p_to uuid) app,api',
+  'private.no_future_payment() nadie',
   'public.preview_invitation() app,api',
   -- Ayudantes de RLS
   'private.my_member_id() app,api',
