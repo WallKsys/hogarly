@@ -218,14 +218,16 @@ Qué cambia: una **compra** cargada sin señal queda guardada en el celular y se
 
 | # | Qué hacer | Qué tiene que pasar | Resultado |
 |---|---|---|---|
-| 1 | A: modo avión; Gastos → "+" → un gasto común en efectivo | Dice "Guardado en el celular. Se envía solo cuando haya señal."; en Gastos e Inicio aparece "1 gasto esperando señal" | Pendiente |
-| 2 | A: sacar el modo avión y esperar hasta un minuto (o abrir "Sin enviar" → "Enviar ahora") | El aviso desaparece y el gasto aparece **una sola vez** en Movimientos | Pendiente |
-| 3 | A: modo avión; cargar dos gastos (uno en cuotas con tarjeta); volver la señal | Llegan en el orden en que se cargaron; las cuotas, con su "Cuenta en …" | Pendiente |
-| 4 | A: modo avión; "Reintegro" → un monto → Guardar | Avisa que los reintegros necesitan conexión y no queda nada en "Sin enviar" | Pendiente |
-| 5 | A: modo avión; cerrar la app del todo (sacarla de recientes) y abrirla | Entra, y el formulario de gasto tiene medios y categorías; cargar uno lo deja guardado | Pendiente |
-| 6 | A: abrir la app un día y, al otro, abrirla sin señal; cargar un gasto con "Hoy" | La fecha "Hoy" es la de ese día, no la del día anterior | Pendiente |
-| 7 | B: archivar un medio; mientras tanto A (sin señal) carga un gasto con ese medio; volver la señal | El gasto de A llega igual | Pendiente |
-| 8 | A: poner el reloj del celular un día adelante; sin señal cargar un gasto con "Hoy"; volver el reloj y la señal | Queda en "Sin enviar" con "La fecha no puede ser futura."; "Descartar" pregunta y lo saca | Pendiente |
-| 9 | A: con un gasto esperando, Configuración → "Cerrar sesión" | Pregunta ("Tenés 1 gasto sin enviar…"); "Volver" no cierra; confirmar cierra y, al volver a entrar, no queda nada sin enviar | Pendiente |
-| 10 | A cierra sesión y entra B en el mismo celular (con un gasto de A esperando antes de cerrar) | B no ve ni envía nada de A | Pendiente |
-| 11 | Los dos celulares con señal: A carga un gasto | B lo ve sin salir de la pantalla; no se duplica | Pendiente |
+| 1 | A: modo avión; Gastos → "+" → un gasto común en efectivo | Dice "Guardado en el celular. Se envía solo cuando haya señal."; en Gastos e Inicio aparece "1 gasto esperando señal" | Pasó |
+| 2 | A: sacar el modo avión y esperar hasta un minuto (o abrir "Sin enviar" → "Enviar ahora") | El aviso desaparece y el gasto aparece **una sola vez** en Movimientos | Pasó |
+| 3 | A: modo avión; cargar dos gastos (uno en cuotas con tarjeta); volver la señal | Llegan en el orden en que se cargaron; las cuotas, con su "Cuenta en …" | Pasó |
+| 4 | A: modo avión; "Reintegro" → un monto → Guardar | Avisa que los reintegros necesitan conexión y no queda nada en "Sin enviar" | Pasó |
+| 5 | A: modo avión; cerrar la app del todo (sacarla de recientes) y abrirla | Entra, y el formulario de gasto tiene medios y categorías; cargar uno lo deja guardado | Pasó |
+| 6 | A: abrir la app un día y, al otro, abrirla sin señal; cargar un gasto con "Hoy" | La fecha "Hoy" es la de ese día, no la del día anterior | Pasó |
+| 7 | B: archivar un medio; mientras tanto A (sin señal) carga un gasto con ese medio; volver la señal | El gasto de A llega igual | Pasó |
+| 8 | A: poner el reloj del celular un día adelante; sin señal cargar un gasto con "Hoy"; volver el reloj y la señal | Queda en "Sin enviar" con "La fecha no puede ser futura."; "Descartar" pregunta y lo saca | Pasó |
+| 9 | A: con un gasto esperando, Configuración → "Cerrar sesión" | Pregunta ("Tenés 1 gasto sin enviar…"); "Volver" no cierra; confirmar cierra y, al volver a entrar, no queda nada sin enviar | Pasó |
+| 10 | A cierra sesión y entra B en el mismo celular (con un gasto de A esperando antes de cerrar) | B no ve ni envía nada de A | Pasó |
+| 11 | Los dos celulares con señal: A carga un gasto | B lo ve sin salir de la pantalla; no se duplica | Pasó |
+
+Hecha el 2026-12-12 en los celulares, contra el remoto, con `api` vuelta a subir (sin migración). Pasaron las 11 pruebas.
