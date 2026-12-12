@@ -32,7 +32,7 @@ const cash: Method = {
 const visa: Method = { ...cash, id: 'visa', name: 'Visa', payerId: 'ana' };
 const alquiler: Recurring = {
   id: 'r1', concept: 'Alquiler', categoryId: 'casa', categoryName: 'Casa', methodId: 'cash', methodName: 'Efectivo', cardId: null, paidById: 'ana',
-  createdById: 'ana', estimatedMinor: 100000, dateRule: { kind: 'day_of_month', day: 10 }, autoConfirm: false, splitBasis: null,
+  createdById: 'ana', estimatedMinor: 100000, currencyCode: 'ARS', dateRule: { kind: 'day_of_month', day: 10 }, autoConfirm: false, splitBasis: null,
   scope: 'common', visibility: 'open', startsOn: '2026-11-01', endsOn: null, version: 3, shares: [],
 };
 
@@ -146,6 +146,14 @@ describe('el detalle: editar y terminar', () => {
     expect(screen.getByText('50 %')).toBeTruthy();
     expect(screen.getAllByText('25 %')).toHaveLength(2);
     expect(screen.getByText(beto.name)).toBeTruthy();
+  });
+
+  test('un fijo en otra moneda se muestra y se edita en la suya', async () => {
+    jest.mocked(fetchRecurring).mockResolvedValue([{ ...alquiler, currencyCode: 'USD' }]);
+    await open();
+    expect(await screen.findByText(/USD 1.000,00/)).toBeTruthy();
+    await press(es.recurring.edit);
+    expect(await screen.findByText('USD')).toBeTruthy();
   });
 
   test('editar precarga, y guarda con la versión abierta y el reparto de siempre', async () => {

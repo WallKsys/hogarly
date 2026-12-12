@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { currencyCode } from './purchases.ts';
 
 const localDate = z.iso.date();
 /** La que se abrió (ediciones a la vez): si alguien lo cambió antes, `stale`. */
@@ -15,7 +16,11 @@ export const payments = {
    * confirmado. Reenviar el mismo id devuelve lo guardado.
    */
   registerPayment: {
-    input: z.strictObject({ id: z.guid(), fromId: z.guid(), toId: z.guid(), amount, paidOn: localDate, note: note.optional() })
+    input: z.strictObject({
+      id: z.guid(), fromId: z.guid(), toId: z.guid(), amount, paidOn: localDate, note: note.optional(),
+      /** La deuda que salda; sin ella, la del hogar. No se edita: se cancela y se vuelve a registrar. */
+      currencyCode: currencyCode.optional(),
+    })
       .refine((v) => v.fromId !== v.toId),
     output: z.strictObject({ paymentId: z.guid(), version, status: z.enum(['pending', 'confirmed', 'rejected', 'cancelled']) }),
   },

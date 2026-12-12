@@ -14,7 +14,7 @@ import { rule } from './access.ts';
 import { ensureCycleForDate } from './cycles.ts';
 import { me } from './me.ts';
 import { householdMembers } from './members.ts';
-import { createPurchase, methodOf, planSplit, savedResult } from './purchases.ts';
+import { checkCurrency, createPurchase, methodOf, planSplit, savedResult } from './purchases.ts';
 import { householdToday } from './statements.ts';
 
 type Tx = Ctx['tx'];
@@ -36,6 +36,7 @@ export async function saveRecurring(ctx: Ctx, input: In<'saveRecurring'>): Promi
     select version, scope::text as scope, created_by_member_id as "createdBy", starts_on::text as "startsOn", date_rule as "dateRule"
       from public.recurring_expenses where id = ${input.id} for update`;
   if (input.version === undefined && existing) return { recurringId: input.id, version: existing.version };
+  checkCurrency(input.currencyCode);
   const all = await householdMembers(tx, householdId);
   if (input.version !== undefined) {
     if (!existing) throw new DomainError('not_found');
@@ -76,15 +77,16 @@ export async function saveRecurring(ctx: Ctx, input: In<'saveRecurring'>): Promi
 
   if (existing === undefined) {
     await tx`insert into public.recurring_expenses (id, household_id, concept, category_id, payment_method_id, card_id, paid_by_member_id,
-               estimated_minor, date_rule, auto_confirm, split_basis, scope, visibility, starts_on, ends_on, created_by_member_id)
+               estimated_minor, date_rule, auto_confirm, split_basis, scope, visibility, starts_on, ends_on, created_by_member_id, currency_code)
              values (${input.id}, ${householdId}, ${input.concept}, ${input.categoryId}, ${method.id}, ${input.cardId ?? null}, ${paidById},
                ${input.estimated}, ${tx.json(input.dateRule)}, ${input.autoConfirm}, ${basis}, ${plan.scope}, ${plan.visibility},
-               ${input.startsOn}, ${input.endsOn ?? null}, ${memberId})`;
+               ${input.startsOn}, ${input.endsOn ?? null}, ${memberId}, ${input.currencyCode ?? null})`;
   } else {
     await tx`update public.recurring_expenses set concept = ${input.concept}, category_id = ${input.categoryId}, payment_method_id = ${method.id},
                card_id = ${input.cardId ?? null}, paid_by_member_id = ${paidById}, estimated_minor = ${input.estimated},
                date_rule = ${tx.json(input.dateRule)}, auto_confirm = ${input.autoConfirm}, split_basis = ${basis}, scope = ${plan.scope},
-               visibility = ${plan.visibility}, starts_on = ${input.startsOn}, ends_on = ${input.endsOn ?? null}
+               visibility = ${plan.visibility}, starts_on = ${input.startsOn}, ends_on = ${input.endsOn ?? null},
+               currency_code = coalesce(${input.currencyCode ?? null}, currency_code)
              where id = ${input.id}`;
     await tx`delete from public.recurring_shares where recurring_id = ${input.id}`;
     await refreshPending(tx, input, sameRule(existing.dateRule, input.dateRule));
@@ -116,6 +118,7 @@ async function refreshPending(tx: Tx, input: In<'saveRecurring'>, sameDates: boo
 type OccurrenceRow = {
   id: string; recurringId: string; status: 'pending' | 'confirmed' | 'skipped'; expectedOn: string; estimated: number;
   concept: string; categoryId: string; methodId: string; cardId: string | null; paidById: string; scope: 'common' | 'partial' | 'personal';
+  currency: string;
   basis: 'equal' | 'percentage' | null; createdBy: string; autoConfirm: boolean;
 };
 
@@ -125,7 +128,7 @@ async function openOccurrence(tx: Tx, occurrenceId: string): Promise<OccurrenceR
     select o.id, o.recurring_id as "recurringId", o.status::text as status, o.expected_on::text as "expectedOn",
            o.estimated_minor::float8 as estimated, r.concept, r.category_id as "categoryId", r.payment_method_id as "methodId",
            r.card_id as "cardId", r.paid_by_member_id as "paidById", r.scope::text as scope, r.split_basis::text as basis,
-           r.created_by_member_id as "createdBy", r.auto_confirm as "autoConfirm"
+           r.created_by_member_id as "createdBy", r.auto_confirm as "autoConfirm", r.currency_code::text as currency
       from public.recurring_occurrences o join public.recurring_expenses r on r.id = o.recurring_id
      where o.id = ${occurrenceId} for update of o`;
   if (!row) throw new DomainError('not_found');
@@ -148,7 +151,9 @@ async function splitOf(tx: Tx, occurrence: OccurrenceRow): Promise<In<'createPur
  * Manual: `quien llama` debe poder editar el fijo. Automática: la pidió quien armó el fijo.
  */
 export async function confirmOne(
-  ctx: Ctx, occurrenceId: string, { amount, updateEstimate }: { amount?: number | undefined; updateEstimate?: boolean | undefined }, { auto }: { auto: boolean },
+  ctx: Ctx, occurrenceId: string,
+  { amount, updateEstimate, currencyCode }: { amount?: number | undefined; updateEstimate?: boolean | undefined; currencyCode?: string | undefined },
+  { auto }: { auto: boolean },
 ): Promise<Out<'confirmOccurrence'>> {
   const { tx } = ctx;
   const { householdId, memberId } = await me(tx);
@@ -157,13 +162,16 @@ export async function confirmOne(
   if (occurrence.status === 'confirmed') return (await savedResult(tx, occurrenceId))!;
   if (occurrence.status === 'skipped') throw rule('occurrence_done');
   if (!auto) await mustEditRecurring(tx, householdId, memberId, occurrence);
+  // Otra moneda vale solo para esta vez: la estimación del fijo está en la suya.
+  const currency = currencyCode ?? occurrence.currency;
+  if (updateEstimate === true && currency !== occurrence.currency) throw new DomainError('bad_input');
 
   const today = await householdToday(ctx, householdId);
   const minor = amount ?? occurrence.estimated;
   const done = await createPurchase(ctx, {
     id: occurrenceId, purchasedOn: occurrence.expectedOn <= today ? occurrence.expectedOn : today, methodId: occurrence.methodId,
     cardId: occurrence.cardId, categoryId: occurrence.categoryId, concept: occurrence.concept, paidById: occurrence.paidById,
-    amount: { kind: 'total', minor }, split: await splitOf(tx, occurrence),
+    amount: { kind: 'total', minor }, currencyCode: currency, split: await splitOf(tx, occurrence),
   });
   const [created] = await tx<{ id: string }[]>`select id from public.transactions where purchase_id = ${occurrenceId} limit 1`;
   await tx`update public.recurring_occurrences set status = 'confirmed', transaction_id = ${created!.id} where id = ${occurrenceId}`;

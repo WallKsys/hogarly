@@ -53,3 +53,21 @@ test.each([
 ])('%s es bad_input', async (_what, input) => {
   expect(await failure(call(ANA, input))).toEqual({ key: 'bad_input' });
 });
+
+const currency = async ({ tx }: Ctx) => (await tx`select currency_code::text as c from public.budget_configs`)[0]!.c as string;
+
+test('el tope nace en la moneda del hogar; guardarlo sin moneda conserva la suya y con moneda la cambia', async () => {
+  const got = await asMember(ANA, async (ctx) => {
+    await run(ctx, { amountMinor: 1_000, thresholds: [100] });
+    const born = await currency(ctx);
+    await run(ctx, { amountMinor: 1_000, thresholds: [100], currencyCode: 'USD' });
+    const changed = await currency(ctx);
+    await run(ctx, { amountMinor: 2_000, thresholds: [100] });
+    return [born, changed, await currency(ctx)];
+  });
+  expect(got).toEqual(['ARS', 'USD', 'USD']);
+});
+
+test('un tope en una moneda que no existe es bad_input', async () => {
+  expect(await failure(call(ANA, { amountMinor: 1_000, thresholds: [100], currencyCode: 'XYZ' }))).toEqual({ key: 'bad_input' });
+});

@@ -43,8 +43,6 @@ export function RecurringList() {
   if (!info.data || !recurring.data || !members.data || !pendingQuery.data) {
     return <QueryStatus query={[info, recurring, members, pendingQuery].find((q) => !q.data) ?? info} />;
   }
-  const { currencyCode, exponent } = info.data;
-  const money = (minor: number) => formatMoney(minor, currencyCode, exponent);
   const byId = new Map(recurring.data.map((r) => [r.id, r]));
   const mine = (r: Recurring) => {
     const author = members.data.members.find((m) => m.id === r.createdById);
@@ -68,7 +66,7 @@ export function RecurringList() {
         return (
           <Card key={o.id}>
             <Row
-              label={fijo.concept} detail={`${es.recurring.expected} ${formatDate(o.expectedOn)}`} amount={money(o.estimatedMinor)}
+              label={fijo.concept} detail={`${es.recurring.expected} ${formatDate(o.expectedOn)}`} amount={formatMoney(o.estimatedMinor, fijo.currencyCode)}
               leading={mark(fijo)} onPress={() => router.push(`/fijo/${fijo.id}`)}
             />
             <PendingActions
@@ -87,7 +85,7 @@ export function RecurringList() {
             const status = o.status === 'confirmed' ? es.recurring.confirmed : es.recurring.skipped;
             return (
               <Row
-                key={o.id} label={fijo.concept} detail={status} amount={money(o.estimatedMinor)} leading={mark(fijo)}
+                key={o.id} label={fijo.concept} detail={status} amount={formatMoney(o.estimatedMinor, fijo.currencyCode)} leading={mark(fijo)}
                 onPress={() => router.push(`/fijo/${fijo.id}`)}
               />
             );
@@ -101,7 +99,7 @@ export function RecurringList() {
         <Group title={es.recurring.all}>
           {recurring.data.map((r) => (
             <Row
-              key={r.id} label={r.concept} onPress={() => router.push(`/fijo/${r.id}`)} amount={money(r.estimatedMinor)} leading={mark(r)}
+              key={r.id} label={r.concept} onPress={() => router.push(`/fijo/${r.id}`)} amount={formatMoney(r.estimatedMinor, r.currencyCode)} leading={mark(r)}
               detail={[ruleText(r.dateRule), r.autoConfirm ? es.recurring.auto : null, r.visibility === 'private' ? es.recurring.private : null]
                 .filter(Boolean).join(' · ')}
             />

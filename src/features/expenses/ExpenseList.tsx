@@ -36,7 +36,6 @@ export function ExpenseList() {
   if (!info.data || !cycles.data) return <QueryStatus query={info.data ? cycles : info} />;
   if (!cycle) return <Empty>{es.expenses.empty}</Empty>;
   const index = list.indexOf(cycle);
-  const { currencyCode, exponent } = info.data;
   const categoryOf = (e: Expense) => categories.data?.find((c) => c.id === e.categoryId) ?? { name: e.categoryName };
   const row = (e: Expense) => {
     const detail = [
@@ -46,7 +45,7 @@ export function ExpenseList() {
     ].filter(Boolean).join(' · ');
     return (
       <Row
-        key={e.id} label={e.concept ?? e.categoryName} detail={detail} amount={formatMoney(e.amountMinor, currencyCode, exponent)}
+        key={e.id} label={e.concept ?? e.categoryName} detail={detail} amount={formatMoney(e.amountMinor, e.currencyCode)}
         leading={<Circle><CategoryMark category={categoryOf(e)} color={colors.accent} /></Circle>}
         onPress={() => router.push(`/gasto/${e.purchaseId}`)}
       />

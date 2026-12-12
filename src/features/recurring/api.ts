@@ -19,6 +19,7 @@ export type Recurring = {
   paidById: string;
   createdById: string;
   estimatedMinor: number;
+  currencyCode: string;
   dateRule: DateRule;
   autoConfirm: boolean;
   /** `null`: sigue la regla vigente del hogar (sin partes propias). */
@@ -46,7 +47,7 @@ export const recurringKey = (userId: string | null) => ['recurring', userId] as 
 export const occurrenceKey = (userId: string | null, id: string | null) => ['occurrences', userId, 'one', id] as const;
 export const occurrencesKey = (userId: string | null, cycleId: string | null) => ['occurrences', userId, cycleId] as const;
 
-const COLUMNS = 'id, concept, category_id, payment_method_id, card_id, paid_by_member_id, created_by_member_id, estimated_minor, date_rule, '
+const COLUMNS = 'id, concept, category_id, payment_method_id, card_id, paid_by_member_id, created_by_member_id, estimated_minor, currency_code, date_rule, '
   + 'auto_confirm, split_basis, scope, visibility, starts_on, ends_on, version, recurring_shares(member_id, weight)';
 
 /** Los fijos que ve quien llama (la RLS decide), con nombres, del más viejo al más nuevo. */
@@ -70,6 +71,7 @@ export async function fetchRecurring(): Promise<Recurring[]> {
     paidById: r.paid_by_member_id,
     createdById: r.created_by_member_id,
     estimatedMinor: r.estimated_minor,
+    currencyCode: r.currency_code,
     dateRule: r.date_rule,
     autoConfirm: r.auto_confirm,
     splitBasis: r.split_basis,
@@ -84,7 +86,7 @@ export async function fetchRecurring(): Promise<Recurring[]> {
 
 type RecurringRow = {
   id: string; concept: string; category_id: string; payment_method_id: string; card_id: string | null; paid_by_member_id: string; created_by_member_id: string;
-  estimated_minor: number; date_rule: DateRule; auto_confirm: boolean; split_basis: 'equal' | 'percentage' | null; scope: Scope; visibility: Visibility; starts_on: string;
+  estimated_minor: number; currency_code: string; date_rule: DateRule; auto_confirm: boolean; split_basis: 'equal' | 'percentage' | null; scope: Scope; visibility: Visibility; starts_on: string;
   ends_on: string | null; version: number; recurring_shares: { member_id: string; weight: number }[];
 };
 

@@ -83,6 +83,14 @@ describe('la pantalla', () => {
     expect(screen.getByRole('button', { name: es.outbox.discard })).toBeTruthy();
   });
 
+  test('cada gasto sin enviar dice su moneda; sin ella, la del hogar', async () => {
+    await saveOutbox('u1', enqueue(enqueue([], { op: 'createPurchase', input: { ...purchase(1, 'Hotel'), currencyCode: 'USD' } }, '2026-12-12T10:00:00.000Z'),
+      { op: 'createPurchase', input: purchase(2, 'Pan') }, '2026-12-12T10:00:00.000Z'));
+    await open('/no-enviados');
+    expect(await screen.findByText('USD 1.250,50')).toBeTruthy();
+    expect(await screen.findByText('ARS 1.250,50')).toBeTruthy();
+  });
+
   test('"Enviar ahora" vuelve a intentar todo', async () => {
     await seed([{ n: 1 }]);
     await open('/no-enviados');

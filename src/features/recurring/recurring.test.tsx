@@ -29,11 +29,11 @@ const caro: Member = { ...ana, id: 'caro', name: 'Caro', userId: 'u3', role: 'me
 
 const alquiler: Recurring = {
   id: 'r1', concept: 'Alquiler', categoryId: 'casa', categoryName: 'Casa', methodId: 'cash', methodName: 'Efectivo', cardId: null, paidById: 'ana',
-  createdById: 'ana', estimatedMinor: 100000, dateRule: { kind: 'day_of_month', day: 10 }, autoConfirm: false, splitBasis: null, scope: 'common',
+  createdById: 'ana', estimatedMinor: 100000, currencyCode: 'ARS', dateRule: { kind: 'day_of_month', day: 10 }, autoConfirm: false, splitBasis: null, scope: 'common',
   visibility: 'open', startsOn: '2026-11-01', endsOn: null, version: 1, shares: [],
 };
 const internet: Recurring = {
-  ...alquiler, id: 'r2', concept: 'Internet', estimatedMinor: 25000, dateRule: { kind: 'week_of_month', week: '1', weekday: 1 },
+  ...alquiler, id: 'r2', concept: 'Internet', estimatedMinor: 25000, currencyCode: 'ARS', dateRule: { kind: 'week_of_month', week: '1', weekday: 1 },
   autoConfirm: true, visibility: 'private', scope: 'partial',
 };
 const pending = (over: Partial<Occurrence> = {}): Occurrence => ({
@@ -87,6 +87,13 @@ describe('Fijos: para confirmar', () => {
     expect(fetchOccurrences).toHaveBeenCalledWith('cy1');
     await press(es.recurring.confirm);
     expect(await screen.findByText('PANTALLA CONFIRMAR')).toBeTruthy();
+  });
+
+  test('cada fijo y su pendiente dicen su moneda', async () => {
+    jest.mocked(fetchRecurring).mockResolvedValue([{ ...alquiler, currencyCode: 'USD' }]);
+    await openFijos();
+    expect((await screen.findAllByText('USD 1.000,00')).length).toBeGreaterThan(1);
+    expect(screen.queryByText(/ARS/)).toBeNull();
   });
 
   test('cada pendiente trae su importe aparte y sus acciones', async () => {

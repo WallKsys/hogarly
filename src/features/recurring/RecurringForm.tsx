@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { currencyExponent } from '@/domain/currencies';
 import type { Input } from '@/domain/api';
 import type { DateRule } from '@/domain/dateRule';
 import { formatAmount, parseAmount } from '@/domain/purchase';
@@ -32,7 +33,10 @@ function RecurringFields({ data, onDone, recurring }: { data: FormData; onDone: 
   const [id] = useState(() => recurring?.id ?? newId());
   const opened = useOpenedVersion(recurring?.version ?? 1);
   const [concept, setConcept] = useState(recurring?.concept ?? '');
-  const [amountText, setAmountText] = useState(recurring ? formatAmount(recurring.estimatedMinor, info.exponent) : '');
+  // Un fijo existente se edita en su moneda; uno nuevo nace en la del hogar.
+  const currency = recurring?.currencyCode ?? info.currencyCode;
+  const exponent = currencyExponent(currency) ?? 2;
+  const [amountText, setAmountText] = useState(recurring ? formatAmount(recurring.estimatedMinor, exponent) : '');
   const [categoryId, setCategoryId] = useState(recurring?.categoryId ?? null);
   const [methodId, setMethodId] = useState(recurring?.methodId ?? null);
   const [cardId, setCardId] = useState<string | null>(recurring?.cardId ?? null);
@@ -51,7 +55,7 @@ function RecurringFields({ data, onDone, recurring }: { data: FormData; onDone: 
   const split = useSplitChoice({ household, me, method, card });
   const persons = household.members.filter((m) => m.kind === 'person');
 
-  const amountMinor = parseAmount(amountText, info.exponent);
+  const amountMinor = parseAmount(amountText, exponent);
   const nameOk = concept.trim() !== '';
   const splitInput = changeSplit ? split.split() : existingSplit(recurring!);
   const valid = nameOk && amountMinor !== null && splitInput !== null;
@@ -89,7 +93,7 @@ function RecurringFields({ data, onDone, recurring }: { data: FormData; onDone: 
     <>
       {(opened.changed || stale) && <Help>{es.expenses.changedWhileEditing}</Help>}
       <AmountField
-        label={es.recurring.estimated} value={amountText} onChangeText={setAmountText} currency={info.currencyCode}
+        label={es.recurring.estimated} value={amountText} onChangeText={setAmountText} currency={currency}
         error={amountText !== '' && amountMinor === null ? es.expenses.amountInvalid : undefined}
       />
       <Field label={es.recurring.name} value={concept} onChangeText={setConcept} maxLength={120} error={concept !== '' && !nameOk ? es.recurring.nameRequired : undefined} />

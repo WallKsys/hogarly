@@ -13,7 +13,9 @@ jest.mock('@/features/expenses/api', () => ({ ...jest.requireActual('@/features/
 jest.mock('@/features/payments/api', () => ({ ...jest.requireActual('@/features/payments/api'), registerPayment: jest.fn(), updatePayment: jest.fn() }));
 
 const done = jest.fn();
-const open = (payment?: Payment) => renderScreen(() => <PaymentForm fromId="m-beto" toId="m-ana" suggestedMinor={1234500} payment={payment} onDone={done} />);
+const open = (payment?: Payment, currencyCode = 'ARS') => renderScreen(() => (
+  <PaymentForm fromId="m-beto" toId="m-ana" suggestedMinor={1234500} currencyCode={currencyCode} payment={payment} onDone={done} />
+));
 const press = async (name: string) => act(async () => { await fireEvent.press(screen.getByRole('button', { name })); });
 const type = async (label: string, text: string) => act(async () => { await fireEvent.changeText(screen.getByLabelText(label), text); });
 
@@ -32,7 +34,9 @@ test('viene con la deuda como monto y la fecha de hoy', async () => {
   await open();
   expect((await screen.findByLabelText(es.payments.amount)).props.value).toBe('12.345,00');
   await press(es.payments.save);
-  expect(registerPayment).toHaveBeenCalledWith({ id: expect.any(String), fromId: 'm-beto', toId: 'm-ana', amount: 1234500, paidOn: '2026-12-12' });
+  expect(registerPayment).toHaveBeenCalledWith({
+    id: expect.any(String), fromId: 'm-beto', toId: 'm-ana', amount: 1234500, paidOn: '2026-12-12', currencyCode: 'ARS',
+  });
   expect(done).toHaveBeenCalledWith('pending');
 });
 
@@ -66,12 +70,21 @@ test('sin señal avisa que los pagos necesitan conexión', async () => {
 
 test('editar manda la versión y conserva la fecha y la nota', async () => {
   await open({
-    id: 'p1', fromId: 'm-beto', toId: 'm-ana', amountMinor: 5000, paidOn: '2026-12-01', note: 'transferencia', status: 'pending',
+    id: 'p1', fromId: 'm-beto', toId: 'm-ana', amountMinor: 5000, currencyCode: 'ARS', paidOn: '2026-12-01', note: 'transferencia', status: 'pending',
     version: 3, rejectionNote: null, resolvedAt: null,
   });
   expect((await screen.findByLabelText(es.payments.amount)).props.value).toBe('50,00');
   await press(es.payments.save);
   expect(updatePayment).toHaveBeenCalledWith({ paymentId: 'p1', version: 3, amount: 5000, paidOn: '2026-12-01', note: 'transferencia' });
+});
+
+test('el pago de una deuda en otra moneda se escribe y se registra en ella', async () => {
+  await open(undefined, 'USD');
+  await screen.findByLabelText(es.payments.amount);
+  expect(screen.getByText('USD')).toBeTruthy();
+  await type(es.payments.amount, '20,50');
+  await press(es.payments.save);
+  expect(registerPayment).toHaveBeenCalledWith(expect.objectContaining({ amount: 2050, currencyCode: 'USD' }));
 });
 
 test('volver cierra sin guardar', async () => {

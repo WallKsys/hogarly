@@ -16,7 +16,7 @@ export function NoEnviados() {
   const info = useQuery({ queryKey: householdInfoKey(userId), queryFn: fetchHouseholdInfo });
   const [asking, setAsking] = useState<string | null>(null);
   const money = (item: OutboxItem) => (info.data
-    ? formatMoney(item.input.amount.minor, info.data.currencyCode, info.data.exponent)
+    ? formatMoney(item.input.amount.minor, item.input.currencyCode ?? info.data.currencyCode)
     : String(item.input.amount.minor));
 
   if (items.length === 0) return <Empty>{es.outbox.empty}</Empty>;

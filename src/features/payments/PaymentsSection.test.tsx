@@ -19,14 +19,14 @@ jest.mock('@/features/payments/api', () => ({
 const person = (id: string, name: string) => ({ id, name, userId: `u-${id}`, active: true, guardianId: null });
 const people = [person('ana', 'Ana'), person('beto', 'Beto'), person('caro', 'Caro')];
 const payment = (over: Partial<Payment> = {}): Payment => ({
+  currencyCode: 'ARS',
   id: 'p1', fromId: 'beto', toId: 'ana', amountMinor: 5000, paidOn: '2026-12-10', note: null, status: 'pending', version: 3,
   rejectionNote: null, resolvedAt: null, ...over,
 });
-const money = (minor: number) => `$${minor / 100}`;
-const LINE = es.payments.line('Beto', 'Ana', '$50');
+const LINE = es.payments.line('Beto', 'Ana', 'ARS 50,00');
 
-const section = (meId: string) => renderScreen(() => <PaymentsSection meId={meId} people={people} money={money} />);
-const card = (meId: string, over: Partial<Payment> = {}) => renderScreen(() => <PaymentCard payment={payment(over)} meId={meId} people={people} money={money} />);
+const section = (meId: string) => renderScreen(() => <PaymentsSection meId={meId} people={people} />);
+const card = (meId: string, over: Partial<Payment> = {}) => renderScreen(() => <PaymentCard payment={payment(over)} meId={meId} people={people} />);
 const press = async (name: string) => act(async () => { await fireEvent.press(screen.getByRole('button', { name })); });
 const button = (name: string) => screen.queryByRole('button', { name });
 
@@ -43,7 +43,7 @@ afterEach(async () => { for (let i = 0; i < 50; i++) await Promise.resolve(); })
 
 test('quien confirma por otro lee a nombre de quién', async () => {
   const withFund = [...people, { id: 'fondo', name: 'Fondo', userId: null, active: true, guardianId: 'ana' }];
-  await renderScreen(() => <PaymentCard payment={payment({ toId: 'fondo' })} meId="ana" people={withFund} money={money} />);
+  await renderScreen(() => <PaymentCard payment={payment({ toId: 'fondo' })} meId="ana" people={withFund} />);
   expect(await screen.findByRole('button', { name: es.payments.confirm('Fondo') })).toBeTruthy();
   expect(button(es.payments.reject('Fondo'))).toBeTruthy();
   expect(button(es.payments.confirm(null))).toBeNull();
@@ -139,4 +139,14 @@ test('sin nada que mostrar no hay sección', async () => {
   await section('beto');
   await act(async () => { await Promise.resolve(); });
   expect(screen.queryByText(es.payments.title)).toBeNull();
+});
+
+test('un pago en otra moneda se muestra y se edita en la suya', async () => {
+  await card('beto', { currencyCode: 'USD', amountMinor: 2050 });
+  expect(await screen.findByText(es.payments.line('Beto', 'Ana', 'USD 20,50'))).toBeTruthy();
+  await press(es.payments.edit);
+  expect((await screen.findByLabelText(es.payments.amount)).props.value).toBe('20,50');
+  expect(screen.getByText('USD')).toBeTruthy();
+  await press(es.payments.save);
+  expect(updatePayment).toHaveBeenCalledWith({ paymentId: 'p1', version: 3, amount: 2050, paidOn: '2026-12-10' });
 });

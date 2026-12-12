@@ -7,7 +7,7 @@ import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persi
 export const PERSISTED_KEYS = ['my-household', 'members', 'payment-methods', 'categories', 'category-usage', 'household-info', 'balances', 'settlement'] as const;
 export const CACHE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 /** Si cambia la forma de lo guardado, se sube y lo viejo se ignora. */
-export const CACHE_VERSION = 'v1';
+export const CACHE_VERSION = 'v2';
 
 export const persister = createAsyncStoragePersister({ storage: AsyncStorage, key: 'hogarly-cache', throttleTime: 1000 });
 

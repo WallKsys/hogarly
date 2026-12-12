@@ -5,7 +5,7 @@ import { canEditExpense } from '@/domain/permissions';
 import { refundExceeds } from '@/domain/refund';
 import { useSession } from '@/features/auth/SessionProvider';
 import {
-  deletePurchase, expenseKey, fetchHouseholdInfo, fetchPurchase, fetchRefundsOf, householdInfoKey, moveToNextStatement, refundsKey,
+  deletePurchase, expenseKey, fetchPurchase, fetchRefundsOf, moveToNextStatement, refundsKey,
 } from '@/features/expenses/api';
 import { EditPurchase } from '@/features/expenses/EditPurchase';
 import { scopeChoices, type EditScope } from '@/features/expenses/scopes';
@@ -38,7 +38,6 @@ export function ExpenseDetail({ purchaseId, onDone }: { purchaseId: string; onDo
   // Solo para el ícono: sin ellas la fila se ve igual, con la inicial.
   const categories = useQuery({ queryKey: categoriesKey(userId), queryFn: fetchCategories });
   const { colors } = useTheme();
-  const info = useQuery({ queryKey: householdInfoKey(userId), queryFn: fetchHouseholdInfo });
   const [mode, setMode] = useState<'view' | 'edit' | 'delete'>('view');
   const [picked, setPicked] = useState<number | null>(null);
   const [scope, setScope] = useState<EditScope | null>(null);
@@ -46,8 +45,8 @@ export function ExpenseDetail({ purchaseId, onDone }: { purchaseId: string; onDo
   const move = useSave((input: Parameters<typeof moveToNextStatement>[0]) => moveToNextStatement(input));
 
   const household = membersQuery.data;
-  if (!list.data || !household || !methods.data || !info.data) {
-    return <QueryStatus query={[list, membersQuery, methods, info].find((q) => !q.data) ?? list} />;
+  if (!list.data || !household || !methods.data) {
+    return <QueryStatus query={[list, membersQuery, methods].find((q) => !q.data) ?? list} />;
   }
   const expenses = list.data;
   if (expenses.length === 0) {
@@ -61,7 +60,8 @@ export function ExpenseDetail({ purchaseId, onDone }: { purchaseId: string; onDo
   const selected = expenses.find((e) => e.installmentNumber === picked) ?? expenses[0]!;
   const first = expenses[0]!;
   const nameOf = (id: string) => household.members.find((m) => m.id === id)?.name ?? '';
-  const money = (minor: number) => formatMoney(minor, info.data.currencyCode, info.data.exponent);
+  // Las cuotas y los reintegros de una compra van en su moneda.
+  const money = (minor: number) => formatMoney(minor, first.currencyCode);
   const refundList = refunds.data ?? [];
   const refundedMinor = refundList.reduce((sum, e) => sum + e.amountMinor, 0);
   const cost = expenses.reduce((sum, e) => sum + e.amountMinor, 0);
@@ -83,7 +83,7 @@ export function ExpenseDetail({ purchaseId, onDone }: { purchaseId: string; onDo
   });
 
   if (mode === 'edit') {
-    return <EditPurchase expenses={expenses} selected={selected} household={household} info={info.data} onClose={() => setMode('view')} />;
+    return <EditPurchase expenses={expenses} selected={selected} household={household} onClose={() => setMode('view')} />;
   }
   if (mode === 'delete') {
     return (

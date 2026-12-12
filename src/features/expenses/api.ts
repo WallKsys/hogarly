@@ -17,6 +17,8 @@ export type Expense = {
   methodId: string;
   methodName: string;
   amountMinor: number;
+  /** La de su compra: todas las cuotas y sus reintegros van en la misma. */
+  currencyCode: string;
   purchasedOn: string;
   installmentNumber: number;
   installmentCount: number;
@@ -40,7 +42,7 @@ export const expenseKey = (userId: string | null, purchaseId: string | null) => 
 export const refundsKey = (userId: string | null, purchaseId: string | null) => ['refunds', userId, purchaseId] as const;
 export const linkableKey = (userId: string | null, query: string) => ['linkable', userId, query] as const;
 
-const COLUMNS = 'id, purchase_id, concept, category_id, payment_method_id, amount_minor, purchased_on, installment_number, '
+const COLUMNS = 'id, purchase_id, concept, category_id, payment_method_id, amount_minor, currency_code, purchased_on, installment_number, '
   + 'installment_count, scope, visibility, paid_by_member_id, created_by_member_id, cycle_id, is_refund, refund_of_purchase_id, transaction_shares(member_id, amount_minor)';
 
 /** Lo que ve quien llama (RLS decide qué gastos), con nombres y la versión de la compra. */
@@ -68,6 +70,7 @@ async function load(filter: (rows: ReturnType<ReturnType<typeof base>['select']>
     methodId: r.payment_method_id,
     methodName: method.get(r.payment_method_id) ?? '',
     amountMinor: r.amount_minor,
+    currencyCode: r.currency_code,
     purchasedOn: r.purchased_on,
     installmentNumber: r.installment_number,
     installmentCount: r.installment_count,
@@ -85,7 +88,7 @@ async function load(filter: (rows: ReturnType<ReturnType<typeof base>['select']>
 }
 
 type ExpenseRow = {
-  id: string; purchase_id: string; concept: string | null; category_id: string; payment_method_id: string; amount_minor: number;
+  id: string; purchase_id: string; concept: string | null; category_id: string; payment_method_id: string; amount_minor: number; currency_code: string;
   purchased_on: string; installment_number: number; installment_count: number; scope: Scope; visibility: Visibility;
   paid_by_member_id: string; created_by_member_id: string; cycle_id: string; is_refund: boolean; refund_of_purchase_id: string | null;
   transaction_shares: { member_id: string; amount_minor: number }[];

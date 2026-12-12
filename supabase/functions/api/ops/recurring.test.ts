@@ -478,3 +478,90 @@ describe('syncRecurring: confirmación automática', () => {
     }, lateNow);
   });
 });
+
+describe('monedas', () => {
+  const fijoCurrency = async (tx: Tx, id: string) =>
+    (await tx<{ c: string }[]>`select currency_code::text as c from public.recurring_expenses where id = ${id}`)[0]!.c;
+  const occurrenceOf = async (tx: Tx, id: string) =>
+    (await tx<{ id: string }[]>`select id from public.recurring_occurrences where recurring_id = ${id} and status = 'pending'`)[0]!.id;
+  /** La moneda y el monto del gasto creado, y la moneda y la estimación del fijo después. */
+  const outcome = async (tx: Tx, purchaseId: string, recurringId: string) => (await tx`
+    select t.currency_code::text as currency, t.amount_minor::int as amount, r.currency_code::text as fijo, r.estimated_minor::int as estimated
+      from public.transactions t, public.recurring_expenses r where t.purchase_id = ${purchaseId} and r.id = ${recurringId}`)[0]!;
+  const home = (currency: string) => asOwner((tx) => tx`update public.households set currency_code = ${currency} where id = ${HH}`);
+  // Empieza hoy y cae hoy: la ocurrencia existe y la automática se puede confirmar.
+  const hoy = { dateRule: { kind: 'day_of_month', day: Number(TODAY.slice(8)) } };
+
+  test('cambiar solo la moneda sube la versión: quien tenía abierto el de antes no la revierte', async () => {
+    await expect(as(ANA, async (ctx) => {
+      const created = await save(ctx, { currencyCode: 'USD' });
+      const edited = await edit(ctx, created, { currencyCode: 'BRL' });
+      expect(edited.version).toBeGreaterThan(created.version);
+      return edit(ctx, created, { currencyCode: 'USD' });
+    })).rejects.toMatchObject({ key: 'stale' });
+  });
+
+  test('nace en la del hogar o en la que se manda; una que no existe es bad_input', async () => {
+    const got = await as(ANA, async (ctx) => [
+      await fijoCurrency(ctx.tx, (await save(ctx)).recurringId),
+      await fijoCurrency(ctx.tx, (await save(ctx, { currencyCode: 'USD' })).recurringId),
+    ]);
+    expect(got).toEqual(['ARS', 'USD']);
+    expect(await failure(as(ANA, (ctx) => save(ctx, { currencyCode: 'XYZ' })))).toMatchObject({ key: 'bad_input' });
+  });
+
+  test('editar sin mandar moneda la conserva; mandándola, la cambia sin tocar lo ya confirmado', async () => {
+    const got = await as(ANA, async (ctx) => {
+      const created = await save(ctx, { currencyCode: 'USD', ...hoy });
+      const done = await run(ctx, 'confirmOccurrence', { occurrenceId: await occurrenceOf(ctx.tx, created.recurringId) }) as { purchaseId: string };
+      const edited = await edit(ctx, created, { concept: 'Otro', ...hoy });
+      const kept = await fijoCurrency(ctx.tx, created.recurringId);
+      await edit(ctx, edited, { currencyCode: 'BRL', ...hoy });
+      return { kept, ...await outcome(ctx.tx, done.purchaseId, created.recurringId) };
+    });
+    expect(got).toMatchObject({ kept: 'USD', currency: 'USD', fijo: 'BRL' });
+  });
+
+  test('confirmar a mano usa la del fijo, aunque la predeterminada sea otra', async () => {
+    const id = crypto.randomUUID();
+    await kept(ANA, (ctx) => save(ctx, { id, currencyCode: 'USD', ...hoy }));
+    await home('BRL');
+    const got = await as(ANA, async (ctx) => {
+      const done = await run(ctx, 'confirmOccurrence', { occurrenceId: await occurrenceOf(ctx.tx, id) }) as { purchaseId: string };
+      return outcome(ctx.tx, done.purchaseId, id);
+    });
+    expect(got).toMatchObject({ currency: 'USD', amount: 100000 });
+  });
+
+  test('la confirmación automática usa la del fijo', async () => {
+    const got = await as(ANA, async (ctx) => {
+      const created = await save(ctx, { currencyCode: 'USD', autoConfirm: true, ...hoy });
+      await run(ctx, 'syncRecurring', {});
+      return (await ctx.tx`select t.currency_code::text as currency from public.recurring_occurrences o
+                             join public.transactions t on t.id = o.transaction_id where o.recurring_id = ${created.recurringId}`)[0];
+    });
+    expect(got).toEqual({ currency: 'USD' });
+  });
+
+  test('confirmar con otra moneda cambia solo ese gasto', async () => {
+    const got = await as(ANA, async (ctx) => {
+      const created = await save(ctx, { currencyCode: 'USD', estimated: 1000, ...hoy });
+      const done = await run(ctx, 'confirmOccurrence', {
+        occurrenceId: await occurrenceOf(ctx.tx, created.recurringId), currencyCode: 'ARS', amount: 1400000,
+      }) as { purchaseId: string };
+      return outcome(ctx.tx, done.purchaseId, created.recurringId);
+    });
+    expect(got).toEqual({ currency: 'ARS', amount: 1400000, fijo: 'USD', estimated: 1000 });
+  });
+
+  test.each([
+    ['con moneda y sin monto', { currencyCode: 'ARS' }],
+    ['con otra moneda y "actualizar estimado"', { currencyCode: 'ARS', amount: 1400000, updateEstimate: true }],
+  ])('confirmar %s es bad_input y no carga nada', async (_what, over) => {
+    const id = crypto.randomUUID();
+    await kept(ANA, (ctx) => save(ctx, { id, currencyCode: 'USD', ...hoy }));
+    expect(await failure(as(ANA, async (ctx) => run(ctx, 'confirmOccurrence', { occurrenceId: await occurrenceOf(ctx.tx, id), ...over }))))
+      .toMatchObject({ key: 'bad_input' });
+    expect(await asOwner(async (tx) => (await tx`select count(*)::int as n from public.transactions`)[0]!.n)).toBe(0);
+  });
+});
