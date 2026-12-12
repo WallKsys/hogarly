@@ -11,6 +11,7 @@ import { fetchMembers } from '@/features/members/api';
 import { fetchMethods, type Method } from '@/features/payment-methods/api';
 import { es } from '@/i18n/es';
 import { ApiError } from '@/lib/api';
+import { openRow, pick } from '@/test/form';
 import { renderScreen } from '@/test/renderScreen';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
@@ -162,6 +163,36 @@ describe('el detalle', () => {
     }));
   });
 
+  test('abrir Reparto y cerrar sin elegir no cambia el reparto ni traba Guardar', async () => {
+    await openDetail();
+    await press(es.expenses.edit);
+    await openRow(es.expenses.split);
+    await press(es.nav.close);
+    fireEvent.changeText(await screen.findByLabelText(es.expenses.concept), 'Otra');
+    await press(es.expenses.save);
+    await waitFor(() => expect(updatePurchase).toHaveBeenCalled());
+    expect(jest.mocked(updatePurchase).mock.calls[0]?.[0].changes).toEqual({ concept: 'Otra' });
+  });
+
+  test('el reparto elegido al editar se manda', async () => {
+    await openDetail();
+    await press(es.expenses.edit);
+    await pick(es.expenses.split, es.expenses.common);
+    await press(es.expenses.save);
+    await waitFor(() => expect(updatePurchase).toHaveBeenCalled());
+    expect(jest.mocked(updatePurchase).mock.calls[0]?.[0].changes).toEqual({ split: { scope: 'common' } });
+  });
+
+  test('cambiar solo la categoría desde la grilla manda solo la categoría', async () => {
+    await openDetail();
+    await press(es.expenses.edit);
+    expect(await screen.findByRole('radio', { name: 'Casa' })).toBeChecked();
+    await choose('Comida');
+    await press(es.expenses.save);
+    await waitFor(() => expect(updatePurchase).toHaveBeenCalled());
+    expect(jest.mocked(updatePurchase).mock.calls[0]?.[0].changes).toEqual({ categoryId: 'comida' });
+  });
+
   test('si cambia la versión mientras se edita, avisa y no pisa lo escrito', async () => {
     jest.mocked(updatePurchase).mockRejectedValue(new ApiError('stale'));
     jest.mocked(fetchPurchase).mockResolvedValueOnce([cuota(1), cuota(2), cuota(3)])
@@ -277,7 +308,7 @@ describe('reintegros', () => {
     await press(es.expenses.edit);
     expect(await screen.findByLabelText(es.expenses.concept)).toBeTruthy();
     expect(screen.queryByRole('radio', { name: 'Casa' })).toBeNull();
-    expect(screen.queryByRole('button', { name: es.expenses.changeSplit })).toBeNull();
+    expect(screen.queryByRole('button', { name: new RegExp(`^${es.expenses.split}:`) })).toBeNull();
   });
 
   test('un reintegro sin vincular sí cambia categoría y reparto', async () => {
@@ -285,7 +316,7 @@ describe('reintegros', () => {
     await openDetail('p9');
     await press(es.expenses.edit);
     expect(await screen.findByRole('radio', { name: 'Casa' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: es.expenses.changeSplit })).toBeTruthy();
+    expect(screen.getByRole('button', { name: `${es.expenses.split}: ${es.expenses.splitUnchanged}` })).toBeTruthy();
   });
 
   test('editar un reintegro muestra el monto en positivo, sin cuotas, y manda el nuevo en positivo', async () => {
