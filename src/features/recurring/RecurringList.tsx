@@ -15,9 +15,13 @@ import { errorText } from '@/lib/api';
 import { categoriesKey, fetchCategories } from '@/features/household/categories';
 import { CategoryMark } from '@/ui/CategoryMark';
 import { Button, Card, Circle, Empty, ErrorText, Group, Help, InfoRow, LinkButton, Row, SectionTitle } from '@/ui/controls';
+import { Paginator, usePagination } from '@/ui/Paginator';
+import { PeriodSwitcher } from '@/ui/PeriodSwitcher';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useTheme } from '@/ui/theme';
 import { useSave } from '@/ui/useSave';
+
+const PAGE_SIZE = 10;
 
 /** Los fijos: lo que toca confirmar este período y todos los que hay. */
 export function RecurringList() {
@@ -27,7 +31,10 @@ export function RecurringList() {
   const cycles = useQuery({ queryKey: cyclesKey(userId), queryFn: fetchCycles });
   const recurring = useQuery({ queryKey: recurringKey(userId), queryFn: fetchRecurring });
   const { query: members, me } = useMembers();
-  const cycle = cycles.data?.find((c) => info.data && c.startsOn <= info.data.today && info.data.today <= c.endsOn);
+  const [picked, setPicked] = useState<string | null>(null);
+  const cycleList = cycles.data ?? [];
+  const current = cycleList.find((c) => info.data && c.startsOn <= info.data.today && info.data.today <= c.endsOn) ?? cycleList.at(-1);
+  const cycle = cycleList.find((c) => c.id === picked) ?? current;
   const occurrences = useQuery({
     queryKey: occurrencesKey(userId, cycle?.id ?? null),
     queryFn: () => fetchOccurrences(cycle!.id),
@@ -40,18 +47,22 @@ export function RecurringList() {
   const { colors } = useTheme();
   const skip = useSave((id: string) => skipOccurrence({ occurrenceId: id }), () => setAsking(null));
 
+  const byId = new Map((recurring.data ?? []).map((r) => [r.id, r]));
+  const list: Occurrence[] = occurrences.data ?? [];
+  // Lo pendiente de cualquier período (lo que quedó sin confirmar no se pierde al cambiar de período).
+  const open = (pendingQuery.data ?? []).filter((o) => byId.has(o.recurringId));
+  const closed = list.filter((o) => o.status !== 'pending' && byId.has(o.recurringId));
+  const pagedOpen = usePagination(open, PAGE_SIZE);
+  const pagedAll = usePagination(recurring.data ?? [], PAGE_SIZE);
+
   if (!info.data || !recurring.data || !members.data || !pendingQuery.data) {
     return <QueryStatus query={[info, recurring, members, pendingQuery].find((q) => !q.data) ?? info} />;
   }
-  const byId = new Map(recurring.data.map((r) => [r.id, r]));
+  const cycleIndex = cycle ? cycleList.indexOf(cycle) : -1;
   const mine = (r: Recurring) => {
     const author = members.data.members.find((m) => m.id === r.createdById);
     return me !== undefined && (author ? canEditExpense(me, author, r.scope) : me.role === 'admin');
   };
-  const list: Occurrence[] = occurrences.data ?? [];
-  // Lo pendiente de cualquier período (lo que quedó sin confirmar no se pierde al cambiar de período).
-  const open = pendingQuery.data.filter((o) => byId.has(o.recurringId));
-  const closed = list.filter((o) => o.status !== 'pending' && byId.has(o.recurringId));
 
   const mark = (fijo: Recurring) => (
     <Circle><CategoryMark category={categories.data?.find((c) => c.id === fijo.categoryId) ?? { name: fijo.categoryName }} color={colors.accent} /></Circle>
@@ -59,9 +70,16 @@ export function RecurringList() {
 
   return (
     <>
+      {cycle ? (
+        <PeriodSwitcher
+          label={`${formatDate(cycle.startsOn)} – ${formatDate(cycle.endsOn)}`}
+          {...(cycleIndex > 0 && { onPrevious: () => setPicked(cycleList[cycleIndex - 1]!.id) })}
+          {...(cycleIndex < cycleList.length - 1 && { onNext: () => setPicked(cycleList[cycleIndex + 1]!.id) })}
+        />
+      ) : null}
       <SectionTitle>{es.recurring.toConfirm}</SectionTitle>
       {open.length === 0 && <Empty>{es.recurring.nothingToConfirm}</Empty>}
-      {open.map((o) => {
+      {pagedOpen.visible.map((o) => {
         const fijo = byId.get(o.recurringId)!;
         return (
           <Card key={o.id}>
@@ -77,6 +95,14 @@ export function RecurringList() {
           </Card>
         );
       })}
+      <Paginator
+        page={pagedOpen.page}
+        totalPages={pagedOpen.totalPages}
+        totalItems={pagedOpen.totalItems}
+        showAll={pagedOpen.showAll}
+        onPage={pagedOpen.setPage}
+        onToggleShowAll={pagedOpen.toggleShowAll}
+      />
       <ErrorText>{errorText(skip.error)}</ErrorText>
       {closed.length > 0 && (
         <Group>
@@ -96,15 +122,25 @@ export function RecurringList() {
       {recurring.data.length === 0 ? (
         <Group title={es.recurring.all}><InfoRow label={es.recurring.none} /></Group>
       ) : (
-        <Group title={es.recurring.all}>
-          {recurring.data.map((r) => (
-            <Row
-              key={r.id} label={r.concept} onPress={() => router.push(`/fijo/${r.id}`)} amount={formatMoney(r.estimatedMinor, r.currencyCode)} leading={mark(r)}
-              detail={[ruleText(r.dateRule), r.autoConfirm ? es.recurring.auto : null, r.visibility === 'private' ? es.recurring.private : null]
-                .filter(Boolean).join(' · ')}
-            />
-          ))}
-        </Group>
+        <>
+          <Group title={es.recurring.all}>
+            {pagedAll.visible.map((r) => (
+              <Row
+                key={r.id} label={r.concept} onPress={() => router.push(`/fijo/${r.id}`)} amount={formatMoney(r.estimatedMinor, r.currencyCode)} leading={mark(r)}
+                detail={[ruleText(r.dateRule), r.autoConfirm ? es.recurring.auto : null, r.visibility === 'private' ? es.recurring.private : null]
+                  .filter(Boolean).join(' · ')}
+              />
+            ))}
+          </Group>
+          <Paginator
+            page={pagedAll.page}
+            totalPages={pagedAll.totalPages}
+            totalItems={pagedAll.totalItems}
+            showAll={pagedAll.showAll}
+            onPage={pagedAll.setPage}
+            onToggleShowAll={pagedAll.toggleShowAll}
+          />
+        </>
       )}
       <Button label={es.recurring.add} onPress={() => router.push('/fijo/nuevo')} />
     </>

@@ -10,8 +10,11 @@ import { categoriesKey, fetchCategories } from '@/features/household/categories'
 import { es } from '@/i18n/es';
 import { formatDate } from '@/i18n/format';
 import { Empty, SectionTitle } from '@/ui/controls';
+import { Paginator, usePagination } from '@/ui/Paginator';
 import { PeriodSwitcher } from '@/ui/PeriodSwitcher';
 import { QueryStatus } from '@/ui/QueryStatus';
+
+const PAGE_SIZE = 15;
 
 /** Movimientos de un período, lo más nuevo primero. Arranca en el período de hoy. */
 export function ExpenseList() {
@@ -30,6 +33,7 @@ export function ExpenseList() {
     queryFn: () => fetchExpenses(cycle!.id),
     enabled: cycle !== undefined,
   });
+  const paged = usePagination(expenses.data ?? [], PAGE_SIZE, cycle?.id ?? null);
 
   if (!info.data || !cycles.data) return <QueryStatus query={info.data ? cycles : info} />;
   if (!cycle) return <Empty>{es.expenses.empty}</Empty>;
@@ -57,12 +61,24 @@ export function ExpenseList() {
       />
       {!expenses.data ? <QueryStatus query={expenses} />
         : expenses.data.length === 0 ? <Empty>{es.expenses.empty}</Empty>
-        : groupByDay(expenses.data, localToday(info.data, new Date())).map((day) => (
-          <Fragment key={day.title}>
-            <SectionTitle>{day.title}</SectionTitle>
-            {day.items.map(row)}
-          </Fragment>
-        ))}
+        : (
+          <>
+            {groupByDay(paged.visible, localToday(info.data, new Date())).map((day) => (
+              <Fragment key={day.title}>
+                <SectionTitle>{day.title}</SectionTitle>
+                {day.items.map(row)}
+              </Fragment>
+            ))}
+            <Paginator
+              page={paged.page}
+              totalPages={paged.totalPages}
+              totalItems={paged.totalItems}
+              showAll={paged.showAll}
+              onPage={paged.setPage}
+              onToggleShowAll={paged.toggleShowAll}
+            />
+          </>
+        )}
     </>
   );
 }
