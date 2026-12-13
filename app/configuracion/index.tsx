@@ -31,6 +31,9 @@ export default function Settings() {
         {entry('credit-card-outline', es.methods.title, '/configuracion/medios')}
         {entry('shape-outline', es.categories.title, '/configuracion/categorias')}
       </Group>
+      <Group title={es.help.title}>
+        {entry('help-circle-outline', es.help.how, '/configuracion/ayuda')}
+      </Group>
       <SignOutButton />
       <AppVersion />
     </Screen>

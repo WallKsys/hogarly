@@ -1,5 +1,6 @@
 export const es = {
   appName: 'Hogarly',
+  help: { title: 'Ayuda', how: 'Cómo funciona' },
   info: {
     about: (title: string) => `Más información sobre ${title}`,
     editPurchase: 'Qué se puede cambiar',

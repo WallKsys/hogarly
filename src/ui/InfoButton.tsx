@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Pressable, Text } from 'react-native';
+import { Pressable } from 'react-native';
 import { es } from '@/i18n/es';
 import { Icon } from '@/ui/Icon';
+import { Paragraph } from '@/ui/Paragraph';
 import { Sheet } from '@/ui/Sheet';
 import { makeStyles, useTheme } from '@/ui/theme';
 
@@ -16,13 +17,12 @@ export function InfoButton({ title, text }: { title: string; text: string | stri
         <Icon name="information-outline" size={22} color={colors.accent} />
       </Pressable>
       <Sheet title={title} visible={open} onClose={() => setOpen(false)}>
-        {[text].flat().map((paragraph) => <Text key={paragraph} style={styles.text}>{paragraph}</Text>)}
+        {[text].flat().map((paragraph) => <Paragraph key={paragraph}>{paragraph}</Paragraph>)}
       </Sheet>
     </>
   );
 }
 
-const useStyles = makeStyles((c) => ({
+const useStyles = makeStyles(() => ({
   button: { minHeight: 48, minWidth: 48, justifyContent: 'center', alignItems: 'center' },
-  text: { fontSize: 16, lineHeight: 23, color: c.text },
 }));
