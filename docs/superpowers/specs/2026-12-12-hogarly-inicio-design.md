@@ -23,8 +23,8 @@ Se hace en dos entregas (aprobado):
 └───────────────────────────┘
   Pagos por confirmar (tarjetas, con sus botones)
   Fechas de resumen por confirmar
-  Tu saldo
-  Próximos períodos (tres)
+  Tu saldo, por persona
+  Lo que viene (tres columnas)
   Últimos movimientos
 ```
 
@@ -59,9 +59,9 @@ Se quitan la lista de miembros y "Cerrar sesión" (siguen en Configuración). El
 
 - **Pagos por confirmar:** las mismas tarjetas de Saldos, solo las que esperan a quien mira.
 - **Fechas de resumen:** un resumen estimado cuyo cierre ya llegó, de un medio que quien mira puede editar. Tocarlo abre los resúmenes del medio.
-- **Tu saldo:** la frase y el número de Saldos, uno por moneda; lleva a Saldos. No aparece si el hogar no divide.
-- **Próximos períodos:** gasto común ya cargado en los tres que siguen (cuotas y compras de un pago que caen ahí), uno por renglón. Si no hay nada, la sección no aparece.
-- **Últimos movimientos:** los cinco más recientes del período que quien mira puede ver; tocar abre el detalle. "Ver todos" lleva a Gastos.
+- **Tu saldo:** una fila por persona, como en el boceto ("Beto te debe", "Le debés a Ana") y por moneda; tocarla abre el detalle. No aparece si el hogar no divide o si no hay deudas.
+- **Lo que viene:** gasto común ya cargado en los tres períodos que siguen (cuotas y compras de un pago que caen ahí), en tres columnas con el día en que empieza cada uno e importes abreviados ("ARS 210 mil"), como en el boceto. Si no hay nada, la sección no aparece.
+- **Últimos movimientos:** los cinco más recientes del período que quien mira puede ver, con quién pagó y el día ("Ana · hoy"); tocar abre el detalle. "Ver todos" lleva a Gastos.
 
 Al abrir Inicio se generan los fijos del período, como hoy al abrir Fijos. Sin señal se ve lo último leído.
 

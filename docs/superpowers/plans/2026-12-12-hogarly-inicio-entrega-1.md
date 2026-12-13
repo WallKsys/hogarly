@@ -136,24 +136,26 @@ Disposición (maqueta `estilo-verde.html`): nombre y engranaje; número; "te que
 
 **Files:**
 - Create: `src/features/home/{Home.tsx,Home.test.tsx}`, `src/features/expenses/ExpenseRow.tsx`
-- Modify: `app/(tabs)/index.tsx` (solo devuelve `Home`), `src/features/expenses/ExpenseList.tsx` (usa `ExpenseRow`), `src/features/balances/{net.ts,Saldos.tsx}`, `src/features/household/{api.ts,routing.test.tsx}`, `src/i18n/es.ts`
+- Modify: `app/(tabs)/index.tsx` (solo devuelve `Home`), `src/features/expenses/ExpenseList.tsx` (usa `ExpenseRow`), `src/features/household/{api.ts,routing.test.tsx}`, `src/i18n/{es.ts,format.ts}` y la prueba de `format`
 
 **Interfaces:**
-- Consumes: todo lo anterior, `PaymentCard`, `useSyncRecurring`, `fetchExpenses`, `fetchCycles`, `fetchOccurrences`, `fetchRecurring`, `fetchPayments`, `fetchSettlement`, `useBalances`, `useRoster`.
-- Produces: `netLines(pairs: PairBalance[], home: string, subjectName: string | null): { id: string; title: string; figure?: string }[]` en `net.ts` (lo que hoy arma `Saldos` para su bloque); `ExpenseRow({ expense, category })`.
+- Consumes: todo lo anterior, `PaymentCard`, `useSyncRecurring`, `fetchExpenses`, `fetchCycles`, `fetchOccurrences`, `fetchRecurring`, `fetchPayments`, `fetchSettlement`, `fetchBalances`, `useRoster`.
+- Produces: `ExpenseRow({ expense, category, detail })`; `formatShortMoney(minor: number, currencyCode: string): string`.
+
+`formatShortMoney`: menos de mil, sin decimales ("ARS 950"); desde mil, "ARS 9,5 mil" y "ARS 210 mil" (un decimal solo por debajo de diez, sin ",0"); desde un millón, "ARS 1,3 M". Lo que redondearía a "1.000 mil" es "1 M".
 
 Orden y condiciones:
 1. `OutboxBanner`.
 2. Pagos `pending` para los que `paymentActions` incluye `confirm`: `PaymentCard`.
 3. Resúmenes por confirmar, solo de medios con `canManage(payerId, me, members)`: fila que abre `/configuracion/medio/{methodId}/resumen/{id}`.
-4. "Tu saldo" (`netLines`), lleva a `/saldos`; solo si el hogar divide.
-5. "Próximos períodos": hasta tres con `seq` mayor al actual, un renglón por período y moneda; los vacíos no salen y sin ninguno no hay sección.
-6. "Últimos movimientos": los primeros cinco del período en curso; "Ver todos" lleva a `/gastos`. Sin ninguno: `es.expenses.empty`.
+4. Saldo propio, una fila por persona y moneda con deuda ("Beto te debe", "Le debés a Ana"), que abre `/saldos/[otherId]`; solo si el hogar divide.
+5. "Lo que viene": hasta tres períodos con `seq` mayor al actual, en columnas, con el día en que empiezan y `formatShortMoney` por moneda ("—" si uno está vacío); si todos están vacíos no hay sección.
+6. "Últimos movimientos": los primeros cinco del período en curso, con "quién pagó · hoy/ayer/fecha"; "Ver todos" lleva a `/gastos`. Sin ninguno: `es.expenses.empty`.
 
 Desaparecen la lista de miembros, "Administrás este hogar", "Cerrar sesión" y `fetchHouseholdSummary`.
 
 - [ ] **Step 1: Pruebas.** Cada punto de la lista, presente y ausente; el bloque suma solo lo común del período en curso y cuenta como fijos solo los `pending` de fijos comunes; período sin movimientos → "te quedan" el tope entero; se llama a `syncRecurring`; si la lectura del hogar falla, se puede reintentar. `routing.test` sigue pasando.
-- [ ] **Step 2: Run** `npx jest --selectProjects app Home routing Saldos expenses` → FAIL.
+- [ ] **Step 2: Run** `npx jest --selectProjects app Home routing format expenses` → FAIL.
 - [ ] **Step 3: Implementar.**
 - [ ] **Step 4: Run** `npx jest --selectProjects app && npm run typecheck` → PASS.
 - [ ] **Step 5: Commit** — `feat: Inicio con resumen del período`
