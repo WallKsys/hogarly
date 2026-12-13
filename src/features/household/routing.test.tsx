@@ -151,15 +151,14 @@ test('la pestaña Saldos aparece si el hogar divide gastos', async () => {
   expect(await screen.findByText(es.balances.tab)).toBeTruthy();
 });
 
-test('la barra ofrece Cargar al final y abre la carga', async () => {
+test('la barra ofrece Cargar al centro (Inicio · Gastos · Cargar · Saldos · Análisis) y abre la carga', async () => {
   householdId.mockResolvedValue('h1');
   await open();
   await screen.findByText(es.balances.tab);
   // El control de arrastrar viaja como propiedad de la lista y no se puede serializar.
   const bar = JSON.stringify(screen.toJSON(), (key, value) => (key === 'refreshControl' ? undefined : value));
-  for (const tab of [es.home.tab, es.expenses.tab, es.balances.tab]) {
-    expect(bar.lastIndexOf(`"${es.nav.load}"`)).toBeGreaterThan(bar.lastIndexOf(`"${tab}"`));
-  }
+  const order = [es.home.tab, es.expenses.tab, es.nav.load, es.balances.tab, es.analysis.tab].map((label) => bar.lastIndexOf(`"${label}"`));
+  expect(order.every((pos, i) => pos > -1 && (i === 0 || pos > order[i - 1]!))).toBe(true);
   await fireEvent.press(screen.getByRole('button', { name: es.nav.load }));
   expect(screen).toHavePathname('/carga');
 });

@@ -1,5 +1,7 @@
-// Cálculos puros de Análisis: total por categoría (5 y "más") y últimos seis períodos contra el tope.
-// "Común" suma los gastos comunes; "Mis gastos" suma mi parte de lo personal y de "algunas personas".
+// Cálculos puros de Análisis: torta por categoría, comparativa período a período por categoría,
+// totales, promedio, mes de mayor gasto, diferencia contra el tope (verde/rojo) y transferencias
+// entre personas por período.
+import { minimalTransfers, type Debt } from '@/domain/transfers';
 
 export type AnalysisMode = 'common' | 'mine';
 
@@ -10,6 +12,7 @@ export type AnalysisExpense = {
   amountMinor: number;
   currencyCode: string;
   scope: 'common' | 'partial' | 'personal';
+  paidById: string;
   shares: { memberId: string; amountMinor: number }[];
 };
 
@@ -30,6 +33,8 @@ export type CategoryBar = {
 export type CategoryBreakdown = {
   /** Total neto del período en esa moneda (incluye reintegros). */
   netTotalMinor: number;
+  /** Suma de categorías positivas (base de los porcentajes). */
+  positiveTotalMinor: number;
   /** Hasta `top` categorías más grandes, de mayor a menor. */
   top: CategoryBar[];
   /** El resto de las categorías (se muestran agrupadas en "Más" y se pueden desplegar). */
@@ -40,21 +45,93 @@ export type CategoryBreakdown = {
   restPercent: number;
 };
 
-export type PeriodBar = {
+export type PeriodTotalItem = {
   cycleId: string;
   startsOn: string;
   endsOn: string;
   amountMinor: number;
-  /** 0..1 relativo a `maxMinor`. */
+  /** 0..1 relativo al máximo del rango. */
   ratio: number;
-  overBudget: boolean;
+  /** % que representa este período sobre el total del rango. */
+  percentOfTotal: number;
 };
 
-export type PeriodHistory = {
-  items: PeriodBar[];
+export type PeriodTotals = {
+  items: PeriodTotalItem[];
+  totalMinor: number;
+  averageMinor: number;
+  averageRatio: number;
   maxMinor: number;
-  /** Posición de la línea del tope (0..1), o `null` si no aplica. */
-  budgetRatio: number | null;
+  highest: PeriodTotalItem | null;
+};
+
+export type BudgetVarianceItem = {
+  cycleId: string;
+  startsOn: string;
+  endsOn: string;
+  spentMinor: number;
+  /** Positivo = se pasó (o llegó) al tope; negativo = faltó para llegar. */
+  diffMinor: number;
+  /** Porcentaje absoluto de la diferencia respecto al tope. */
+  diffPercent: number;
+  over: boolean;
+  /** 0..1 relativo a la mayor diferencia del rango. */
+  ratio: number;
+};
+
+export type StackedSegment = {
+  key: string;
+  name: string;
+  colorIndex: number;
+  amountMinor: number;
+  /** Fracción del máximo de período (0..1) para dibujar la barra apilada. */
+  ratioOfMax: number;
+};
+
+export type StackedPeriodRow = {
+  cycleId: string;
+  startsOn: string;
+  endsOn: string;
+  totalMinor: number;
+  percentOfRange: number;
+  segments: StackedSegment[];
+};
+
+export type SingleCategoryPeriod = {
+  cycleId: string;
+  startsOn: string;
+  endsOn: string;
+  amountMinor: number;
+  ratio: number;
+  /** % que representó esta categoría sobre el total de ese período. */
+  percentOfPeriod: number;
+};
+
+export type CategoryComparison = {
+  /** Categorías con gasto positivo en el rango, de mayor a menor. */
+  categories: { categoryId: string; categoryName: string; totalMinor: number; colorIndex: number }[];
+  /** Filas apiladas por período (top 5 + "Otras"). */
+  stacked: StackedPeriodRow[];
+  /** Leyenda de las barras apiladas (top 5 y opcionalmente "Otras"). */
+  legend: { key: string; name: string; colorIndex: number; totalMinor: number; percentOfRange: number }[];
+  /** Serie período a período de una categoría puntual (si se eligió una). */
+  single: SingleCategoryPeriod[];
+};
+
+export type PeriodTransferItem = {
+  fromId: string;
+  toId: string;
+  amountMinor: number;
+  percentOfPeriod: number;
+  ratio: number;
+};
+
+export type PeriodTransfers = {
+  cycleId: string;
+  startsOn: string;
+  endsOn: string;
+  totalMovedMinor: number;
+  transfers: PeriodTransferItem[];
 };
 
 /** Cuánto cuenta un gasto en el modo elegido (los reintegros restan). */
@@ -78,7 +155,7 @@ export function currenciesForMode(
   return list;
 }
 
-/** Barras por categoría en una moneda: hasta `top` (5) más grandes y el resto agrupado. */
+/** Barras / torta por categoría en una moneda: hasta `top` (5) más grandes y el resto agrupado. */
 export function categoryBreakdown(
   expenses: AnalysisExpense[], mode: AnalysisMode, myMemberId: string | null, currencyCode: string, topCount = 5,
 ): CategoryBreakdown {
@@ -96,24 +173,22 @@ export function categoryBreakdown(
   const positive = [...byCategory.values()]
     .filter((c) => c.amountMinor > 0)
     .sort((a, b) => b.amountMinor - a.amountMinor || a.categoryName.localeCompare(b.categoryName));
-  const positiveSum = positive.reduce((sum, c) => sum + c.amountMinor, 0);
+  const positiveTotalMinor = positive.reduce((sum, c) => sum + c.amountMinor, 0);
   const toBar = (c: { categoryId: string; categoryName: string; amountMinor: number }): CategoryBar => ({
     ...c,
-    percent: positiveSum > 0 ? Math.round((c.amountMinor / positiveSum) * 100) : 0,
+    percent: positiveTotalMinor > 0 ? Math.round((c.amountMinor / positiveTotalMinor) * 100) : 0,
   });
   const top = positive.slice(0, topCount).map(toBar);
   const rest = positive.slice(topCount).map(toBar);
   const restMinor = rest.reduce((sum, c) => sum + c.amountMinor, 0);
-  const restPercent = positiveSum > 0 && restMinor > 0 ? Math.round((restMinor / positiveSum) * 100) : 0;
-  return { netTotalMinor, top, rest, restMinor, restPercent };
+  const restPercent = positiveTotalMinor > 0 && restMinor > 0 ? Math.round((restMinor / positiveTotalMinor) * 100) : 0;
+  return { netTotalMinor, positiveTotalMinor, top, rest, restMinor, restPercent };
 }
 
-/** Últimos `count` (6) períodos en orden cronológico, comparados contra el tope si corresponde. */
-export function periodHistory(
-  cycles: AnalysisCycle[], expenses: AnalysisExpense[], mode: AnalysisMode, myMemberId: string | null,
-  currencyCode: string, budgetMinor: number | null, count = 6,
-): PeriodHistory {
-  const recent = cycles.slice(-count);
+/** Totales por período, promedio del rango y período de mayor gasto. */
+export function periodTotals(
+  cycles: AnalysisCycle[], expenses: AnalysisExpense[], mode: AnalysisMode, myMemberId: string | null, currencyCode: string,
+): PeriodTotals {
   const byCycle = new Map<string, number>();
   for (const e of expenses) {
     if (e.currencyCode !== currencyCode) continue;
@@ -121,18 +196,189 @@ export function periodHistory(
     if (amount === 0) continue;
     byCycle.set(e.cycleId, (byCycle.get(e.cycleId) ?? 0) + amount);
   }
-  const raw = recent.map((c) => ({
+  const raw = cycles.map((c) => ({
     cycleId: c.id,
     startsOn: c.startsOn,
     endsOn: c.endsOn,
     amountMinor: byCycle.get(c.id) ?? 0,
   }));
-  const maxMinor = Math.max(0, budgetMinor ?? 0, ...raw.map((r) => Math.max(0, r.amountMinor)));
-  const items: PeriodBar[] = raw.map((r) => ({
+  const totalMinor = raw.reduce((sum, r) => sum + r.amountMinor, 0);
+  const positiveSum = raw.reduce((sum, r) => sum + Math.max(0, r.amountMinor), 0);
+  const averageMinor = raw.length > 0 ? Math.round(totalMinor / raw.length) : 0;
+  const maxMinor = Math.max(0, ...raw.map((r) => Math.max(0, r.amountMinor)));
+  const items: PeriodTotalItem[] = raw.map((r) => ({
     ...r,
     ratio: maxMinor > 0 ? Math.max(0, r.amountMinor) / maxMinor : 0,
-    overBudget: budgetMinor !== null && r.amountMinor >= budgetMinor,
+    percentOfTotal: positiveSum > 0 && r.amountMinor > 0 ? Math.round((r.amountMinor / positiveSum) * 100) : 0,
   }));
-  const budgetRatio = budgetMinor !== null && maxMinor > 0 ? budgetMinor / maxMinor : null;
-  return { items, maxMinor, budgetRatio };
+  let highest: PeriodTotalItem | null = null;
+  for (const item of items) {
+    if (item.amountMinor > 0 && (highest === null || item.amountMinor > highest.amountMinor)) highest = item;
+  }
+  const averageRatio = maxMinor > 0 ? Math.max(0, averageMinor) / maxMinor : 0;
+  return { items, totalMinor, averageMinor, averageRatio, maxMinor, highest };
+}
+
+/** Cuánto faltó para llegar al tope (verde) o cuánto se pasó (rojo) en cada período. */
+export function budgetVariance(
+  cycles: AnalysisCycle[], expenses: AnalysisExpense[], mode: AnalysisMode, myMemberId: string | null,
+  currencyCode: string, budgetMinor: number,
+): BudgetVarianceItem[] {
+  const byCycle = new Map<string, number>();
+  for (const e of expenses) {
+    if (e.currencyCode !== currencyCode) continue;
+    const amount = amountForMode(e, mode, myMemberId);
+    if (amount === 0) continue;
+    byCycle.set(e.cycleId, (byCycle.get(e.cycleId) ?? 0) + amount);
+  }
+  const raw = cycles.map((c) => {
+    const spentMinor = byCycle.get(c.id) ?? 0;
+    const diffMinor = spentMinor - budgetMinor;
+    return {
+      cycleId: c.id,
+      startsOn: c.startsOn,
+      endsOn: c.endsOn,
+      spentMinor,
+      diffMinor,
+      diffPercent: budgetMinor > 0 ? Math.round((Math.abs(diffMinor) / budgetMinor) * 100) : 0,
+      over: spentMinor >= budgetMinor,
+    };
+  });
+  const maxAbs = Math.max(1, ...raw.map((r) => Math.abs(r.diffMinor)));
+  return raw.map((r) => ({ ...r, ratio: Math.abs(r.diffMinor) / maxAbs }));
+}
+
+/** Comparativa período a período por categoría: apilada (top 5 + Otras) o serie de una categoría puntual. */
+export function categoryComparison(
+  cycles: AnalysisCycle[], expenses: AnalysisExpense[], mode: AnalysisMode, myMemberId: string | null,
+  currencyCode: string, selectedCategoryId: string | null, otherLabel: string, topCount = 5,
+): CategoryComparison {
+  const catTotals = new Map<string, { categoryId: string; categoryName: string; totalMinor: number }>();
+  const perCycleCat = new Map<string, Map<string, number>>();
+  const perCycleTotal = new Map<string, number>();
+
+  for (const e of expenses) {
+    if (e.currencyCode !== currencyCode) continue;
+    const amount = amountForMode(e, mode, myMemberId);
+    if (amount === 0) continue;
+    const prevCat = catTotals.get(e.categoryId);
+    if (prevCat) prevCat.totalMinor += amount;
+    else catTotals.set(e.categoryId, { categoryId: e.categoryId, categoryName: e.categoryName, totalMinor: amount });
+
+    let byCat = perCycleCat.get(e.cycleId);
+    if (!byCat) perCycleCat.set(e.cycleId, (byCat = new Map()));
+    byCat.set(e.categoryId, (byCat.get(e.categoryId) ?? 0) + amount);
+    perCycleTotal.set(e.cycleId, (perCycleTotal.get(e.cycleId) ?? 0) + amount);
+  }
+
+  const sortedCats = [...catTotals.values()]
+    .filter((c) => c.totalMinor > 0)
+    .sort((a, b) => b.totalMinor - a.totalMinor || a.categoryName.localeCompare(b.categoryName));
+  const categories = sortedCats.map((c, i) => ({ ...c, colorIndex: Math.min(i, topCount) }));
+  const topIds = new Set(categories.slice(0, topCount).map((c) => c.categoryId));
+  const colorOf = new Map(categories.map((c) => [c.categoryId, c.colorIndex]));
+  const rangeTotal = categories.reduce((sum, c) => sum + c.totalMinor, 0);
+
+  const legend: CategoryComparison['legend'] = categories.slice(0, topCount).map((c) => ({
+    key: c.categoryId,
+    name: c.categoryName,
+    colorIndex: c.colorIndex,
+    totalMinor: c.totalMinor,
+    percentOfRange: rangeTotal > 0 ? Math.round((c.totalMinor / rangeTotal) * 100) : 0,
+  }));
+  const restTotal = categories.slice(topCount).reduce((sum, c) => sum + c.totalMinor, 0);
+  if (restTotal > 0) {
+    legend.push({
+      key: '__other__',
+      name: otherLabel,
+      colorIndex: topCount,
+      totalMinor: restTotal,
+      percentOfRange: rangeTotal > 0 ? Math.round((restTotal / rangeTotal) * 100) : 0,
+    });
+  }
+
+  const maxCycleTotal = Math.max(0, ...cycles.map((c) => Math.max(0, perCycleTotal.get(c.id) ?? 0)));
+  const stacked: StackedPeriodRow[] = cycles.map((c) => {
+    const byCat = perCycleCat.get(c.id) ?? new Map<string, number>();
+    const cycleTotal = Math.max(0, perCycleTotal.get(c.id) ?? 0);
+    const segments: StackedSegment[] = [];
+    for (const cat of categories.slice(0, topCount)) {
+      const amt = Math.max(0, byCat.get(cat.categoryId) ?? 0);
+      if (amt > 0) {
+        segments.push({
+          key: cat.categoryId,
+          name: cat.categoryName,
+          colorIndex: colorOf.get(cat.categoryId) ?? 0,
+          amountMinor: amt,
+          ratioOfMax: maxCycleTotal > 0 ? amt / maxCycleTotal : 0,
+        });
+      }
+    }
+    let otherAmt = 0;
+    for (const [catId, amt] of byCat) {
+      if (!topIds.has(catId) && amt > 0) otherAmt += amt;
+    }
+    if (otherAmt > 0) {
+      segments.push({
+        key: '__other__',
+        name: otherLabel,
+        colorIndex: topCount,
+        amountMinor: otherAmt,
+        ratioOfMax: maxCycleTotal > 0 ? otherAmt / maxCycleTotal : 0,
+      });
+    }
+    return {
+      cycleId: c.id,
+      startsOn: c.startsOn,
+      endsOn: c.endsOn,
+      totalMinor: cycleTotal,
+      percentOfRange: rangeTotal > 0 && cycleTotal > 0 ? Math.round((cycleTotal / rangeTotal) * 100) : 0,
+      segments,
+    };
+  });
+
+  let single: SingleCategoryPeriod[] = [];
+  if (selectedCategoryId !== null) {
+    const raw = cycles.map((c) => {
+      const amountMinor = Math.max(0, perCycleCat.get(c.id)?.get(selectedCategoryId) ?? 0);
+      const periodTotal = Math.max(0, perCycleTotal.get(c.id) ?? 0);
+      return {
+        cycleId: c.id,
+        startsOn: c.startsOn,
+        endsOn: c.endsOn,
+        amountMinor,
+        percentOfPeriod: periodTotal > 0 && amountMinor > 0 ? Math.round((amountMinor / periodTotal) * 100) : 0,
+      };
+    });
+    const maxSingle = Math.max(0, ...raw.map((r) => r.amountMinor));
+    single = raw.map((r) => ({ ...r, ratio: maxSingle > 0 ? r.amountMinor / maxSingle : 0 }));
+  }
+
+  return { categories, stacked, legend, single };
+}
+
+/** Cuánto le tuvo que pasar cada usuario a otro por período (transferencias mínimas de ese período). */
+export function transfersByPeriod(cycles: AnalysisCycle[], expenses: AnalysisExpense[], currencyCode: string): PeriodTransfers[] {
+  const debtsByCycle = new Map<string, Debt[]>();
+  for (const e of expenses) {
+    if (e.currencyCode !== currencyCode) continue;
+    let list = debtsByCycle.get(e.cycleId);
+    if (!list) debtsByCycle.set(e.cycleId, (list = []));
+    for (const s of e.shares) {
+      if (s.memberId !== e.paidById && s.amountMinor !== 0) {
+        list.push({ debtorId: s.memberId, creditorId: e.paidById, owedMinor: s.amountMinor });
+      }
+    }
+  }
+  return cycles.map((c) => {
+    const raw = minimalTransfers(debtsByCycle.get(c.id) ?? []);
+    const totalMovedMinor = raw.reduce((sum, t) => sum + t.amountMinor, 0);
+    const maxAmt = Math.max(0, ...raw.map((t) => t.amountMinor));
+    const transfers: PeriodTransferItem[] = raw.map((t) => ({
+      ...t,
+      percentOfPeriod: totalMovedMinor > 0 ? Math.round((t.amountMinor / totalMovedMinor) * 100) : 0,
+      ratio: maxAmt > 0 ? t.amountMinor / maxAmt : 0,
+    }));
+    return { cycleId: c.id, startsOn: c.startsOn, endsOn: c.endsOn, totalMovedMinor, transfers };
+  });
 }
