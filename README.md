@@ -2,9 +2,9 @@
 
 App para llevar los gastos de un hogar: cuánto se gastó, cuánto está comprometido y quién le debe a quién.
 
-Busca **orden, previsibilidad y practicidad al cargar**, y se adapta a cualquier hogar: miembros, repartos, medios de pago, períodos, categorías y tope son configuración, no código.
+Busca **orden, previsibilidad y practicidad al cargar**, y se adapta a cualquier hogar: miembros, repartos, medios de pago, períodos, categorías, monedas y tope son configuración, no código.
 
-> **Estado:** en desarrollo, fase 2 de 5. Hoy permite entrar con Google, crear un hogar y configurarlo. Todavía no se cargan gastos.
+> **Estado:** en desarrollo, fase 4 de 5. Hoy permite entrar con Google, crear y configurar un hogar, cargar compras (en efectivo, tarjeta, cuotas y varias monedas), reintegros y fijos —incluso sin señal para compras—, ver el avance contra el tope en Inicio, consultar saldos y registrar pagos con confirmación, además de tema claro/oscuro y guía de ayuda integrada. Faltan búsqueda de gastos, pantalla de Análisis y la fase 5 (avisos y borrar cuenta).
 
 ## Contenido
 
@@ -15,7 +15,7 @@ Busca **orden, previsibilidad y practicidad al cargar**, y se adapta a cualquier
 - [Comandos](#comandos)
 - [Pruebas](#pruebas)
 - [Base de datos y migraciones](#base-de-datos-y-migraciones)
-- [Compilar para Android](#compilar-para-android)
+- [Compilar y actualizar para Android](#compilar-y-actualizar-para-android)
 - [Estructura](#estructura)
 - [Seguridad y privacidad](#seguridad-y-privacidad)
 - [Documentación](#documentación)
@@ -24,11 +24,11 @@ Busca **orden, previsibilidad y practicidad al cargar**, y se adapta a cualquier
 
 | Fase | Incluye | Estado |
 |---|---|---|
-| 1. Base | Ingreso con Google, crear hogar, reglas de acceso | Programada; prueba en celulares en curso |
-| 2. Configuración | Miembros, invitaciones, medios, tarjetas, resúmenes, categorías, período | Programada; falta la prueba en celulares |
-| 3. Gastos | Carga, cuotas, reintegros, fijos, carga sin señal | Pendiente |
-| 4. Saldos y gráficos | Saldos, pagos con confirmación, inicio completo, análisis | Pendiente |
-| 5. Avisos y prueba real | Avisos, borrar cuenta, prueba de uso | Pendiente |
+| 1. Base | Ingreso con Google, crear hogar, reglas de acceso | Completa y probada en celulares |
+| 2. Configuración | Miembros (con salida en un paso), invitaciones, medios, tarjetas, resúmenes, categorías, período, moneda predeterminada y tope | Completa y probada en celulares |
+| 3. Gastos | Función `api` unificada, compras, cuotas, reintegros, fijos, carga de compras sin señal y múltiples monedas | Completa y probada en celulares |
+| 4. Saldos, Inicio y Análisis | Saldos exigibles, pagos con confirmación, Inicio con tope y resumen, rediseño visual, tema claro/oscuro y ayuda integrada; faltan búsqueda de gastos y Análisis (gráficos) | En curso |
+| 5. Avisos y prueba real | Avisos push, borrar cuenta y prueba de uso | Pendiente |
 
 Fuera del MVP: iPhone, publicación en tiendas, importar resúmenes, ingresos y más de un hogar por persona.
 
@@ -36,26 +36,26 @@ Fuera del MVP: iPhone, publicación en tiendas, importar resúmenes, ingresos y 
 
 | Parte | Herramientas |
 |---|---|
-| App | Expo 58, React Native 0.88, React 19, Expo Router, TypeScript estricto |
-| Datos en la app | TanStack Query, AsyncStorage (solo la sesión) |
-| Backend | Supabase: PostgreSQL 17, RLS, Auth con Google |
-| Pruebas | Jest, React Native Testing Library, pgTAP |
-| Compilación | EAS Build, en la nube o local |
+| App | Expo 58, React Native 0.88, React 19, Expo Router, TypeScript estricto, Zod |
+| Datos en la app | TanStack Query con caché persistida en AsyncStorage (sesión, lecturas sin señal, cola de compras sin enviar y tema) |
+| Backend | Supabase: PostgreSQL 17, RLS, Realtime, Edge Function `api` (Deno), Auth con Google |
+| Pruebas | Jest (`app` y `api`), React Native Testing Library, pgTAP |
+| Compilación y entregas | EAS Build (en la nube o local) y EAS Update (actualizaciones a distancia) |
 
 ## Arquitectura
 
 ```mermaid
 flowchart LR
-  App["App (Expo)"] -- "lectura filtrada por RLS" --> DB[("PostgreSQL")]
+  App["App (Expo)"] -- "lectura filtrada por RLS + Realtime" --> DB[("PostgreSQL")]
   App -- "toda escritura" --> Api["Función api (rol hogarly_api)"]
   Api -- "como quien llama, con RLS" --> DB
   App -- "ingreso" --> Auth["Supabase Auth + Google"]
   Auth --> DB
 ```
 
-- **Las reglas viven en TypeScript** (`src/domain`), una sola vez: las usan la app para mostrar y la función `api`, la única que escribe. La app solo lee; la base guarda los invariantes, la privacidad y el límite del hogar.
-- **Montos enteros** en la unidad mínima de la moneda, y porcentajes en centésimas. Los porcentajes son positivos y suman 100.
-- **Sin red no se asume nada:** si no se sabe si alguien tiene hogar, la app ofrece reintentar y nunca crear otro.
+- **Las reglas y el contrato viven en TypeScript** (`src/domain`), una sola vez: los usan la app y la función `api`, la única que escribe. La app solo lee (y recibe cambios en vivo por Realtime); la base guarda los invariantes, la privacidad y el límite del hogar.
+- **Montos enteros** en la unidad mínima de cada moneda, y porcentajes en centésimas. Cada gasto, fijo, pago y tope guarda su moneda y no se convierten entre sí. Los porcentajes son positivos y suman 100.
+- **Sin red:** las compras se guardan en una cola local y se envían en orden al recuperar señal; los reintegros y pagos requieren conexión. Si no se sabe si alguien tiene hogar, la app ofrece reintentar y nunca crear otro.
 
 Más detalle en el [diseño](docs/superpowers/specs/2026-12-02-hogarly-design.md).
 
@@ -103,44 +103,49 @@ Los cambios de código llegan en segundos, sin recompilar.
 |---|---|
 | `npm run check` | Tipos, pruebas de la app y de `api`, y pruebas de base |
 | `npm run typecheck` | Solo tipos |
-| `npm test` | Solo pruebas de la app |
+| `npm test` | Pruebas de la app (proyecto Jest `app`) |
+| `npm run test:api` | Pruebas de las operaciones de `api` en Node contra la base local (proyecto Jest `api`) |
 | `npm run db:start` | Levanta la base local |
 | `npm run db:reset` | **Borra los datos locales**, aplica las migraciones y carga los cinco hogares de ejemplo |
 | `npm run db:test` | Pruebas de base (pgTAP) |
 | `npm run db:types` | Regenera `src/lib/database.types.ts` desde la base local |
+| `npm run api:serve` | Sirve la función `api` en local (`supabase/functions/.env.local`) |
+| `npm run api:smoke` | Prueba de humo de `api` en local |
+| `npm run api:smoke:remote` | Prueba de humo de `api` contra el remoto (crea y limpia una cuenta temporal) |
 | `npm run cases:build` | Comprueba que los casos compartidos estén bien formados |
 
 ## Pruebas
 
-`npm run check` necesita la base local levantada. Cubre, entre otras cosas, permisos, privacidad, integridad, períodos, reparto, saldos y el recorrido de ingreso y creación del hogar.
+`npm run check` necesita la base local levantada. Ejecuta verificación de tipos, pruebas de la app (`app`), pruebas de las operaciones de `api` contra PostgreSQL local (`api`) y pruebas de base con pgTAP. Cubre permisos, privacidad, integridad, períodos, reparto, compras, cuotas, reintegros, fijos, monedas, saldos, pagos, tope, cola sin señal y los cinco hogares de ejemplo.
 
 Las reglas de fecha están solo en TypeScript: los casos de `shared-cases/` los prueba Jest (`src/domain/dateRule.test.ts` y `statement.test.ts`).
 
-Lo que solo se puede ver en un celular, con sus resultados, está en [entornos](docs/entornos.md#prueba-de-la-fase-1).
+Las pruebas en celulares reales y los procedimientos de publicación están documentados en [entornos](docs/entornos.md).
 
 ## Base de datos y migraciones
 
 - Están en `supabase/migrations/` y se aplican con la CLI de Supabase.
 - **Una migración aplicada en remoto no se edita:** se corrige con otra nueva.
 - Después de cambiar el esquema: `npm run db:reset && npm run db:types && npm run check`.
-- `supabase db push` apunta a la base **local** si no se indica otra cosa. Para el remoto, primero se revisa y después se aplica:
+- `supabase db push` apunta a la base **local** si no se indica otra cosa. Para el remoto, primero se revisa y después se aplica (y si cambió `api`, se vuelve a desplegar):
 
 ```bash
 npx supabase db push --remote --dry-run
-npx supabase db push --remote
+npx supabase db push --remote --yes
+npx supabase functions deploy api --remote --yes
 ```
 
-- `supabase/config.jsonc` vale solo para el entorno local: los proveedores de ingreso del remoto se configuran en su panel.
+- `supabase/config.jsonc` vale solo para el entorno local: los proveedores de ingreso y Realtime del remoto se configuran en su panel.
 - El plan gratuito no incluye copias de seguridad.
 
-## Compilar para Android
+## Compilar y actualizar para Android
 
 | Perfil | Para qué |
 |---|---|
 | `development` | Desarrollo: carga el código desde la computadora |
-| `preview` | APK autónomo, para probar sin la computadora |
+| `preview` | APK autónomo con canal de actualizaciones `preview`, para probar sin la computadora |
 
-Hace falta recompilar solo al sumar una librería nativa, al cambiar la configuración de Android o para repartir un APK. Los dos perfiles usan el mismo identificador: instalar uno reemplaza al otro.
+Hace falta recompilar un APK solo al sumar o cambiar una librería nativa, modificar la configuración de Android o repartir una versión base nueva. Los dos perfiles usan el mismo identificador (`com.hogarly.app`): instalar uno reemplaza al otro.
 
 **En la nube** (puede haber cola):
 
@@ -158,24 +163,31 @@ npx eas-cli build --local -p android -e preview --output hogarly-preview.apk
 
 El perfil `preview` toma sus valores del entorno `preview` de EAS, no del `.env`. Guardá el APK fuera del repositorio.
 
+**Actualizaciones a distancia (EAS Update):** cuando el cambio es solo de TypeScript/UI y la huella nativa (`fingerprint`) coincide con el APK instalado, los cambios se publican al canal `preview` sin recompilar. La app descarga la actualización al abrirse y la aplica en el siguiente inicio. Ver los comandos y comprobaciones en [entornos](docs/entornos.md#actualizaciones-a-distancia).
+
 ## Estructura
 
 ```
-app/                Rutas (Expo Router)
+app/                Rutas (Expo Router: auth, onboarding, tabs, carga, gasto, fijo, saldos, configuración)
 src/
-  features/         auth, household, members, invitations, payment-methods
-  domain/           Cálculo puro: fechas, resúmenes, reparto, monedas
-  lib/              Cliente de Supabase y tipos generados
-  ui/               Componentes
-  i18n/             Textos y formatos
+  features/         auth, balances, expenses, help, home, household, invitations,
+                    members, outbox, payment-methods, payments, recurring
+  domain/           Reglas puras (fechas, resúmenes, reparto, monedas, tope, cuotas,
+                    reintegros, fijos, saldos, transferencias, pagos, permisos, cola)
+                    y contrato compartido con api (domain/api/)
+  offline/          Caché persistida y cola de compras sin señal
+  lib/              Cliente de Supabase, cliente de api, Realtime y tipos generados
+  ui/               Componentes y tema claro/oscuro
+  i18n/             Textos y formatos (es)
+  test/             Configuración de pruebas de la app
 supabase/
-  functions/api/    La función que escribe todo (operaciones en ops/)
-  migrations/       Esquema, permisos y políticas
+  functions/api/    Edge Function que escribe todo (operaciones en ops/)
+  migrations/       Esquema, funciones SQL, permisos y políticas RLS
   tests/            Pruebas pgTAP
   seed.sql          Los cinco hogares de ejemplo, solo en local
 shared-cases/       Casos de las reglas de fecha, que prueba Jest
-scripts/            Generador de los casos compartidos
-docs/               Diseño, planes y entornos
+scripts/            Casos compartidos, contraseña de hogarly_api, pruebas de humo y chequeo de monedas
+docs/               Diseño, planes por fase y entornos
 ```
 
 Las pruebas de la app están junto al código que prueban.
@@ -183,14 +195,16 @@ Las pruebas de la app están junto al código que prueban.
 ## Seguridad y privacidad
 
 - Se entra solo con Google; la app no maneja contraseñas.
-- Cada hogar ve únicamente sus datos, por RLS. Las funciones verifican sesión y pertenencia.
-- La privacidad de los gastos personales la decide cada persona; el hogar define el valor inicial.
+- Cada hogar ve únicamente sus datos, por RLS. La función `api` verifica sesión y pertenencia, se conecta verificando el certificado SSL de Supabase y opera como quien llama bajo RLS.
+- La privacidad de los gastos personales la decide cada persona; el hogar define el valor inicial. Si existe algún gasto privado, se oculta el cálculo global "Para saldar todo".
+- Los respaldos en la nube de Android están desactivados (`allowBackup: false`) para que la sesión y la cola local no salgan del celular.
 - Los secretos no se suben al repositorio ni van en variables `EXPO_PUBLIC_*`.
 
 ## Documentación
 
-- [Diseño](docs/superpowers/specs/2026-12-02-hogarly-design.md) y [esquema SQL](docs/superpowers/specs/2026-12-02-hogarly-schema.sql)
-- [Plan de la fase 1](docs/superpowers/plans/2026-12-02-hogarly-fase-1.md) y [plan de la fase 2](docs/superpowers/plans/2026-12-02-hogarly-fase-2.md)
-- [Entornos, límites y resultados de las pruebas](docs/entornos.md)
+- [Diseño general](docs/superpowers/specs/2026-12-02-hogarly-design.md), [esquema SQL](docs/superpowers/specs/2026-12-02-hogarly-schema.sql) y [ajuste de diseño](docs/superpowers/specs/2026-12-03-hogarly-ajuste-d.md)
+- Diseños específicos: [fase 4 (saldos y pagos)](docs/superpowers/specs/2026-12-12-hogarly-fase-4-design.md), [monedas](docs/superpowers/specs/2026-12-12-hogarly-monedas-design.md), [Inicio](docs/superpowers/specs/2026-12-12-hogarly-inicio-design.md), [rediseño](docs/superpowers/specs/2026-12-12-hogarly-rediseno-design.md) y [ayuda, contacto y tema](docs/superpowers/specs/2026-12-12-hogarly-ayuda-design.md)
+- Planes de implementación por entrega en [`docs/superpowers/plans/`](docs/superpowers/plans/)
+- [Entornos, límites, publicación y pruebas en celulares](docs/entornos.md)
 
 Proyecto privado. Sin licencia de uso público.
