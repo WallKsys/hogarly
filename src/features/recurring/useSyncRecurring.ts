@@ -5,7 +5,7 @@ import { syncRecurring } from '@/features/recurring/api';
 
 /**
  * Pide a `api` que cree las ocurrencias de los fijos y confirme las automáticas cuyo día llegó: al
- * abrir Gastos y cada vez que la app vuelve a primer plano. Si hizo algo, se relee todo. Sin señal o
+ * abrir Inicio o Gastos y cada vez que la app vuelve a primer plano. Si hizo algo, se relee todo. Sin señal o
  * con error no pasa nada: se reintenta la próxima vez.
  */
 export function useSyncRecurring() {

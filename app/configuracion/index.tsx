@@ -27,6 +27,7 @@ export default function Settings() {
         {isAdmin && entry('email-plus-outline', es.invitations.title, '/configuracion/invitaciones')}
         {isAdmin && entry('calendar-month-outline', es.settings.period, '/configuracion/periodo')}
         {isAdmin && <DefaultCurrencyRow />}
+        {isAdmin && entry('speedometer', es.budget.title, '/configuracion/tope')}
         {entry('credit-card-outline', es.methods.title, '/configuracion/medios')}
         {entry('shape-outline', es.categories.title, '/configuracion/categorias')}
       </Group>

@@ -15,25 +15,25 @@ const failed = async (client: QueryClient, key: readonly unknown[]) => {
 test('solo se guardan las lecturas que usa el formulario, y las que salieron bien', async () => {
   const client = new QueryClient();
   for (const name of PERSISTED_KEYS) expect(shouldPersist(await fetched(client, [name, 'u1'], { ok: 1 }))).toBe(true);
-  for (const name of ['expenses', 'recurring', 'invitations', 'my-invitations']) {
+  for (const name of ['refunds', 'linkable', 'invitations', 'my-invitations']) {
     expect(shouldPersist(await fetched(client, [name, 'u1'], [1]))).toBe(false);
   }
   expect(shouldPersist(await failed(client, ['categories', 'u9']))).toBe(false);
-  expect(PERSISTED_KEYS).toEqual(['my-household', 'members', 'payment-methods', 'categories', 'category-usage', 'household-info', 'used-currencies', 'balances', 'settlement']);
+  expect(PERSISTED_KEYS).toEqual(['my-household', 'members', 'payment-methods', 'categories', 'category-usage', 'household-info', 'used-currencies', 'balances', 'settlement', 'budget', 'cycles', 'expenses', 'occurrences', 'recurring']);
 });
 
 test('lo guardado vuelve en un cliente nuevo con los mismos datos, y solo esas lecturas', async () => {
   const before = new QueryClient();
   await fetched(before, ['categories', 'u1'], [{ id: 'c1', name: 'Comida' }]);
   await fetched(before, ['household-info', 'u1'], { currencyCode: 'ARS' });
-  await fetched(before, ['expenses', 'u1', 'cy'], [{ id: 'x' }]);
+  await fetched(before, ['linkable', 'u1', ''], [{ id: 'x' }]);
   await persistQueryClientSave({ queryClient: before, persister, buster: persistOptions.buster, dehydrateOptions: persistOptions.dehydrateOptions });
 
   const after = new QueryClient();
   await persistQueryClientRestore({ queryClient: after, persister, buster: persistOptions.buster, maxAge: persistOptions.maxAge });
   expect(after.getQueryData(['categories', 'u1'])).toEqual([{ id: 'c1', name: 'Comida' }]);
   expect(after.getQueryData(['household-info', 'u1'])).toEqual({ currencyCode: 'ARS' });
-  expect(after.getQueryData(['expenses', 'u1', 'cy'])).toBeUndefined();
+  expect(after.getQueryData(['linkable', 'u1', ''])).toBeUndefined();
 });
 
 test('clearCache deja el almacenamiento sin la lectura guardada', async () => {

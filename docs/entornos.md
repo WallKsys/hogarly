@@ -332,6 +332,28 @@ Probar con importes chicos y borrar después lo cargado:
 | 8 | Cambiar la moneda de un fijo | Lo ya confirmado sigue en la anterior; lo pendiente pasa a la nueva | |
 | 9 | Configuración → El hogar → Moneda predeterminada (con quien administra) | Lo nuevo nace en esa moneda; lo ya cargado no cambia. Quien no administra no ve la fila | |
 
+## Inicio, entrega 1: cómo publicarla y probarla
+
+Inicio muestra cuánto queda del tope, lo que espera algo tuyo, el saldo por persona, lo que viene y lo último. No cambia la base ni la función `api`: alcanza con la actualización de la app. Con el visto bueno de quien es dueño del hogar:
+
+1. Comprobar que la actualización le va a llegar al APK instalado: `npx expo-updates fingerprint:generate --platform android` tiene que dar el mismo `hash` que `unzip -p hogarly-rediseno-3.apk assets/fingerprint`. Si no coincide, no seguir.
+2. La actualización, con los tres comandos de [Actualizaciones a distancia](#actualizaciones-a-distancia) (`-m "inicio, entrega 1"`).
+3. En cada celular: abrir, cerrar del todo y volver a abrir.
+
+Probar con importes chicos y borrar después lo cargado. El tope queda puesto: no se puede quitar, sí cambiar.
+
+| # | Caso | Qué tiene que pasar | Resultado |
+|---|---|---|---|
+| 1 | Con quien administra: Configuración → El hogar → Tope, poner un poco más de lo que ya se gastó | Inicio muestra lo que queda, hasta qué día, la barra y Gastado / Tope | |
+| 2 | Cargar un gasto común que llegue al 75 % del tope | El bloque pasa a ámbar | |
+| 3 | Cargar otro que lo pase | Pasa a rojo y dice por cuánto | |
+| 4 | Un fijo del período sin confirmar | Se resta de lo que queda y aparece como "Fijos sin confirmar", sin cambiar el color | |
+| 5 | Cargar un gasto común en otra moneda | Sale en un renglón aparte, sin sumarse | |
+| 6 | Cargar una compra en cuotas | Los meses siguientes aparecen en "Lo que viene" | |
+| 7 | Registrar un pago desde el otro celular | En Inicio aparece la tarjeta para confirmarlo, y al confirmar cambia el saldo por persona | |
+| 8 | Entrar con quien no administra | Ve el mismo tope y el mismo gastado; no tiene la fila Tope | |
+| 9 | Abrir Inicio sin señal | Se ve lo último leído | |
+
 ## Rediseño, entrega 3 (el resto): cómo probarla
 
 Llega con `eas update` (ver "Actualizaciones a distancia"): abrir la app, cerrarla del todo y abrirla de nuevo. No pide APK nuevo. Probar en claro y en oscuro.

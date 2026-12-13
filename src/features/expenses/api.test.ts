@@ -1,7 +1,7 @@
 import { callApi } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 import {
-  createPurchase, createRefund, deletePurchase, expenseKey, expensesKey, fetchExpenses, fetchLinkable, fetchPurchase, fetchRefundsOf,
+  createPurchase, createRefund, deletePurchase, expenseKey, expensesKey, fetchExpenses, fetchHouseholdInfo, fetchLinkable, fetchPurchase, fetchRefundsOf,
   linkableKey, moveToNextStatement, refundsKey, updatePurchase,
 } from '@/features/expenses/api';
 
@@ -14,7 +14,7 @@ function query(result: { data: unknown; error: unknown }) {
   const q: Record<string, unknown> = {
     then: (ok: (r: unknown) => unknown, bad: (e: unknown) => unknown) => Promise.resolve(result).then(ok, bad),
   };
-  for (const name of ['select', 'eq', 'is', 'in', 'order', 'or', 'ilike', 'limit']) q[name] = (...args: unknown[]) => { calls.push([name, args]); return q; };
+  for (const name of ['select', 'eq', 'is', 'in', 'order', 'or', 'ilike', 'limit', 'single']) q[name] = (...args: unknown[]) => { calls.push([name, args]); return q; };
   return { q, calls };
 }
 
@@ -167,4 +167,14 @@ test('createRefund pasa por api con la entrada tal cual', async () => {
   const input = { id: 'r1', purchasedOn: '2026-12-03', methodId: 'm1', amount: 500, refundOf: 'p1' } as const;
   await createRefund(input);
   expect(jest.mocked(callApi).mock.calls[0]).toEqual(['createRefund', input]);
+});
+
+test('el hogar, con su nombre y el período de hoy que da api (aunque no estuviera guardado)', async () => {
+  jest.mocked(callApi).mockResolvedValue({ startsOn: '2026-12-01', endsOn: '2026-12-31', today: '2026-12-03' });
+  serve({ households: { data: { name: 'Casa', currency_code: 'ARS', currency_exponent: 2, time_zone: 'America/Argentina/Buenos_Aires' }, error: null } });
+  await expect(fetchHouseholdInfo()).resolves.toEqual({
+    name: 'Casa', currencyCode: 'ARS', exponent: 2, timeZone: 'America/Argentina/Buenos_Aires', today: '2026-12-03',
+    period: { startsOn: '2026-12-01', endsOn: '2026-12-31' },
+  });
+  expect(callApi).toHaveBeenCalledWith('currentPeriod', {});
 });

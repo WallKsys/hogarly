@@ -21,6 +21,18 @@ const debts = (n: number) => look(n, (tx) => tx`
 const cash = (n: number) => look(n, async (tx) => (await tx`select id from public.payment_methods where payer_member_id is null`)[0]!.id as string);
 const total = (minor: number) => ({ amount: { kind: 'total' as const, minor } });
 const sorted = (xs: number[]) => [...xs].sort((a, b) => a - b);
+/** Inicio suma en el celular lo común que cada quien puede leer: tiene que dar lo mismo para todos. */
+const sameCommon = async (...people: number[]) => {
+  const seen: unknown[][] = [];
+  // De a una: la prueba tiene una sola conexión.
+  for (const n of people) {
+    seen.push([...await look(n, (tx) => tx`
+      select cycle_id, currency_code, sum(amount_minor)::int as spent from public.transactions
+       where scope = 'common' and deleted_at is null group by 1, 2 order by 1, 2`)]);
+  }
+  expect(seen[0]!.length).toBeGreaterThan(0);
+  for (const mine of seen) expect(mine).toEqual(seen[0]);
+};
 
 test('1. Pareja con tarjetas: lo de un período que no empezó no cuenta', async () => {
   await create(1, 'Uno');
@@ -41,6 +53,7 @@ test('1. Pareja con tarjetas: lo de un período que no empezó no cuenta', async
   expect(counted(rows)).toBe(3500);
   expect(await debts(1)).toEqual([{ debtorId: m2, creditorId: m1, owedMinor: 3500 }]);
   expect(minimalTransfers(await debts(1) as never)).toEqual([{ fromId: m2, toId: m1, amountMinor: 3500 }]);
+  await sameCommon(1, 2);
 });
 
 test('2. Pareja según ingresos 65/35: el centavo del reparto va a quien le toca', async () => {
@@ -59,6 +72,7 @@ test('2. Pareja según ingresos 65/35: el centavo del reparto va a quien le toca
   expect(await balances(3)).toEqual({ [m4]: -(3500 - 1300 + 1167) });
   const rows = await lines(4, m4, m3);
   expect(counted(rows)).toBe(3367);
+  await sameCommon(3, 4);
 });
 
 test('3. Roommates: el privado no se ve ni se deduce, y un pago pendiente no descuenta hasta confirmarlo', async () => {
@@ -92,6 +106,7 @@ test('3. Roommates: el privado no se ve ni se deduce, y un pago pendiente no des
   expect(await balances(6)).toEqual({ [m7]: -2000 });
   expect(counted(await lines(6, m6, m5))).toBe(0);
   expect((await lines(6, m6, m5)).filter((r) => r.status === 'pending')).toEqual([]);
+  await sameCommon(5, 6, 7);
 });
 
 test('4. Familia con fondo: el responsable ve los saldos del fondo, y solo él', async () => {
@@ -112,6 +127,7 @@ test('4. Familia con fondo: el responsable ve los saldos del fondo, y solo él',
   expect(open).toHaveLength(2);
   expect(open).toEqual(expect.arrayContaining([{ debtorId: m8, creditorId: fondo, owedMinor: 5000 }, { debtorId: m9, creditorId: fondo, owedMinor: 5000 }]));
   expect(minimalTransfers(open as never)).toHaveLength(2);
+  await sameCommon(8, 9);
 });
 
 test('5. Una persona: no hay saldos ni deudas', async () => {

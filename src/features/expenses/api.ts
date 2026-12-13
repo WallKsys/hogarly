@@ -146,6 +146,8 @@ export const moveToNextStatement = (input: Input<'moveToNextStatement'>) => call
 
 /** La moneda del hogar y el período en curso, con el "hoy" del servidor. */
 export type HouseholdInfo = {
+  /** El nombre del hogar; falta en lo guardado por una versión anterior. */
+  name?: string;
   currencyCode: string;
   exponent: number;
   today: LocalDate;
@@ -158,11 +160,12 @@ export const householdInfoKey = (userId: string | null) => ['household-info', us
 
 export async function fetchHouseholdInfo(): Promise<HouseholdInfo> {
   const [household, period] = await Promise.all([
-    supabase.from('households').select('currency_code, currency_exponent, time_zone').single(),
+    supabase.from('households').select('name, currency_code, currency_exponent, time_zone').single(),
     callApi('currentPeriod', {}),
   ]);
   if (household.error) throw household.error;
   return {
+    name: household.data.name,
     currencyCode: household.data.currency_code,
     exponent: household.data.currency_exponent,
     timeZone: household.data.time_zone,
