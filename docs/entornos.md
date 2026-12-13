@@ -465,14 +465,14 @@ Antes de instalar, en un celular: modo avión, cargar un gasto y dejarlo en "Sin
 
 ## Avisos push: cómo publicarlos y probarlos
 
-Suma `expo-notifications` en la app (pide **APK nuevo** porque cambia la huella nativa), reactiva **Avisos** en Mi perfil, borra el token al cerrar sesión (`deletePushToken`) y suma el tema **Avisos** a "Cómo funciona". En remoto requiere desplegar las migraciones `20261220000029_notifications_outbox.sql` y `20261221000030_push_tokens_delete.sql`, ambas funciones (`api` y `send-notifications`), credenciales FCM v1 en EAS y el cron diario.
+Suma `expo-notifications` en la app (pide **APK nuevo** porque cambia la huella nativa), reactiva **Avisos** en Mi perfil, borra el token al cerrar sesión (`deletePushToken`) y suma el tema **Avisos** a "Cómo funciona". En remoto requiere desplegar las migraciones `20261220000029_notifications_outbox.sql` y `20261221000030_push_tokens_delete.sql`, ambas funciones (`api` y `send-notifications`), credenciales FCM v1 en EAS y la tarea programada.
 
 Pasos (en este orden):
 
 1. **FCM v1 (una sola vez):** en Firebase Console → app Android `com.hogarly.app` → descargar `google-services.json` en la raíz del repo (ignorado por git) y subir la clave privada de cuenta de servicio con `npx eas-cli credentials -p android` (perfil `preview` → FCM V1).
 2. **Base remota:** `npx supabase db push --remote --dry-run` y, con el visto bueno, `npx supabase db push --remote --yes`.
 3. **Funciones remotas:** `npx supabase functions deploy api --remote --yes` y `npx supabase functions deploy send-notifications --remote --yes`.
-4. **Secrets y cron en Supabase:** definir `NOTIFY_SECRET` (y opcionalmente `EXPO_ACCESS_TOKEN`) y crear el cron diario que invoque `POST /functions/v1/send-notifications` con `Authorization: Bearer <NOTIFY_SECRET>` y cuerpo `{"checkStatements": true}`.
+4. **Secreto de la tarea programada:** `scripts/notify-secret.sh` (una vez por entorno). La migración `scheduled_notices` crea la tarea, que corre cada hora y no hace nada sin ese secreto. `EXPO_ACCESS_TOKEN` es opcional.
 5. **APK nuevo:** compilar `preview` e instalarlo encima del anterior en los dos celulares.
 
 | # | Caso | Qué tiene que pasar | Resultado |
@@ -485,3 +485,21 @@ Pasos (en este orden):
 | 6 | Bloquear notificaciones en ajustes del sistema y abrir Mi perfil con Avisos en Sí | Muestra el aviso y el enlace "Abrir ajustes del celular" | |
 | 7 | Cerrar sesión y entrar con otra cuenta en el mismo celular | El token anterior se borra y la cuenta nueva guarda el suyo sin error | |
 | 8 | Configuración → Cómo funciona | Aparecen 13 temas, incluyendo "Avisos" | |
+
+## Arreglos de la revisión del MVP: publicar y probar
+
+No pide APK nuevo (no cambia la huella). Cambia la base (migraciones 32 a 34) y las tres funciones. En este orden:
+
+1. `npx supabase db push --remote --dry-run` y, si son las tres esperadas, `npx supabase db push --remote --yes`.
+2. `npx supabase functions deploy api --remote --yes`, lo mismo con `send-notifications` y `delete-account`.
+3. `scripts/notify-secret.sh`, en una terminal.
+4. La actualización, como en "Actualizaciones a distancia".
+
+| # | Caso | Qué tiene que pasar | Resultado |
+|---|---|---|---|
+| 1 | Configuración → Tope | Aparece "Avisar al llegar a (%)" con los porcentajes; se cambian y se guardan | |
+| 2 | Cargar un gasto común desde un celular | Al otro le llega el aviso; a quien cargó, solo desde el primer porcentaje | |
+| 3 | Gastos → lupa, buscar una compra en cuotas | Aparece una sola vez | |
+| 4 | Análisis → Transferencias | "Quién le tenía que pasar a quién", de a dos personas | |
+| 5 | Mi perfil → Borrar mi cuenta, con saldos (sin confirmar) | Muestra el aviso o el motivo del bloqueo; cancelar | |
+| 6 | Un resumen estimado con cierre ya pasado, app cerrada, entre las 9 y las 21 | Llega "Confirmar cierre de resumen" dentro de la hora | |

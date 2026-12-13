@@ -432,7 +432,7 @@ export const es = {
     transition: (from: string, to: string) => `Para empalmar, el próximo va del ${from} al ${to}.`,
     visibilityHelp: 'Vale para los gastos nuevos. Los que ya cargaste no cambian.',
     notifications: 'Avisos',
-    notificationsHelp: 'Te avisa en el celular sobre el tope, pagos para confirmar o confirmados y cierres de resumen por confirmar.',
+    notificationsHelp: 'Te avisa en el celular de cada gasto común con lo que va del tope, los pagos para confirmar o confirmados y los cierres de resumen por confirmar.',
     notificationsDenied: 'Los avisos están bloqueados en este celular. Habilitalos en los ajustes del sistema.',
     openSettings: 'Abrir ajustes del celular',
     deleteAccount: 'Borrar mi cuenta',
