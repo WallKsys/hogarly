@@ -228,6 +228,8 @@ $$, array[
   'private.guard_member_user() nadie',
   'private.move_purchases_on_closing() nadie',
   'private.handle_member_exit_installments() nadie',
+  'private.enqueue_budget_notifications() nadie',
+  'private.enqueue_payment_notifications() nadie',
   'private.notify_change() nadie'],
   'las funciones y quién las ejecuta son exactamente estas');
 
