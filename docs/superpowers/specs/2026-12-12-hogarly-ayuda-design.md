@@ -35,10 +35,11 @@ Para las explicaciones en la pantalla: un globito flotante sobre el ícono, o **
 | Vale para los gastos nuevos (reparto) / (privacidad) | Reparto · Mi perfil |
 | El período en curso no cambia | Período |
 | Cómo llega una invitación; qué conserva quien ya estaba en la lista | Invitaciones |
-| Qué pasa al quitar a alguien | Miembro |
-| Qué pasa al archivar; qué es una adicional; para qué es el nombre de la tarjeta | Medios y tarjetas |
+| Qué es una adicional; para qué es el nombre de la tarjeta | Medios y tarjetas |
 | "Si no, queda para confirmar a mano en cada período." | Fijo nuevo |
 | Cómo se estima una fecha "a mano" | Fechas de tarjeta |
+
+Lo que se dice al quitar a alguien o al archivar un medio o una tarjeta queda a la vista: aparece recién en la pregunta de confirmación.
 
 Los textos del alta del hogar quedan a la vista: ahí la persona está aprendiendo.
 
