@@ -134,6 +134,27 @@ export type PeriodTransfers = {
   transfers: PeriodTransferItem[];
 };
 
+export type CategoryAlertItem = {
+  categoryId: string;
+  categoryName: string;
+  currentMinor: number;
+  averageMinor: number;
+  percentOfPeriod: number;
+  /** % de desvío respecto al promedio habitual (+150 = 150 % arriba, -20 = 20 % abajo). */
+  deltaPercent: number | null;
+  status: 'high' | 'low' | 'normal';
+  currentRatio: number;
+  averageRatio: number;
+};
+
+export type TransferSummaryItem = {
+  fromId: string;
+  toId: string;
+  amountMinor: number;
+  percentOfTotal: number;
+  ratio: number;
+};
+
 /** Cuánto cuenta un gasto en el modo elegido (los reintegros restan). */
 export function amountForMode(expense: AnalysisExpense, mode: AnalysisMode, myMemberId: string | null): number {
   if (mode === 'common') return expense.scope === 'common' ? expense.amountMinor : 0;
@@ -381,4 +402,93 @@ export function transfersByPeriod(cycles: AnalysisCycle[], expenses: AnalysisExp
     }));
     return { cycleId: c.id, startsOn: c.startsOn, endsOn: c.endsOn, totalMovedMinor, transfers };
   });
+}
+
+/**
+ * Compara cada categoría del período elegido contra su promedio en el resto del rango.
+ * Las categorías que se dispararon (>= +20 % sobre su promedio) aparecen primero para despertar alerta.
+ */
+export function categoryAlerts(
+  cycles: AnalysisCycle[], selectedCycleId: string, expenses: AnalysisExpense[],
+  mode: AnalysisMode, myMemberId: string | null, currencyCode: string,
+): CategoryAlertItem[] {
+  const otherCycles = cycles.filter((c) => c.id !== selectedCycleId);
+  const baselineCount = otherCycles.length > 0 ? otherCycles.length : Math.max(1, cycles.length);
+  const currentByCat = new Map<string, { name: string; amount: number }>();
+  const baselineByCat = new Map<string, { name: string; amount: number }>();
+  let currentTotal = 0;
+
+  for (const e of expenses) {
+    if (e.currencyCode !== currencyCode) continue;
+    const amount = amountForMode(e, mode, myMemberId);
+    if (amount === 0) continue;
+    if (e.cycleId === selectedCycleId) {
+      currentTotal += amount;
+      const prev = currentByCat.get(e.categoryId);
+      if (prev) prev.amount += amount;
+      else currentByCat.set(e.categoryId, { name: e.categoryName, amount });
+    }
+    if (otherCycles.length === 0 || e.cycleId !== selectedCycleId) {
+      const prev = baselineByCat.get(e.categoryId);
+      if (prev) prev.amount += amount;
+      else baselineByCat.set(e.categoryId, { name: e.categoryName, amount });
+    }
+  }
+
+  const positiveCurrentTotal = [...currentByCat.values()].reduce((s, c) => s + Math.max(0, c.amount), 0);
+  const items: CategoryAlertItem[] = [];
+  for (const [categoryId, { name, amount }] of currentByCat) {
+    if (amount <= 0) continue;
+    const baseSum = Math.max(0, baselineByCat.get(categoryId)?.amount ?? 0);
+    const averageMinor = Math.round(baseSum / baselineCount);
+    const deltaPercent = averageMinor > 0 ? Math.round(((amount - averageMinor) / averageMinor) * 100) : null;
+    const status: CategoryAlertItem['status'] =
+      deltaPercent === null ? (otherCycles.length > 0 ? 'high' : 'normal')
+      : deltaPercent >= 20 ? 'high'
+      : deltaPercent <= -20 ? 'low'
+      : 'normal';
+    const maxVal = Math.max(amount, averageMinor, 1);
+    items.push({
+      categoryId,
+      categoryName: name,
+      currentMinor: amount,
+      averageMinor,
+      percentOfPeriod: positiveCurrentTotal > 0 ? Math.round((amount / positiveCurrentTotal) * 100) : (currentTotal > 0 ? Math.round((amount / currentTotal) * 100) : 0),
+      deltaPercent,
+      status,
+      currentRatio: amount / maxVal,
+      averageRatio: averageMinor / maxVal,
+    });
+  }
+
+  return items.sort((a, b) => {
+    const rank = (s: CategoryAlertItem['status']) => (s === 'high' ? 0 : s === 'normal' ? 1 : 2);
+    const byRank = rank(a.status) - rank(b.status);
+    if (byRank !== 0) return byRank;
+    if (a.status === 'high') {
+      return (b.deltaPercent ?? Infinity) - (a.deltaPercent ?? Infinity) || b.currentMinor - a.currentMinor;
+    }
+    return b.currentMinor - a.currentMinor;
+  });
+}
+
+/** Acumulado total de transferencias por par en todo el rango seleccionado. */
+export function transfersSummary(periods: PeriodTransfers[]): TransferSummaryItem[] {
+  const byPair = new Map<string, { fromId: string; toId: string; amountMinor: number }>();
+  for (const p of periods) {
+    for (const t of p.transfers) {
+      const key = `${t.fromId}->${t.toId}`;
+      const prev = byPair.get(key);
+      if (prev) prev.amountMinor += t.amountMinor;
+      else byPair.set(key, { fromId: t.fromId, toId: t.toId, amountMinor: t.amountMinor });
+    }
+  }
+  const list = [...byPair.values()].sort((a, b) => b.amountMinor - a.amountMinor);
+  const total = list.reduce((sum, item) => sum + item.amountMinor, 0);
+  const max = list[0]?.amountMinor ?? 0;
+  return list.map((item) => ({
+    ...item,
+    percentOfTotal: total > 0 ? Math.round((item.amountMinor / total) * 100) : 0,
+    ratio: max > 0 ? item.amountMinor / max : 0,
+  }));
 }
