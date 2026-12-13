@@ -342,6 +342,7 @@ export const es = {
   settings: {
     account: 'Tu cuenta',
     household: 'El hogar',
+    currency: 'Moneda predeterminada',
     versionOnly: (version: string) => `Versión ${version}`,
     versionApk: (version: string, when: string) => `Versión ${version} · instalada con el APK del ${when}`,
     versionUpdate: (version: string, when: string) => `Versión ${version} · actualizada el ${when}`,

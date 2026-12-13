@@ -93,6 +93,7 @@ export function CurrencySection({ memberId, otherId, meId, people, nameOf, curre
       )}
     </>
   );
-  // El mismo aire entre bloques que el resto de la pantalla.
-  return titled ? <View testID={`currency-${currencyCode}`} style={{ gap: 14 }}>{content}</View> : content;
+  // El mismo aire entre bloques que el resto de la pantalla. La View va siempre: si apareciera recién con la
+  // segunda moneda, el formulario de pago volvería a montarse y perdería lo escrito.
+  return <View {...(titled && { testID: `currency-${currencyCode}` })} style={{ gap: 14 }}>{content}</View>;
 }

@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { SignOutButton } from '@/features/auth/SignOutButton';
+import { DefaultCurrencyRow } from '@/features/household/DefaultCurrencyRow';
 import { useMembers } from '@/features/members/useMembers';
 import { es } from '@/i18n/es';
 import { AppVersion } from '@/ui/AppVersion';
@@ -25,6 +26,7 @@ export default function Settings() {
         {isAdmin && entry('chart-pie', es.split.title, '/configuracion/reparto')}
         {isAdmin && entry('email-plus-outline', es.invitations.title, '/configuracion/invitaciones')}
         {isAdmin && entry('calendar-month-outline', es.settings.period, '/configuracion/periodo')}
+        {isAdmin && <DefaultCurrencyRow />}
         {entry('credit-card-outline', es.methods.title, '/configuracion/medios')}
         {entry('shape-outline', es.categories.title, '/configuracion/categorias')}
       </Group>

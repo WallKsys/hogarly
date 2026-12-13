@@ -136,6 +136,16 @@ describe('monedas', () => {
   const tap = async (within_: ReturnType<typeof within>, name: string) =>
     act(async () => { await fireEvent.press(within_.getByRole('button', { name })); });
 
+  test('si aparece otra moneda con un pago a medio escribir, lo escrito sigue', async () => {
+    jest.mocked(fetchDetail).mockResolvedValueOnce([line({ amountMinor: 10000 })]).mockResolvedValue([line({ amountMinor: 10000 }), usd(2000)]);
+    const { client } = await open();
+    await act(async () => { await fireEvent.press(await screen.findByRole('button', { name: es.payments.register })); });
+    await act(async () => { await fireEvent.changeText(screen.getByLabelText(es.payments.amount), '12,34'); });
+    await act(async () => { await client.invalidateQueries(); });
+    expect(await screen.findByTestId('currency-USD')).toBeTruthy();
+    expect(screen.getByLabelText(es.payments.amount).props.value).toBe('12,34');
+  });
+
   test('cada moneda tiene su sección, con su frase, su total y su botón; la del hogar primero', async () => {
     jest.mocked(fetchDetail).mockResolvedValue([usd(-2000), line({ amountMinor: 10000 })]);
     await open();

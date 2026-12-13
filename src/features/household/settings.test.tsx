@@ -3,17 +3,20 @@ import Categorias from '../../../app/configuracion/categorias';
 import Configuracion from '../../../app/configuracion';
 import Periodo from '../../../app/configuracion/periodo';
 import { useSession } from '@/features/auth/SessionProvider';
+import { fetchHouseholdInfo } from '@/features/expenses/api';
 import { fetchCategories, saveCategory } from '@/features/household/categories';
 import { fetchPeriodSettings, setPeriodRule } from '@/features/household/period';
 import { fetchMembers } from '@/features/members/api';
 import { es } from '@/i18n/es';
-import { ApiError } from '@/lib/api';
+import { ApiError, callApi } from '@/lib/api';
 import { renderScreen } from '@/test/renderScreen';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/features/auth/api', () => ({ signOut: jest.fn() }));
 jest.mock('@/offline/OutboxProvider', () => ({ ...jest.requireActual('@/offline/OutboxProvider'), useOutbox: () => ({ waiting: 0, rejected: 0, wipe: async () => {} }) }));
 jest.mock('@/features/auth/SessionProvider', () => ({ useSession: jest.fn() }));
+jest.mock('@/lib/api', () => ({ ...jest.requireActual('@/lib/api'), callApi: jest.fn() }));
+jest.mock('@/features/expenses/api', () => ({ ...jest.requireActual('@/features/expenses/api'), fetchHouseholdInfo: jest.fn() }));
 jest.mock('@/features/members/api', () => ({ ...jest.requireActual('@/features/members/api'), fetchMembers: jest.fn() }));
 jest.mock('@/features/household/period', () => ({ ...jest.requireActual('@/features/household/period'), fetchPeriodSettings: jest.fn(), setPeriodRule: jest.fn() }));
 jest.mock('@/features/household/categories', () => ({ ...jest.requireActual('@/features/household/categories'), fetchCategories: jest.fn(), saveCategory: jest.fn() }));
@@ -33,6 +36,29 @@ beforeEach(() => {
   jest.mocked(fetchCategories).mockResolvedValue([{ id: 'c1', name: 'Comida' }]);
   jest.mocked(setPeriodRule).mockResolvedValue();
   jest.mocked(saveCategory).mockResolvedValue('nueva');
+  jest.mocked(fetchHouseholdInfo).mockResolvedValue({
+    currencyCode: 'ARS', exponent: 2, today: '2026-12-02', period: { startsOn: '2026-11-25', endsOn: '2026-12-24' },
+  });
+  jest.mocked(callApi).mockResolvedValue(null);
+});
+
+const currencyRow = `${es.settings.currency}: ARS`;
+const pickDollar = async () => {
+  await press(currencyRow);
+  await fireEvent.press(await screen.findByRole('radio', { name: 'USD · Dólar estadounidense' }));
+};
+
+test('quien administra cambia la moneda predeterminada', async () => {
+  await renderScreen(Configuracion);
+  await pickDollar();
+  expect(callApi).toHaveBeenCalledWith('updateHousehold', { currencyCode: 'USD' });
+});
+
+test('si no se puede cambiar la moneda, se ve por qué', async () => {
+  jest.mocked(callApi).mockRejectedValue(new ApiError('no_permission'));
+  await renderScreen(Configuracion);
+  await pickDollar();
+  expect(await screen.findByText(es.errors.no_permission)).toBeTruthy();
 });
 
 test('la configuración se ve en dos grupos', async () => {
@@ -50,6 +76,7 @@ test('un miembro común no ve lo que es de quien administra', async () => {
   expect(screen.queryByRole('button', { name: es.split.title })).toBeNull();
   expect(screen.queryByRole('button', { name: es.invitations.title })).toBeNull();
   expect(screen.queryByRole('button', { name: es.settings.period })).toBeNull();
+  expect(screen.queryByRole('button', { name: new RegExp(`^${es.settings.currency}`) })).toBeNull();
 });
 
 test('antes de guardar muestra el empalme', async () => {
