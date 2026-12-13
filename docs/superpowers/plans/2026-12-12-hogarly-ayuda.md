@@ -21,7 +21,7 @@
 
 ## Review Focus
 
-1. Una ⓘ dentro de una hoja (las fechas "a mano" de un fijo o de una tarjeta): abre su hoja encima y al cerrarla se vuelve a la anterior con lo elegido.
+1. Una ⓘ dentro de una hoja (las fechas "a mano" de un fijo o de una tarjeta): abre su hoja encima y al cerrarla se vuelve a la anterior con lo elegido. (Tarea 2)
 2. Letra grande: la ⓘ no empuja el rótulo ni queda fuera de la pantalla. (Tarea 1)
 3. Tema elegido: se mantiene al cerrar la app y al cerrar sesión; un valor guardado desconocido es "Como el celular". (Tarea 5)
 4. Celular sin app de mail: "Escribinos" muestra la dirección y no falla en silencio. (Tarea 4)
@@ -73,7 +73,7 @@
 
 No se tocan: `members.removeHelp`, `methods.archiveHelp`, `archiveCardHelp` (salen en la confirmación), `recurring.startsToday`, `dateRule.shortMonth`, `expenses.commonDetail` ni los textos del alta.
 
-- [ ] **Step 1: Pruebas.** En cada fila de la tabla: el texto no se ve, y tocar `Más información sobre <título>` lo muestra. Editar gasto: la ⓘ no está al mirar y sí al editar. Actualizar las pruebas que buscaban `copies` y `extraHelp` a la vista.
+- [ ] **Step 1: Pruebas.** En cada fila de la tabla: el texto no se ve, y tocar `Más información sobre <título>` lo muestra. Editar gasto: la ⓘ no está al mirar y sí al editar. Actualizar las pruebas que buscaban `copies` y `extraHelp` a la vista. La ⓘ de "A mano" dentro de una hoja abre la suya encima y, al cerrarla, la primera sigue abierta con lo elegido.
 - [ ] **Step 2: Run** `npx jest --selectProjects app` → FAIL.
 - [ ] **Step 3: Implementar.**
 - [ ] **Step 4: Run** `npx jest --selectProjects app && npm run typecheck` → PASS. **Commit** — `feat: las explicaciones, detrás de la i`
