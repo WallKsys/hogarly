@@ -39,6 +39,8 @@ export type Occurrence = {
   cycleId: string;
   expectedOn: LocalDate;
   estimatedMinor: number;
+  /** La suya: lo confirmado o salteado no cambia de moneda con el fijo. */
+  currencyCode: string;
   status: 'pending' | 'confirmed' | 'skipped';
   transactionId: string | null;
 };
@@ -90,14 +92,14 @@ type RecurringRow = {
   ends_on: string | null; version: number; recurring_shares: { member_id: string; weight: number }[];
 };
 
-const OCCURRENCE_COLUMNS = 'id, recurring_id, cycle_id, expected_on, estimated_minor, status, transaction_id';
+const OCCURRENCE_COLUMNS = 'id, recurring_id, cycle_id, expected_on, estimated_minor, currency_code, status, transaction_id';
 type OccurrenceRow = {
-  id: string; recurring_id: string; cycle_id: string; expected_on: string; estimated_minor: number;
+  id: string; recurring_id: string; cycle_id: string; expected_on: string; estimated_minor: number; currency_code: string;
   status: Occurrence['status']; transaction_id: string | null;
 };
 const occurrenceOf = (o: OccurrenceRow): Occurrence => ({
   id: o.id, recurringId: o.recurring_id, cycleId: o.cycle_id, expectedOn: o.expected_on, estimatedMinor: o.estimated_minor,
-  status: o.status, transactionId: o.transaction_id,
+  currencyCode: o.currency_code, status: o.status, transactionId: o.transaction_id,
 });
 
 /** Las ocurrencias de un período, por fecha esperada. */

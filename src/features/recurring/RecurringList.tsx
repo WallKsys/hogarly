@@ -66,7 +66,7 @@ export function RecurringList() {
         return (
           <Card key={o.id}>
             <Row
-              label={fijo.concept} detail={`${es.recurring.expected} ${formatDate(o.expectedOn)}`} amount={formatMoney(o.estimatedMinor, fijo.currencyCode)}
+              label={fijo.concept} detail={`${es.recurring.expected} ${formatDate(o.expectedOn)}`} amount={formatMoney(o.estimatedMinor, o.currencyCode)}
               leading={mark(fijo)} onPress={() => router.push(`/fijo/${fijo.id}`)}
             />
             <PendingActions
@@ -85,7 +85,7 @@ export function RecurringList() {
             const status = o.status === 'confirmed' ? es.recurring.confirmed : es.recurring.skipped;
             return (
               <Row
-                key={o.id} label={fijo.concept} detail={status} amount={formatMoney(o.estimatedMinor, fijo.currencyCode)} leading={mark(fijo)}
+                key={o.id} label={fijo.concept} detail={status} amount={formatMoney(o.estimatedMinor, o.currencyCode)} leading={mark(fijo)}
                 onPress={() => router.push(`/fijo/${fijo.id}`)}
               />
             );

@@ -26,7 +26,7 @@ const alquiler: Recurring = {
   scope: 'common', visibility: 'open', startsOn: '2026-11-01', endsOn: null, version: 3, shares: [],
 };
 const occurrence = (over: Partial<Occurrence> = {}): Occurrence => ({
-  id: 'o1', recurringId: 'r1', cycleId: 'cy1', expectedOn: '2026-12-10', estimatedMinor: 100000, status: 'pending', transactionId: null, ...over,
+  id: 'o1', recurringId: 'r1', cycleId: 'cy1', expectedOn: '2026-12-10', estimatedMinor: 100000, status: 'pending', transactionId: null, currencyCode: 'ARS', ...over,
 });
 
 const type = async (label: string, text: string) => fireEvent.changeText(await screen.findByLabelText(label), text);
@@ -55,9 +55,37 @@ test('muestra el fijo, su fecha esperada y la estimación precargada', async () 
 
 test('un fijo en una moneda sin decimales se confirma en esa moneda', async () => {
   jest.mocked(fetchRecurring).mockResolvedValue([{ ...alquiler, currencyCode: 'CLP' }]);
+  jest.mocked(fetchOccurrence).mockResolvedValue(occurrence({ currencyCode: 'CLP' }));
   await open();
   expect(await screen.findByDisplayValue('100.000')).toBeTruthy();
-  expect(screen.getByText('CLP')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Moneda: CLP' })).toBeTruthy();
+});
+
+const pickCurrency = async (option: string) => {
+  await fireEvent.press(await screen.findByRole('button', { name: /^Moneda: / }));
+  await choose(option);
+};
+const DOLLAR = 'USD · Dólar estadounidense';
+
+test('en otra moneda el monto se escribe de nuevo y no toca la estimación', async () => {
+  await open();
+  await pickCurrency(DOLLAR);
+  expect(screen.getByLabelText(es.recurring.amountThisTime).props.value).toBe('');
+  expect(screen.queryByText(es.expenses.amountInvalid)).toBeNull();
+  expect(screen.getByRole('button', { name: es.recurring.confirmNow })).toBeDisabled();
+  await type(es.recurring.amountThisTime, '1.000,00');
+  expect(screen.queryByText(es.recurring.updateEstimate)).toBeNull();
+  await press(es.recurring.confirmNow);
+  await waitFor(() => expect(confirmOccurrence).toHaveBeenCalledWith({ occurrenceId: 'o1', amount: 100000, currencyCode: 'USD' }));
+});
+
+test('volver a la moneda del fijo repone la estimación', async () => {
+  await open();
+  await pickCurrency(DOLLAR);
+  await pickCurrency('ARS · Peso argentino');
+  expect(screen.getByDisplayValue('1.000,00')).toBeTruthy();
+  await press(es.recurring.confirmNow);
+  await waitFor(() => expect(confirmOccurrence).toHaveBeenCalledWith({ occurrenceId: 'o1' }));
 });
 
 test('confirmar sin tocar nada manda solo la ocurrencia y muestra en qué período cuenta', async () => {

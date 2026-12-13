@@ -8,6 +8,7 @@ import { SplitSheetRow } from '@/features/expenses/SplitChoice';
 import { useFormData, type FormData } from '@/features/expenses/useFormData';
 import { useSplitChoice } from '@/features/expenses/useSplitChoice';
 import { gridCategories } from '@/features/household/categoryUsage';
+import { CurrencyAmountField } from '@/features/household/CurrencyAmountField';
 import { saveRecurring, type Recurring } from '@/features/recurring/api';
 import { ruleText } from '@/features/recurring/ruleText';
 import { existingSplit } from '@/features/recurring/split';
@@ -15,7 +16,7 @@ import { es } from '@/i18n/es';
 import { ApiError, errorText } from '@/lib/api';
 import { newId } from '@/lib/newId';
 import { CategoryGrid } from '@/ui/CategoryGrid';
-import { AmountField, Button, ChoiceList, ErrorText, Field, Help, InfoRow, Label, LinkButton, Segmented, YES_NO } from '@/ui/controls';
+import { Button, ChoiceList, ErrorText, Field, Help, InfoRow, Label, LinkButton, Segmented, YES_NO } from '@/ui/controls';
 import { DateRulePicker, defaultRule } from '@/ui/DateRulePicker';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { SheetRow } from '@/ui/Sheet';
@@ -33,10 +34,11 @@ function RecurringFields({ data, onDone, recurring }: { data: FormData; onDone: 
   const [id] = useState(() => recurring?.id ?? newId());
   const opened = useOpenedVersion(recurring?.version ?? 1);
   const [concept, setConcept] = useState(recurring?.concept ?? '');
-  // Un fijo existente se edita en su moneda; uno nuevo nace en la del hogar.
-  const currency = recurring?.currencyCode ?? info.currencyCode;
+  // Un fijo existente se edita en su moneda; uno nuevo nace en la que se ve al abrir.
+  const [currency, setCurrency] = useState(recurring?.currencyCode ?? info.currencyCode);
   const exponent = currencyExponent(currency) ?? 2;
-  const [amountText, setAmountText] = useState(recurring ? formatAmount(recurring.estimatedMinor, exponent) : '');
+  const saved = recurring ? formatAmount(recurring.estimatedMinor, currencyExponent(recurring.currencyCode) ?? 2) : '';
+  const [amountText, setAmountText] = useState(saved);
   const [categoryId, setCategoryId] = useState(recurring?.categoryId ?? null);
   const [methodId, setMethodId] = useState(recurring?.methodId ?? null);
   const [cardId, setCardId] = useState<string | null>(recurring?.cardId ?? null);
@@ -72,12 +74,19 @@ function RecurringFields({ data, onDone, recurring }: { data: FormData; onDone: 
       ...(card && { cardId: card.id }),
       ...(method.payerId === null && { paidById: paidById ?? me.id }),
       estimated: amountMinor,
+      currencyCode: currency,
       dateRule: rule,
       autoConfirm: auto,
       split: splitInput,
       startsOn: recurring?.startsOn ?? info.today,
       ...(recurring?.endsOn && { endsOn: recurring.endsOn }),
     });
+  }
+
+  function changeCurrency(code: string) {
+    // El estimado que ya existe no pasa de una moneda a otra: se escribe de nuevo.
+    if (recurring && code !== currency) setAmountText(code === recurring.currencyCode ? saved : '');
+    setCurrency(code);
   }
 
   function changeMethod(nextMethodId: string, nextCardId: string | null) {
@@ -92,8 +101,8 @@ function RecurringFields({ data, onDone, recurring }: { data: FormData; onDone: 
   return (
     <>
       {(opened.changed || stale) && <Help>{es.expenses.changedWhileEditing}</Help>}
-      <AmountField
-        label={es.recurring.estimated} value={amountText} onChangeText={setAmountText} currency={currency}
+      <CurrencyAmountField
+        label={es.recurring.estimated} value={amountText} onChangeText={setAmountText} currency={currency} onCurrency={changeCurrency}
         error={amountText !== '' && amountMinor === null ? es.expenses.amountInvalid : undefined}
       />
       <Field label={es.recurring.name} value={concept} onChangeText={setConcept} maxLength={120} error={concept !== '' && !nameOk ? es.recurring.nameRequired : undefined} />
