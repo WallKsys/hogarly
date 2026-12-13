@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import Inicio from '../../../app/(tabs)/index';
 import type { Member } from '@/domain/permissions';
 import { useSession } from '@/features/auth/SessionProvider';
@@ -14,6 +15,7 @@ import { fetchOccurrences, fetchRecurring, syncRecurring } from '@/features/recu
 import { es } from '@/i18n/es';
 import { useOutbox } from '@/offline/OutboxProvider';
 import { renderScreen } from '@/test/renderScreen';
+import { palettes } from '@/ui/theme';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/offline/OutboxProvider', () => ({ ...jest.requireActual('@/offline/OutboxProvider'), useOutbox: jest.fn() }));
@@ -264,4 +266,14 @@ test('un medio sin cierre no pide confirmar resúmenes viejos', async () => {
   await settled();
   await waitFor(() => expect(fetchDueStatements).toHaveBeenCalled());
   expect(screen.queryByText(es.home.statement('Visa'))).toBeNull();
+});
+
+test('en los últimos, la cuota va junto al nombre y el reintegro en verde', async () => {
+  jest.mocked(fetchExpenses).mockResolvedValue([
+    expense('1', 100, { concept: 'Heladera', installmentNumber: 3, installmentCount: 6 }), expense('2', -500, { isRefund: true }),
+  ]);
+  await open();
+  expect(await screen.findByText('Heladera 3/6')).toBeTruthy();
+  expect([palettes.light.positive, palettes.dark.positive]).toContain((StyleSheet.flatten(screen.getByText('ARS -5,00').props.style) as { color: string }).color);
+  expect(StyleSheet.flatten(screen.getByRole('button', { name: 'Heladera 3/6' }).props.style)).toMatchObject({ borderRadius: 18 });
 });

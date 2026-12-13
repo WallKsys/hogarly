@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import Detalle from '../../../app/gasto/[id]';
 import Gastos from '../../../app/(tabs)/gastos';
 import type { Member } from '@/domain/permissions';
@@ -13,6 +14,7 @@ import { es } from '@/i18n/es';
 import { ApiError } from '@/lib/api';
 import { openRow, pick } from '@/test/form';
 import { renderScreen } from '@/test/renderScreen';
+import { palettes } from '@/ui/theme';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/features/auth/SessionProvider', () => ({ useSession: jest.fn() }));
@@ -79,7 +81,7 @@ const openDetail = (id = 'p1') => renderScreen(Gastos, { 'gasto/[id]': Detalle }
 describe('la lista', () => {
   test('muestra los gastos del período en curso, con la cuota y un aviso en lo privado', async () => {
     await renderScreen(Gastos);
-    expect(await screen.findByText('Heladera')).toBeTruthy();
+    expect(await screen.findByText(/^Heladera/)).toBeTruthy();
     expect(screen.getByText(/ARS 33,33/)).toBeTruthy();
     expect(screen.getByText(/2\/3/)).toBeTruthy();
     expect(screen.getByText(/Regalo/)).toBeTruthy();
@@ -111,13 +113,35 @@ describe('la lista', () => {
     jest.mocked(fetchExpenses).mockResolvedValue([refundRow({ visibility: 'private' })]);
     await renderScreen(Gastos);
     expect(await screen.findByText('ARS -5,00')).toBeTruthy();
-    expect(screen.getByText(`${es.expenses.refund} · ${es.expenses.private}`)).toBeTruthy();
+    expect(await screen.findByText(`Casa · Ana · Común · ${es.expenses.refund} · ${es.expenses.private}`)).toBeTruthy();
+  });
+
+  test('cada gasto dice categoría, quién pagó y el alcance; la cuota va junto al nombre', async () => {
+    jest.mocked(fetchExpenses).mockResolvedValue([
+      cuota(2), single({ id: 'x', purchaseId: 'p3', concept: null, categoryName: 'Comida', scope: 'partial', paidById: 'beto' }),
+      single({ id: 'y', purchaseId: 'p4', concept: 'Gimnasio', scope: 'personal' }),
+    ]);
+    await renderScreen(Gastos);
+    expect(await screen.findByText('Heladera 2/3')).toBeTruthy();
+    expect(await screen.findByText('Casa · Ana · Común')).toBeTruthy();
+    // Sin concepto el nombre es la categoría y no se repite.
+    expect(screen.getByText('Comida')).toBeTruthy();
+    expect(screen.getByText('Beto · Algunas personas')).toBeTruthy();
+    expect(screen.getByText('Casa · Ana · Personal')).toBeTruthy();
+  });
+
+  test('cada gasto es una tarjeta aparte y el reintegro va en verde', async () => {
+    jest.mocked(fetchExpenses).mockResolvedValue([single({ concept: 'Cena' }), refundRow()]);
+    await renderScreen(Gastos);
+    const row = await screen.findByRole('button', { name: 'Cena' });
+    expect(StyleSheet.flatten(row.props.style)).toMatchObject({ borderRadius: 18 });
+    expect([palettes.light.positive, palettes.dark.positive]).toContain((StyleSheet.flatten(screen.getByText('ARS -5,00').props.style) as { color: string }).color);
   });
 
   test('sin categorías guardadas la lista se ve igual', async () => {
     jest.mocked(fetchCategories).mockRejectedValue(new Error('sin señal'));
     await renderScreen(Gastos);
-    expect(await screen.findByText('Heladera')).toBeTruthy();
+    expect(await screen.findByText(/^Heladera/)).toBeTruthy();
     expect(screen.getByText('ARS 33,33')).toBeTruthy();
   });
 
@@ -129,7 +153,7 @@ describe('la lista', () => {
 
   test('se puede mirar el período anterior', async () => {
     await renderScreen(Gastos);
-    await screen.findByText('Heladera');
+    await screen.findByText(/^Heladera/);
     await press(es.expenses.previousPeriod);
     await waitFor(() => expect(fetchExpenses).toHaveBeenCalledWith('cy0'));
   });
@@ -535,7 +559,7 @@ describe('corregir la moneda', () => {
 describe('de la lista al detalle', () => {
   test('tocar un gasto abre su detalle', async () => {
     await renderScreen(Gastos, { 'gasto/[id]': Detalle });
-    fireEvent.press(await screen.findByText('Heladera'));
+    fireEvent.press(await screen.findByText(/^Heladera/));
     expect(await screen.findByText(es.expenses.edit)).toBeTruthy();
     expect(fetchPurchase).toHaveBeenCalledWith('p1');
   });

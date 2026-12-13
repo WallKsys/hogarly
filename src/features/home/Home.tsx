@@ -24,7 +24,7 @@ import { useSyncRecurring } from '@/features/recurring/useSyncRecurring';
 import { es } from '@/i18n/es';
 import { formatDayMonth, formatMoney, formatShortMoney } from '@/i18n/format';
 import { Columns } from '@/ui/Columns';
-import { Empty, Group, Initial, LinkButton, Row, Screen, SectionTitle } from '@/ui/controls';
+import { Empty, Initial, LinkButton, Row, Screen, SectionTitle } from '@/ui/controls';
 import { Hero, HeroAction } from '@/ui/Hero';
 import { QueryStatus } from '@/ui/QueryStatus';
 
@@ -155,11 +155,9 @@ export function Home() {
           <SectionTitle>{es.home.latest}</SectionTitle>
           {spent.length === 0 ? <Empty>{es.expenses.empty}</Empty> : (
             <>
-              <Group>
-                {(spent as Expense[]).slice(0, 5).map((e) => (
-                  <ExpenseRow key={e.id} expense={e} category={categoryOf(e)} detail={`${nameOf(e.paidById)} · ${dayOf(e.purchasedOn)}`} />
-                ))}
-              </Group>
+              {(spent as Expense[]).slice(0, 5).map((e) => (
+                <ExpenseRow key={e.id} expense={e} category={categoryOf(e)} detail={`${nameOf(e.paidById)} · ${dayOf(e.purchasedOn)}`} />
+              ))}
               <LinkButton label={es.home.seeAll} onPress={() => router.push('/gastos')} />
             </>
           )}
