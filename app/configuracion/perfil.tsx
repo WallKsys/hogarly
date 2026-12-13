@@ -3,12 +3,15 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking } from 'react-native';
 import type { Input } from '@/domain/api';
+import { signOut } from '@/features/auth/api';
+import { deleteMyAccount } from '@/features/auth/deleteAccount';
 import { useSession } from '@/features/auth/SessionProvider';
 import { fetchMyProfile, myProfileKey, type Profile } from '@/features/members/api';
 import { getPushPermission, registerPushToken, type PushPermission } from '@/features/notifications/push';
 import { es } from '@/i18n/es';
 import { callApi, errorText } from '@/lib/api';
-import { Button, Chips, ErrorText, Field, Help, LinkButton, Screen } from '@/ui/controls';
+import { useOutbox } from '@/offline/OutboxProvider';
+import { Button, Chips, ErrorText, Field, Help, LinkButton, Screen, SectionTitle } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
 import { InfoButton } from '@/ui/InfoButton';
@@ -77,6 +80,47 @@ function ProfileForm({ initial }: { initial: Profile }) {
         disabled={save.isPending || !profile.displayName.trim() || Object.keys(changed).length === 0}
         onPress={() => save.mutate(changed)}
       />
+      <DeleteAccountSection />
+    </>
+  );
+}
+
+function DeleteAccountSection() {
+  const { wipe } = useOutbox();
+  const [asking, setAsking] = useState(false);
+  const [word, setWord] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+
+  async function confirmDelete() {
+    setBusy(true);
+    setError(null);
+    try {
+      await deleteMyAccount();
+      await wipe().catch(() => {});
+      await signOut().catch(() => {});
+    } catch (e) {
+      setError(e);
+      setBusy(false);
+    }
+  }
+
+  if (!asking) {
+    return <LinkButton label={es.settings.deleteAccount} onPress={() => setAsking(true)} />;
+  }
+  const confirmed = word.trim().toUpperCase() === es.settings.deleteAccountWord;
+  return (
+    <>
+      <SectionTitle>{es.settings.deleteAccount}</SectionTitle>
+      <Help>{es.settings.deleteAccountHelp}</Help>
+      <Field label={es.settings.deleteAccountPrompt} value={word} onChangeText={setWord} autoCapitalize="characters" />
+      <ErrorText>{errorText(error)}</ErrorText>
+      <Button
+        label={es.settings.deleteAccountConfirm}
+        disabled={busy || !confirmed}
+        onPress={() => void confirmDelete()}
+      />
+      <LinkButton label={es.settings.deleteAccountCancel} onPress={() => { setAsking(false); setWord(''); setError(null); }} />
     </>
   );
 }

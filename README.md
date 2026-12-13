@@ -4,7 +4,7 @@ App para llevar los gastos de un hogar: cuánto se gastó, cuánto está comprom
 
 Busca **orden, previsibilidad y practicidad al cargar**, y se adapta a cualquier hogar: miembros, repartos, medios de pago, períodos, categorías, monedas y tope son configuración, no código.
 
-> **Estado:** en desarrollo, fase 4 de 5. Hoy permite entrar con Google, crear y configurar un hogar, cargar compras (en efectivo, tarjeta, cuotas y varias monedas), reintegros y fijos —incluso sin señal para compras—, ver el avance contra el tope en Inicio, consultar saldos y registrar pagos con confirmación, además de tema claro/oscuro y guía de ayuda integrada. Faltan búsqueda de gastos, pantalla de Análisis y la fase 5 (avisos y borrar cuenta).
+> **Estado:** MVP completo (fases 1 a 5). Permite entrar con Google, crear y configurar un hogar, cargar compras (en efectivo, tarjeta, cuotas y varias monedas), reintegros y fijos —incluso sin señal para compras—, buscar y paginar movimientos, ver el avance contra el tope en Inicio, consultar saldos y registrar pagos con confirmación, analizar gastos por categoría y período, recibir avisos push, elegir tema claro/oscuro, leer la guía integrada y borrar la cuenta.
 
 ## Contenido
 
@@ -27,8 +27,8 @@ Busca **orden, previsibilidad y practicidad al cargar**, y se adapta a cualquier
 | 1. Base | Ingreso con Google, crear hogar, reglas de acceso | Completa y probada en celulares |
 | 2. Configuración | Miembros (con salida en un paso), invitaciones, medios, tarjetas, resúmenes, categorías, período, moneda predeterminada y tope | Completa y probada en celulares |
 | 3. Gastos | Función `api` unificada, compras, cuotas, reintegros, fijos, carga de compras sin señal y múltiples monedas | Completa y probada en celulares |
-| 4. Saldos, Inicio y Análisis | Saldos exigibles, pagos con confirmación, Inicio con tope y resumen, rediseño visual, tema claro/oscuro y ayuda integrada; faltan búsqueda de gastos y Análisis (gráficos) | En curso |
-| 5. Avisos y prueba real | Avisos push, borrar cuenta y prueba de uso | Pendiente |
+| 4. Saldos, Inicio y Análisis | Saldos exigibles, pagos con confirmación, Inicio con tope y resumen, búsqueda y paginación de gastos, Análisis (gráficos), rediseño visual, tema claro/oscuro y ayuda integrada | Completa y probada en celulares |
+| 5. Avisos y prueba real | Avisos push (gastos comunes, tope, pagos y resúmenes), borrar cuenta y APK instalable | Completa; en prueba real |
 
 Fuera del MVP: iPhone, publicación en tiendas, importar resúmenes, ingresos y más de un hogar por persona.
 

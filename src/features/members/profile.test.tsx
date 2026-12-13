@@ -1,5 +1,7 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 import Perfil from '../../../app/configuracion/perfil';
+import { signOut } from '@/features/auth/api';
+import { deleteMyAccount } from '@/features/auth/deleteAccount';
 import { useSession } from '@/features/auth/SessionProvider';
 import { fetchMyProfile } from '@/features/members/api';
 import { es } from '@/i18n/es';
@@ -9,6 +11,12 @@ import { readBehindInfo } from '@/test/info';
 import { renderScreen } from '@/test/renderScreen';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+jest.mock('@/features/auth/api', () => ({ signOut: jest.fn() }));
+jest.mock('@/features/auth/deleteAccount', () => ({ deleteMyAccount: jest.fn() }));
+jest.mock('@/offline/OutboxProvider', () => ({
+  ...jest.requireActual('@/offline/OutboxProvider'),
+  useOutbox: () => ({ waiting: 0, rejected: 0, wipe: jest.fn(async () => {}) }),
+}));
 jest.mock('@/features/auth/SessionProvider', () => ({ useSession: jest.fn() }));
 jest.mock('@/features/members/api', () => ({
   ...jest.requireActual('@/features/members/api'),
@@ -64,6 +72,22 @@ test('si el permiso del celular está bloqueado y los avisos prendidos, muestra 
   await renderScreen(Perfil);
   expect(await screen.findByText(es.settings.notificationsDenied)).toBeTruthy();
   expect(screen.getByRole('button', { name: es.settings.openSettings })).toBeTruthy();
+});
+
+test('borrar cuenta pide escribir BORRAR y llama a deleteMyAccount + signOut', async () => {
+  jest.mocked(deleteMyAccount).mockResolvedValue({ householdDeleted: false });
+  jest.mocked(signOut).mockResolvedValue();
+  await renderScreen(Perfil);
+  await fireEvent.press(await screen.findByRole('button', { name: es.settings.deleteAccount }));
+  const confirmBtn = screen.getByRole('button', { name: es.settings.deleteAccountConfirm });
+  expect(confirmBtn).toBeDisabled();
+
+  await fireEvent.changeText(screen.getByLabelText(es.settings.deleteAccountPrompt), 'borrar');
+  expect(screen.getByRole('button', { name: es.settings.deleteAccountConfirm })).not.toBeDisabled();
+
+  await fireEvent.press(screen.getByRole('button', { name: es.settings.deleteAccountConfirm }));
+  expect(deleteMyAccount).toHaveBeenCalledTimes(1);
+  expect(signOut).toHaveBeenCalledTimes(1);
 });
 
 test('sin cambios no hay nada que guardar', async () => {
