@@ -74,3 +74,17 @@ test('un importe enorme se achica en vez de cortarse', async () => {
   const figure = await screen.findByText('ARS 9.876.543.210,98');
   expect(figure.props).toMatchObject({ adjustsFontSizeToFit: true, numberOfLines: 1, maxFontSizeMultiplier: 1.3 });
 });
+
+test.each([
+  [62000, '62 % del tope gastado'], [74900, '74 % del tope gastado'], [100000, '100 % del tope gastado'],
+  [107000, 'Tope superado · 107 % gastado'], [-5000, '0 % del tope gastado'],
+])('gastado %s centavos de 100000 dice "%s"', async (spent, shown) => {
+  await show([item(spent)]);
+  expect(await screen.findByText(shown)).toBeTruthy();
+});
+
+test('sin tope no hay porcentaje', async () => {
+  await show([item(50000)], [], null);
+  await screen.findByText('ARS 500,00');
+  expect(screen.queryByText(/%/)).toBeNull();
+});

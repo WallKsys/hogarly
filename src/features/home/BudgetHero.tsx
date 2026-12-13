@@ -21,8 +21,12 @@ export function BudgetHero({ title, summary, totalMinor, periodEnd, ended = fals
     : willOverMinor > 0 ? [willOverMinor, es.home.willOver]
     : [summary.leftMinor, es.home.leftUntil(formatDayMonth(periodEnd))];
 
+  // Hacia abajo: no dice 75 % ni 100 % antes de que el color cambie.
+  const used = totalMinor === null ? null : Math.max(Math.floor((summary.spentMinor * 100) / totalMinor), 0);
+  const lead = used === null ? undefined : overMinor > 0 ? es.home.overUsed(used) : es.home.used(used);
+
   return (
-    <Hero title={title} figure={money(figure)} caption={caption} action={action} tone={summary.tone}>
+    <Hero title={title} {...(lead !== undefined && { lead })} figure={money(figure)} caption={caption} action={action} tone={summary.tone}>
       {totalMinor !== null && (
         <>
           <HeroBar label={es.home.barLabel(Math.round(spentShare * 100), Math.round(committedShare * 100))} filled={spentShare} faded={committedShare} />

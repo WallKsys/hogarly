@@ -10,8 +10,8 @@ import { makeStyles, useTheme } from '@/ui/theme';
 export type Tone = 'ok' | 'warn' | 'over';
 
 /** El bloque de color de arriba. Va en `Screen hero`. */
-export function Hero({ title, caption, figure, more = [], back = false, action, tone = 'ok', children }: {
-  title: string; caption?: string; /** El número clave. */ figure?: string;
+export function Hero({ title, lead, caption, figure, more = [], back = false, action, tone = 'ok', children }: {
+  title: string; /** Arriba del número. */ lead?: string; caption?: string; /** El número clave. */ figure?: string;
   /** Más líneas como la primera: una por cada otra moneda, que es su `id` (dos pueden decir lo mismo). */
   more?: { id: string; title: string; figure?: string }[];
   back?: boolean; action?: ReactNode; tone?: Tone; /** Lo que va debajo de la leyenda. */ children?: ReactNode;
@@ -32,6 +32,7 @@ export function Hero({ title, caption, figure, more = [], back = false, action, 
         <Text accessibilityRole="header" style={styles.title}>{title}</Text>
         {action}
       </View>
+      {lead !== undefined && <Text style={styles.caption}>{lead}</Text>}
       {figure !== undefined && <Text maxFontSizeMultiplier={1.3} adjustsFontSizeToFit numberOfLines={1} style={styles.figure}>{figure}</Text>}
       {more.map((line) => (
         <View key={line.id}>

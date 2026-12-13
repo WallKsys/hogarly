@@ -35,6 +35,7 @@ Se quitan la lista de miembros y "Cerrar sesión" (siguen en Configuración). El
 - **Cuenta el gasto común del período en curso, en la moneda del tope.** Los reintegros restan. De una compra en cuotas, la cuota de este período.
 - **Te quedan** = tope − gastado − fijos comunes sin confirmar de este período.
 - **La barra** tiene dos tramos: lo gastado y, más claro, los fijos sin confirmar.
+- **Arriba del número, el porcentaje consumido**, como en el boceto: "62 % del tope gastado"; pasado el tope, "Tope superado · 107 % gastado" y el número es por cuánto. Mira solo lo gastado y redondea hacia abajo. Sin tope no aparece. (Pedido al probarlo, 2026-12-12.)
 - **El color del bloque mira solo lo gastado:** verde hasta el primer umbral del hogar (75 %), ámbar desde ahí y rojo desde el 100 %.
 - El gasto común en **otras monedas** va en un renglón por moneda, sin sumarse.
 
