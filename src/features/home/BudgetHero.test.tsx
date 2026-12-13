@@ -77,7 +77,7 @@ test('un importe enorme se achica en vez de cortarse', async () => {
 
 test.each([
   [62000, '62 % del tope gastado'], [74900, '74 % del tope gastado'], [100000, '100 % del tope gastado'],
-  [107000, 'Tope superado · 107 % gastado'], [-5000, '0 % del tope gastado'],
+  [107000, 'Tope superado por un 7 %'], [-5000, '0 % del tope gastado'],
 ])('gastado %s centavos de 100000 dice "%s"', async (spent, shown) => {
   await show([item(spent)]);
   expect(await screen.findByText(shown)).toBeTruthy();
