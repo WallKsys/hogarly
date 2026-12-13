@@ -13,6 +13,7 @@ import { Saved } from '@/features/expenses/Saved';
 import { MethodPicker } from '@/features/expenses/MethodPicker';
 import { SplitSheetRow } from '@/features/expenses/SplitChoice';
 import { gridCategories } from '@/features/household/categoryUsage';
+import { CurrencyAmountField } from '@/features/household/CurrencyAmountField';
 import { useFormData, type FormData } from '@/features/expenses/useFormData';
 import { useSplitChoice } from '@/features/expenses/useSplitChoice';
 import { es } from '@/i18n/es';
@@ -20,7 +21,7 @@ import { formatDate, formatMoney } from '@/i18n/format';
 import { errorText, isNoSignal } from '@/lib/api';
 import { newId } from '@/lib/newId';
 import { CategoryGrid } from '@/ui/CategoryGrid';
-import { AmountField, Button, ChoiceList, ErrorText, Field, Help, InfoRow, LinkButton, Screen } from '@/ui/controls';
+import { Button, ChoiceList, ErrorText, Field, Help, InfoRow, LinkButton, Screen } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { SheetRow } from '@/ui/Sheet';
 import { useSave } from '@/ui/useSave';
@@ -41,6 +42,7 @@ function RefundFields({ data, title, top, onDone, refundOf }: Props & { data: Fo
   const { userId } = useSession();
   const [id] = useState(newId);
   const [amountText, setAmountText] = useState('');
+  const [chosen, setChosen] = useState(info.currencyCode);
   const [concept, setConcept] = useState('');
   const [methodId, setMethodId] = useState<string | null>(null);
   const [cardId, setCardId] = useState<string | null>(null);
@@ -70,8 +72,8 @@ function RefundFields({ data, title, top, onDone, refundOf }: Props & { data: Fo
   const persons = household.members.filter((m) => m.kind === 'person');
   if (result) return <Screen back title={title}><Saved countsIn={result.countsIn} onDone={onDone} /></Screen>;
 
-  // Vinculado, la moneda es la de la compra; suelto, la del hogar.
-  const currency = from?.currencyCode ?? info.currencyCode;
+  // Vinculado, la moneda es la de la compra; suelto, se elige como en un gasto.
+  const currency = from?.currencyCode ?? chosen;
   const money = (minor: number) => formatMoney(minor, currency);
   const amountMinor = parseAmount(amountText, currencyExponent(currency) ?? 2);
   const linked = picked !== null;
@@ -83,7 +85,7 @@ function RefundFields({ data, title, top, onDone, refundOf }: Props & { data: Fo
 
   function submit() {
     if (!valid || amountMinor === null || date.date === null) return;
-    const chosen = linked ? null : split.split();
+    const shared = linked ? null : split.split();
     save.mutate({
       id,
       purchasedOn: date.date,
@@ -92,7 +94,7 @@ function RefundFields({ data, title, top, onDone, refundOf }: Props & { data: Fo
       ...(concept.trim() && { concept: concept.trim() }),
       ...(method.payerId === null && { paidById: paidById ?? from?.paidById ?? me.id }),
       amount: amountMinor,
-      ...(linked ? { refundOf: picked } : { categoryId: category.id, split: chosen! }),
+      ...(linked ? { refundOf: picked } : { categoryId: category.id, split: shared!, currencyCode: currency }),
     });
   }
 
@@ -135,8 +137,9 @@ function RefundFields({ data, title, top, onDone, refundOf }: Props & { data: Fo
         <InfoRow label={`${es.expenses.original}: ${from.concept ?? from.categoryName}`} detail={`${money(from.amountMinor)} · ${formatDate(from.purchasedOn)}`} />
       ) : gone ? <Help>{es.expenses.gone}</Help> : null}
       {linked && <Help>{es.expenses.copies}</Help>}
-      <AmountField
+      <CurrencyAmountField
         label={es.expenses.amount} value={amountText} onChangeText={setAmountText} currency={currency}
+        {...(!linked && { onCurrency: setChosen })}
         error={amountText !== '' && amountMinor === null ? es.expenses.amountInvalid : undefined}
       />
       {exceeds && <Help>{es.expenses.exceeds}</Help>}

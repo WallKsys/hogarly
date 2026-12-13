@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import type { Input, Output } from '@/domain/api';
+import { currencyExponent } from '@/domain/currencies';
 import { amountFits, formatAmount, installmentAmounts, parseAmount } from '@/domain/purchase';
 import { DateFields, useDateChoice } from '@/features/expenses/DateChoice';
 import { RefundForm } from '@/features/expenses/RefundForm';
@@ -7,6 +8,7 @@ import { Saved, SavedOffline } from '@/features/expenses/Saved';
 import { MethodPicker } from '@/features/expenses/MethodPicker';
 import { SplitSheetRow } from '@/features/expenses/SplitChoice';
 import { gridCategories } from '@/features/household/categoryUsage';
+import { CurrencyAmountField } from '@/features/household/CurrencyAmountField';
 import { useFormData, type FormData } from '@/features/expenses/useFormData';
 import { useSplitChoice } from '@/features/expenses/useSplitChoice';
 import { es } from '@/i18n/es';
@@ -14,7 +16,7 @@ import { errorText } from '@/lib/api';
 import { newId } from '@/lib/newId';
 import { useOutbox } from '@/offline/OutboxProvider';
 import { CategoryGrid } from '@/ui/CategoryGrid';
-import { AmountField, Button, ChoiceList, Chips, ErrorText, Field, Help, InfoRow, LinkButton, Screen, Segmented } from '@/ui/controls';
+import { Button, ChoiceList, Chips, ErrorText, Field, Help, InfoRow, LinkButton, Screen, Segmented } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { SheetRow } from '@/ui/Sheet';
 import { useSave } from '@/ui/useSave';
@@ -53,6 +55,8 @@ function PurchaseFields({ data, title, top, onDone }: PurchaseProps & { data: Fo
   const { household, methods, categories, usage, info, me } = data;
   const [id] = useState(newId);
   const [amountText, setAmountText] = useState('');
+  // La que se ve al abrir: si la predeterminada cambia mientras tanto, lo escrito no cambia de moneda.
+  const [currency, setCurrency] = useState(info.currencyCode);
   const [concept, setConcept] = useState('');
   const [methodId, setMethodId] = useState<string | null>(null);
   const [cardId, setCardId] = useState<string | null>(null);
@@ -85,7 +89,7 @@ function PurchaseFields({ data, title, top, onDone }: PurchaseProps & { data: Fo
     );
   }
 
-  const exponent = info.exponent;
+  const exponent = currencyExponent(currency) ?? 2;
   const amountMinor = parseAmount(amountText, exponent);
   const count = method.installments ? wholeNumber(countText) : 1;
   const countOk = count !== null && count >= 1 && count <= 120;
@@ -111,6 +115,7 @@ function PurchaseFields({ data, title, top, onDone }: PurchaseProps & { data: Fo
       ...(concept.trim() && { concept: concept.trim() }),
       ...(method.payerId === null && { paidById: paidById ?? me.id }),
       amount: { kind: installments ? kind : 'total', minor: amountMinor },
+      currencyCode: currency,
       ...(installments && { installments: { count, first: first! } }),
       split: chosen,
     });
@@ -139,8 +144,8 @@ function PurchaseFields({ data, title, top, onDone }: PurchaseProps & { data: Fo
       </>
     )}>
       {top}
-      <AmountField
-        label={es.expenses.amount} value={amountText} onChangeText={setAmountText} currency={info.currencyCode}
+      <CurrencyAmountField
+        label={es.expenses.amount} value={amountText} onChangeText={setAmountText} currency={currency} onCurrency={setCurrency}
         error={amountText !== '' && amountMinor === null ? es.expenses.amountInvalid : undefined}
       />
       <Field label={es.expenses.concept} value={concept} onChangeText={setConcept} maxLength={120} />

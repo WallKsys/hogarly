@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import Carga from '../../../app/carga/index';
 import type { Member } from '@/domain/permissions';
 import { useSession } from '@/features/auth/SessionProvider';
@@ -273,7 +273,7 @@ test('un gasto común de hoy: monto, categoría y Guardar', async () => {
   await waitFor(() => expect(createPurchase).toHaveBeenCalled());
   expect(sent()).toEqual({
     id: expect.any(String), purchasedOn: '2026-12-03', methodId: 'cash', categoryId: 'casa', paidById: 'ana',
-    amount: { kind: 'total', minor: 1000 }, split: { scope: 'common' },
+    amount: { kind: 'total', minor: 1000 }, split: { scope: 'common' }, currencyCode: 'ARS',
   });
 });
 
@@ -459,6 +459,65 @@ describe('reintegro', () => {
   });
 });
 
+describe('moneda', () => {
+  const currencyButton = /^Moneda: /;
+  const pickCurrency = async (option: string) => {
+    await fireEvent.press(await screen.findByRole('button', { name: currencyButton }));
+    await fireEvent.press(await screen.findByRole('radio', { name: option }));
+  };
+  const DOLLAR = 'USD · Dólar estadounidense';
+
+  test('elegida otra, el gasto se escribe y se manda en ella', async () => {
+    await renderScreen(Carga);
+    await pickCurrency(DOLLAR);
+    expect(screen.getByRole('button', { name: 'Moneda: USD' })).toBeTruthy();
+    await type(es.expenses.amount, '20,50');
+    await save();
+    await waitFor(() => expect(createPurchase).toHaveBeenCalled());
+    expect(sent()).toMatchObject({ currencyCode: 'USD', amount: { kind: 'total', minor: 2050 } });
+  });
+
+  test('en una sin decimales "20,50" no deja guardar', async () => {
+    await renderScreen(Carga);
+    await type(es.expenses.amount, '20,50');
+    await pickCurrency('CLP · Peso chileno');
+    expect(await screen.findByText(es.expenses.amountInvalid)).toBeTruthy();
+    expect(screen.getByRole('button', { name: es.expenses.save })).toBeDisabled();
+  });
+
+  test('si la predeterminada cambia con el formulario abierto, no cambia bajo lo escrito', async () => {
+    const { client } = await renderScreen(Carga);
+    await type(es.expenses.amount, '10');
+    jest.mocked(fetchHouseholdInfo).mockResolvedValue({
+      currencyCode: 'USD', exponent: 2, today: '2026-12-03', period: { startsOn: '2026-11-25', endsOn: '2026-12-24' },
+    });
+    await act(async () => { await client.invalidateQueries(); });
+    expect(screen.getByRole('button', { name: 'Moneda: ARS' })).toBeTruthy();
+    await save();
+    await waitFor(() => expect(createPurchase).toHaveBeenCalled());
+    expect(sent()).toMatchObject({ currencyCode: 'ARS' });
+  });
+
+  test('sin señal queda guardada con su moneda', async () => {
+    jest.mocked(createPurchase).mockRejectedValue(noSignal());
+    await renderScreen(Carga);
+    await pickCurrency(DOLLAR);
+    await type(es.expenses.amount, '20,50');
+    await save();
+    expect(await screen.findByText(es.outbox.savedOffline)).toBeTruthy();
+    expect(await stored()).toMatchObject([{ input: { currencyCode: 'USD', amount: { minor: 2050 } }, status: 'waiting' }]);
+  });
+
+  test('un reintegro suelto también la elige', async () => {
+    await asRefund();
+    await pickCurrency(DOLLAR);
+    await type(es.expenses.amount, '20,50');
+    await save();
+    await waitFor(() => expect(createRefund).toHaveBeenCalled());
+    expect(refundSent()).toMatchObject({ currencyCode: 'USD', amount: 2050 });
+  });
+});
+
 // Van al final: abrir con parámetros deja la ruta en el router y pisa a las pruebas que siguen.
 describe('reintegro desde una compra', () => {
   test('con ?refundOf= abre vinculado y sin elegir el modo', async () => {
@@ -479,6 +538,7 @@ describe('reintegro desde una compra', () => {
     await renderScreen(Carga, {}, '/pantalla?refundOf=p1');
     expect(await screen.findByText(/USD 100,00/)).toBeTruthy();
     expect(screen.getByText('USD')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Moneda: / })).toBeNull();
     await type(es.expenses.amount, '20,50');
     await waitFor(() => expect(screen.getByRole('button', { name: es.expenses.save })).toBeEnabled());
     await save();
