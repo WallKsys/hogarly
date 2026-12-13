@@ -204,4 +204,6 @@ Al comparar la app con el boceto en verde (`.superpowers/brainstorm/17848-179710
 - Fecha, Cuotas, Pagó y Reparto en una sola tarjeta.
 - El botón dice "Guardar gasto" o "Guardar reintegro".
 
+**Arrastrar para actualizar** (pedido por el dueño, 2026-12-12; no está en el boceto): en Inicio, Gastos, Saldos y el detalle con una persona, arrastrar hacia abajo vuelve a leer todo y genera los fijos pendientes. La app ya se actualiza sola con los cambios de otros y al volver a ella; esto es para cuando vuelve la señal o un aviso se perdió. Los formularios no lo tienen: releer debajo de lo que se está escribiendo confunde.
+
 **Se apartan del boceto a propósito:** la flecha para volver (regla de la app), el selector de moneda, "Nueva" categoría, las ocho categorías en dos filas y que todo lo que se toca sea un botón. La lupa llega con la búsqueda. Fijos y Tope no cambian.

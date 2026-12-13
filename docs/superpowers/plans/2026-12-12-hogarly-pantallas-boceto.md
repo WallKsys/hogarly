@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Gastos, el detalle con una persona y Cargar se ven como el boceto aprobado.
+**Goal:** Gastos, el detalle con una persona y Cargar se ven como el boceto aprobado, y arrastrar hacia abajo actualiza.
 
 **Architecture:** Solo interfaz. Las categorías del detalle de saldos se leen de `transactions` (la RLS ya limita a lo visible), así que no hay migración ni cambios en `api`.
 
@@ -88,11 +88,27 @@ Reglas de `sourceLine`:
 - [ ] **Step 4: Implementar**, y actualizar las pruebas que tocaban `Guardar` o escribían el concepto sin abrirlo.
 - [ ] **Step 5: Run** `npx jest --selectProjects app && npm run typecheck` → PASS. **Commit** — `feat: Cargar como en el boceto`
 
-### Task 4: Cómo publicar y probar
+### Task 4: Arrastrar para actualizar
+
+**Files:**
+- Create: `src/ui/useRefresh.ts`
+- Modify: `src/ui/controls.tsx`, `src/features/home/Home.tsx`, `app/(tabs)/gastos.tsx`, `src/features/balances/{Saldos,PairDetail}.tsx`
+- Test: `src/ui/controls.test.tsx`, `src/features/home/Home.test.tsx`
+
+**Interfaces:**
+- Produces: `useRefresh(): { refreshing: boolean; onRefresh: () => void }` (relee las consultas activas y llama `syncRecurring`); `Screen` acepta `refresh?: ReturnType<typeof useRefresh>` y pone un `RefreshControl` en su `ScrollView`.
+
+- [ ] **Step 1: Pruebas.** Con `refresh`, la pantalla tiene el control y arrastrar llama `onRefresh`; sin `refresh` (un formulario) no lo tiene. En Inicio, arrastrar vuelve a pedir los gastos y los fijos; el indicador se apaga al terminar, también sin señal, y queda lo último leído.
+- [ ] **Step 2: Run** `npx jest --selectProjects app controls Home` → FAIL.
+- [ ] **Step 3: Implementar.** `refetchQueries({ type: 'active' })`; un error de `syncRecurring` no rompe nada, como en `useSyncRecurring`. El indicador usa `accent` sobre `card`.
+- [ ] **Step 4: Run** `npx jest --selectProjects app && npm run typecheck` → PASS.
+- [ ] **Step 5: Commit** — `feat: arrastrar para actualizar`
+
+### Task 5: Cómo publicar y probar
 
 **Files:**
 - Modify: `docs/entornos.md`
 
-- [ ] **Step 1:** Sección "Pantallas como en el boceto: cómo publicarla y probarla": huella, `eas update` (sin base ni `api`) y tabla de prueba en el celular (Gastos, detalle con una persona en los dos sentidos, cargar con y sin concepto, reintegro desde un gasto, editar), borrando lo cargado.
+- [ ] **Step 1:** Sección "Pantallas como en el boceto: cómo publicarla y probarla": huella, `eas update` (sin base ni `api`) y tabla de prueba en el celular (Gastos, detalle con una persona en los dos sentidos, cargar con y sin concepto, reintegro desde un gasto, editar, arrastrar para actualizar con y sin señal), borrando lo cargado.
 - [ ] **Step 2: Run** `npm run check` → código 0; `npx expo-updates fingerprint:generate --platform android` → el `hash` de las restricciones.
 - [ ] **Step 3: Commit** — `docs: publicar las pantallas como en el boceto`
