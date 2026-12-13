@@ -10,7 +10,7 @@ import { categoriesKey, fetchCategories } from '@/features/household/categories'
 import { es } from '@/i18n/es';
 import { formatDate } from '@/i18n/format';
 import { Empty, SectionTitle } from '@/ui/controls';
-import { Paginator, usePagination } from '@/ui/Paginator';
+import { applyOrder, Paginator, SortToggle, usePagination, type SortOrder } from '@/ui/Paginator';
 import { PeriodSwitcher } from '@/ui/PeriodSwitcher';
 import { QueryStatus } from '@/ui/QueryStatus';
 
@@ -23,6 +23,7 @@ export function ExpenseList() {
   const info = useQuery({ queryKey: householdInfoKey(userId), queryFn: fetchHouseholdInfo });
   const cycles = useQuery({ queryKey: cyclesKey(userId), queryFn: fetchCycles });
   const [picked, setPicked] = useState<string | null>(null);
+  const [order, setOrder] = useState<SortOrder>('desc');
   // Solo para el ícono: sin ellas la fila se ve igual, con la inicial.
   const categories = useQuery({ queryKey: categoriesKey(userId), queryFn: fetchCategories });
   const list = cycles.data ?? [];
@@ -33,7 +34,8 @@ export function ExpenseList() {
     queryFn: () => fetchExpenses(cycle!.id),
     enabled: cycle !== undefined,
   });
-  const paged = usePagination(expenses.data ?? [], PAGE_SIZE, cycle?.id ?? null);
+  const ordered = applyOrder(expenses.data ?? [], order);
+  const paged = usePagination(ordered, PAGE_SIZE, `${cycle?.id ?? ''}:${order}`);
 
   if (!info.data || !cycles.data) return <QueryStatus query={info.data ? cycles : info} />;
   if (!cycle) return <Empty>{es.expenses.empty}</Empty>;
@@ -63,6 +65,7 @@ export function ExpenseList() {
         : expenses.data.length === 0 ? <Empty>{es.expenses.empty}</Empty>
         : (
           <>
+            {expenses.data.length > 1 ? <SortToggle order={order} onChange={setOrder} /> : null}
             {groupByDay(paged.visible, localToday(info.data, new Date())).map((day) => (
               <Fragment key={day.title}>
                 <SectionTitle>{day.title}</SectionTitle>

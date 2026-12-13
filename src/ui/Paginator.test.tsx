@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import { es } from '@/i18n/es';
-import { Paginator, usePagination } from '@/ui/Paginator';
+import { applyOrder, Paginator, SortToggle, usePagination, type SortOrder } from '@/ui/Paginator';
 
 function Demo({ items, pageSize = 2, resetKey }: { items: string[]; pageSize?: number; resetKey?: string }) {
   const p = usePagination(items, pageSize, resetKey);
@@ -52,4 +52,18 @@ test('navega entre páginas, alterna Ver todos y reinicia al cambiar resetKey', 
   expect(screen.getByText('i1')).toBeTruthy();
   expect(screen.queryByText('i3')).toBeNull();
   expect(screen.getByText(es.pagination.page(1, 3))).toBeTruthy();
+});
+
+test('applyOrder y SortToggle alternan entre más nuevos y más viejos primero', async () => {
+  expect(applyOrder(['nuevo', 'viejo'], 'desc')).toEqual(['nuevo', 'viejo']);
+  expect(applyOrder(['nuevo', 'viejo'], 'asc')).toEqual(['viejo', 'nuevo']);
+
+  const onChange = jest.fn();
+  const { rerender } = await render(<SortToggle order="desc" onChange={onChange} />);
+  await fireEvent.press(screen.getByRole('button', { name: es.pagination.newestFirst }));
+  expect(onChange).toHaveBeenCalledWith('asc');
+
+  await rerender(<SortToggle order="asc" onChange={onChange} />);
+  await fireEvent.press(screen.getByRole('button', { name: es.pagination.oldestFirst }));
+  expect(onChange).toHaveBeenCalledWith('desc');
 });

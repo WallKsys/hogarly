@@ -15,7 +15,7 @@ import { errorText } from '@/lib/api';
 import { categoriesKey, fetchCategories } from '@/features/household/categories';
 import { CategoryMark } from '@/ui/CategoryMark';
 import { Button, Card, Circle, Empty, ErrorText, Group, Help, InfoRow, LinkButton, Row, SectionTitle } from '@/ui/controls';
-import { Paginator, usePagination } from '@/ui/Paginator';
+import { applyOrder, Paginator, SortToggle, usePagination, type SortOrder } from '@/ui/Paginator';
 import { PeriodSwitcher } from '@/ui/PeriodSwitcher';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useTheme } from '@/ui/theme';
@@ -32,6 +32,7 @@ export function RecurringList() {
   const recurring = useQuery({ queryKey: recurringKey(userId), queryFn: fetchRecurring });
   const { query: members, me } = useMembers();
   const [picked, setPicked] = useState<string | null>(null);
+  const [order, setOrder] = useState<SortOrder>('desc');
   const cycleList = cycles.data ?? [];
   const current = cycleList.find((c) => info.data && c.startsOn <= info.data.today && info.data.today <= c.endsOn) ?? cycleList.at(-1);
   const cycle = cycleList.find((c) => c.id === picked) ?? current;
@@ -50,10 +51,11 @@ export function RecurringList() {
   const byId = new Map((recurring.data ?? []).map((r) => [r.id, r]));
   const list: Occurrence[] = occurrences.data ?? [];
   // Lo pendiente de cualquier período (lo que quedó sin confirmar no se pierde al cambiar de período).
-  const open = (pendingQuery.data ?? []).filter((o) => byId.has(o.recurringId));
-  const closed = list.filter((o) => o.status !== 'pending' && byId.has(o.recurringId));
-  const pagedOpen = usePagination(open, PAGE_SIZE);
-  const pagedAll = usePagination(recurring.data ?? [], PAGE_SIZE);
+  const open = applyOrder((pendingQuery.data ?? []).filter((o) => byId.has(o.recurringId)), order);
+  const closed = applyOrder(list.filter((o) => o.status !== 'pending' && byId.has(o.recurringId)), order);
+  const allRecurring = applyOrder(recurring.data ?? [], order);
+  const pagedOpen = usePagination(open, PAGE_SIZE, order);
+  const pagedAll = usePagination(allRecurring, PAGE_SIZE, order);
 
   if (!info.data || !recurring.data || !members.data || !pendingQuery.data) {
     return <QueryStatus query={[info, recurring, members, pendingQuery].find((q) => !q.data) ?? info} />;
@@ -77,6 +79,7 @@ export function RecurringList() {
           {...(cycleIndex < cycleList.length - 1 && { onNext: () => setPicked(cycleList[cycleIndex + 1]!.id) })}
         />
       ) : null}
+      {open.length > 1 || allRecurring.length > 1 ? <SortToggle order={order} onChange={setOrder} /> : null}
       <SectionTitle>{es.recurring.toConfirm}</SectionTitle>
       {open.length === 0 && <Empty>{es.recurring.nothingToConfirm}</Empty>}
       {pagedOpen.visible.map((o) => {
