@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { DEFAULT_THRESHOLDS, type Budget } from '@/domain/budget';
+import { DEFAULT_THRESHOLDS, parseThresholds, type Budget } from '@/domain/budget';
 import { currencyExponent } from '@/domain/currencies';
 import { formatAmount, parseAmount } from '@/domain/purchase';
 import { useSession } from '@/features/auth/SessionProvider';
@@ -11,7 +11,7 @@ import { CurrencyAmountField } from '@/features/household/CurrencyAmountField';
 import { useMembers } from '@/features/members/useMembers';
 import { es } from '@/i18n/es';
 import { errorText } from '@/lib/api';
-import { Button, ErrorText, Help, Screen } from '@/ui/controls';
+import { Button, ErrorText, Field, Help, Screen } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
 import { InfoButton } from '@/ui/InfoButton';
@@ -24,7 +24,11 @@ function BudgetForm({ budget, homeCurrency }: { budget: Budget | null; homeCurre
   const [text, setText] = useState(() => written(currency));
   const save = useSave(saveBudget, () => router.back());
   const amountMinor = parseAmount(text, currencyExponent(currency) ?? 2);
-  const changed = budget === null || currency !== budget.currencyCode || amountMinor !== budget.amountMinor;
+  const saved = budget?.thresholds ?? DEFAULT_THRESHOLDS;
+  const [percents, setPercents] = useState(saved.join(', '));
+  const thresholds = parseThresholds(percents);
+  const changed = budget === null || currency !== budget.currencyCode || amountMinor !== budget.amountMinor
+    || thresholds?.join() !== saved.join();
 
   function changeCurrency(code: string) {
     if (code === currency) return;
@@ -39,10 +43,15 @@ function BudgetForm({ budget, homeCurrency }: { budget: Budget | null; homeCurre
         label={es.budget.amount} value={text} onChangeText={setText} currency={currency} onCurrency={changeCurrency}
         error={text !== '' && !amountMinor ? es.expenses.amountInvalid : undefined}
       />
+      <Field
+        label={es.budget.thresholds} value={percents} onChangeText={setPercents} keyboardType="decimal-pad" maxLength={30}
+        info={<InfoButton title={es.budget.thresholds} text={es.budget.thresholdsHelp} />}
+        {...(thresholds === null && { error: es.budget.thresholdsInvalid })}
+      />
       <ErrorText>{errorText(save.error)}</ErrorText>
       <Button
-        label={es.settings.save} disabled={!amountMinor || !changed || save.isPending}
-        onPress={() => amountMinor && save.mutate({ amountMinor, currencyCode: currency, thresholds: budget?.thresholds ?? DEFAULT_THRESHOLDS })}
+        label={es.settings.save} disabled={!amountMinor || !thresholds || !changed || save.isPending}
+        onPress={() => amountMinor && thresholds && save.mutate({ amountMinor, currencyCode: currency, thresholds })}
       />
     </>
   );

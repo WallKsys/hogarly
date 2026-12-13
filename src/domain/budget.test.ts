@@ -1,4 +1,4 @@
-import { budgetSummary, DEFAULT_THRESHOLDS, type Spending } from './budget';
+import { budgetSummary, DEFAULT_THRESHOLDS, parseThresholds, type Spending } from './budget';
 
 const item = (amountMinor: number, over: Partial<Spending> = {}): Spending => ({ amountMinor, currencyCode: 'ARS', scope: 'common', ...over });
 const budget = (thresholds = DEFAULT_THRESHOLDS) => ({ amountMinor: 1000, currencyCode: 'ARS', thresholds });
@@ -71,4 +71,16 @@ test('lo de algunas personas y lo personal no cuentan', () => {
 test('el primer umbral es el del hogar, venga en el orden que venga', () => {
   expect(run(500, 0, [90, 50]).tone).toBe('warn');
   expect(run(499, 0, [90, 50]).tone).toBe('ok');
+});
+
+test('los porcentajes de aviso se escriben separados y quedan ordenados', () => {
+  expect(parseThresholds('90, 75 100')).toEqual([75, 90, 100]);
+  expect(parseThresholds('80.95')).toEqual([80, 95]);
+  expect(parseThresholds('')).toBeNull();
+  expect(parseThresholds('0, 50')).toBeNull();
+  expect(parseThresholds('201')).toBeNull();
+  expect(parseThresholds('50, 50')).toBeNull();
+  expect(parseThresholds('10 20 30 40 50 60')).toBeNull();
+  expect(parseThresholds('75%')).toEqual([75]);
+  expect(parseThresholds('setenta')).toBeNull();
 });

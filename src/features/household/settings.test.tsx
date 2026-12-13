@@ -189,6 +189,21 @@ describe('el tope', () => {
     expect(jest.mocked(saveBudget).mock.calls[0]?.[0]).toEqual({ amountMinor: 180000000, currencyCode: 'ARS', thresholds: [75, 90, 100] });
   });
 
+  test('los porcentajes de aviso se ven, se cambian y uno mal escrito no deja guardar', async () => {
+    set();
+    await renderScreen(Tope);
+    const field = await screen.findByLabelText(es.budget.thresholds);
+    expect(field.props.value).toBe('50, 100');
+
+    await fireEvent.changeText(field, '50, 500');
+    expect(screen.getByText(es.budget.thresholdsInvalid)).toBeTruthy();
+    expect(screen.getByRole('button', { name: es.settings.save })).toBeDisabled();
+
+    await fireEvent.changeText(field, '100, 60');
+    await fireEvent.press(screen.getByRole('button', { name: es.settings.save }));
+    expect(jest.mocked(saveBudget).mock.calls[0]?.[0]).toEqual({ amountMinor: 180000000, currencyCode: 'ARS', thresholds: [60, 100] });
+  });
+
   test('con tope: lo muestra y conserva sus umbrales', async () => {
     set();
     await renderScreen(Tope);

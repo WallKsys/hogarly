@@ -22,6 +22,17 @@ export type BudgetSummary = {
 
 export const DEFAULT_THRESHOLDS = [75, 90, 100];
 
+/**
+ * Los porcentajes de aviso escritos a mano ("75, 90, 100"), ordenados. `null` si no son de 1 a 5
+ * números distintos entre 1 y 200, que es lo que la base acepta.
+ */
+export function parseThresholds(text: string): number[] | null {
+  if (!/^[\d\s,.;%-]*$/.test(text)) return null;
+  const values = (text.match(/\d+/g) ?? []).map(Number);
+  if (values.length < 1 || values.length > 5 || new Set(values).size !== values.length) return null;
+  return values.every((v) => v >= 1 && v <= 200) ? values.sort((a, b) => a - b) : null;
+}
+
 export function budgetSummary({ budget, homeCurrency, spent, pending }: {
   budget: Budget | null; homeCurrency: string; spent: Spending[]; pending: Spending[];
 }): BudgetSummary {

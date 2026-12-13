@@ -402,6 +402,9 @@ export const es = {
     title: 'Tope',
     amount: 'Tope por período',
     help: 'Cuánto quiere gastar el hogar en común en cada período. Lo demás no cuenta.',
+    thresholds: 'Avisar al llegar a (%)',
+    thresholdsHelp: 'Hasta 5 porcentajes del tope, separados por comas o puntos. Desde el primero, la barra de Inicio se pone ámbar y a quien carga un gasto también le llega el aviso.',
+    thresholdsInvalid: 'Van de 1 a 5 porcentajes distintos, entre 1 y 200.',
   },
   currency: {
     label: 'Moneda',
