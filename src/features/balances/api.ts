@@ -67,3 +67,11 @@ export async function fetchFormerMembers(): Promise<FormerMember[]> {
   if (error) throw error;
   return data.map((m) => ({ id: m.id, name: m.display_name, guardianId: m.guardian_member_id }));
 }
+
+/** La categoría de cada compra, para su ícono; solo llegan las que quien mira puede ver. */
+export async function fetchPurchaseCategories(purchaseIds: string[]): Promise<Record<string, string>> {
+  if (purchaseIds.length === 0) return {};
+  const { data, error } = await supabase.from('transactions').select('purchase_id, category_id').in('purchase_id', purchaseIds);
+  if (error) throw error;
+  return Object.fromEntries(data.map((t) => [t.purchase_id, t.category_id]));
+}
