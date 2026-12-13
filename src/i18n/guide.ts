@@ -121,4 +121,13 @@ export const guide: readonly Topic[] = [
       'Salir del hogar no salda las deudas: arréglenlas antes. Si sale la única persona registrada, el hogar se borra con todo.',
     ],
   },
+  {
+    id: 'avisos',
+    title: 'Avisos',
+    paragraphs: [
+      'La app te avisa en el celular cuando el gasto común llega a un umbral del tope, cuando alguien registra, confirma o rechaza un pago tuyo y cuando cierra un resumen estimado por confirmar.',
+      'Los avisos del tope usan lo gastado en común y se mandan una vez por umbral y período. Tocar un aviso abre directo Inicio o Saldos.',
+      'Cada persona los prende o apaga en Mi perfil. Además hace falta tener activado el permiso de notificaciones en el celular.',
+    ],
+  },
 ];

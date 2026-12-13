@@ -461,3 +461,27 @@ Antes de instalar, en un celular: modo avión, cargar un gasto y dejarlo en "Sin
 | 12 | Ícono en el celular | La H con techo, sobre verde; entera dentro del círculo, y se llama Hogarly | |
 | 13 | Abrir la app cerrada, en claro y en oscuro | Pantalla verde con el ícono al centro, sin destello blanco, y después la app | |
 | 14 | Abrir la app sin señal | La pantalla verde se va y se ve el aviso con "Reintentar" | |
+
+
+## Avisos push: cómo publicarlos y probarlos
+
+Suma `expo-notifications` en la app (pide **APK nuevo** porque cambia la huella nativa), reactiva **Avisos** en Mi perfil, borra el token al cerrar sesión (`deletePushToken`) y suma el tema **Avisos** a "Cómo funciona". En remoto requiere desplegar las migraciones `20261220000029_notifications_outbox.sql` y `20261221000030_push_tokens_delete.sql`, ambas funciones (`api` y `send-notifications`), credenciales FCM v1 en EAS y el cron diario.
+
+Pasos (en este orden):
+
+1. **FCM v1 (una sola vez):** en Firebase Console → app Android `com.hogarly.app` → descargar `google-services.json` en la raíz del repo (ignorado por git) y subir la clave privada de cuenta de servicio con `npx eas-cli credentials -p android` (perfil `preview` → FCM V1).
+2. **Base remota:** `npx supabase db push --remote --dry-run` y, con el visto bueno, `npx supabase db push --remote --yes`.
+3. **Funciones remotas:** `npx supabase functions deploy api --remote --yes` y `npx supabase functions deploy send-notifications --remote --yes`.
+4. **Secrets y cron en Supabase:** definir `NOTIFY_SECRET` (y opcionalmente `EXPO_ACCESS_TOKEN`) y crear el cron diario que invoque `POST /functions/v1/send-notifications` con `Authorization: Bearer <NOTIFY_SECRET>` y cuerpo `{"checkStatements": true}`.
+5. **APK nuevo:** compilar `preview` e instalarlo encima del anterior en los dos celulares.
+
+| # | Caso | Qué tiene que pasar | Resultado |
+|---|---|---|---|
+| 1 | Abrir la app y aceptar el permiso de notificaciones | En `public.push_tokens` aparece el `ExponentPushToken[...]` de esa cuenta | |
+| 2 | Desde el otro celular, registrar un pago | Llega "Pago por confirmar"; al tocarlo abre Saldos | |
+| 3 | Confirmar o rechazar el pago | Llega "Pago confirmado" o "Pago rechazado" al otro celular | |
+| 4 | Cargar un gasto común que alcance un umbral del tope | Llega "Tope del hogar..."; al tocarlo abre Inicio | |
+| 5 | Apagar Avisos en Mi perfil y repetir un evento | No llega el aviso | |
+| 6 | Bloquear notificaciones en ajustes del sistema y abrir Mi perfil con Avisos en Sí | Muestra el aviso y el enlace "Abrir ajustes del celular" | |
+| 7 | Cerrar sesión y entrar con otra cuenta en el mismo celular | El token anterior se borra y la cuenta nueva guarda el suyo sin error | |
+| 8 | Configuración → Cómo funciona | Aparecen 13 temas, incluyendo "Avisos" | |

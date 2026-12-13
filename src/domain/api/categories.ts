@@ -34,4 +34,9 @@ export const categories = {
     input: z.strictObject({ token: z.string().min(1).max(1000), platform: z.enum(['ios', 'android']) }),
     output: z.null(),
   },
+  /** Borra el token de avisos de este celular si pertenece a quien llama (al cerrar sesión). */
+  deletePushToken: {
+    input: z.strictObject({ token: z.string().min(1).max(1000) }),
+    output: z.null(),
+  },
 };

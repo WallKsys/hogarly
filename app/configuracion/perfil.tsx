@@ -1,12 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Linking } from 'react-native';
 import type { Input } from '@/domain/api';
 import { useSession } from '@/features/auth/SessionProvider';
 import { fetchMyProfile, myProfileKey, type Profile } from '@/features/members/api';
+import { getPushPermission, registerPushToken, type PushPermission } from '@/features/notifications/push';
 import { es } from '@/i18n/es';
 import { callApi, errorText } from '@/lib/api';
-import { Button, Chips, ErrorText, Field, Screen } from '@/ui/controls';
+import { Button, Chips, ErrorText, Field, Help, LinkButton, Screen } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
 import { InfoButton } from '@/ui/InfoButton';
@@ -16,21 +18,42 @@ const VISIBILITIES = [
   { value: 'private', label: es.onboarding.visibilityPrivate },
 ] as const;
 
+const ON_OFF = [
+  { value: 'on', label: es.settings.on },
+  { value: 'off', label: es.settings.off },
+] as const;
+
 /** Solo lo que cambió: lo demás puede haberlo cambiado otro celular mientras tanto. */
 function changes(initial: Profile, profile: Profile): Input<'setMyProfile'> {
   const displayName = profile.displayName.trim();
   return {
     ...(displayName !== initial.displayName && { displayName }),
     ...(profile.visibility !== initial.visibility && { visibility: profile.visibility }),
+    ...(profile.notifications !== initial.notifications && { notifications: profile.notifications }),
   };
 }
 
 function ProfileForm({ initial }: { initial: Profile }) {
   const router = useRouter();
   const [profile, setProfile] = useState(initial);
+  const [permission, setPermission] = useState<PushPermission>('undetermined');
   const update = (change: Partial<Profile>) => setProfile((current) => ({ ...current, ...change }));
-  const save = useSave((input: Input<'setMyProfile'>) => callApi('setMyProfile', input), () => router.back());
+  const save = useSave(
+    async (input: Input<'setMyProfile'>) => {
+      await callApi('setMyProfile', input);
+      if (input.notifications === true) {
+        const res = await registerPushToken();
+        if (!res.ok && res.reason === 'denied') setPermission('denied');
+      }
+    },
+    () => router.back(),
+  );
   const changed = changes(initial, profile);
+
+  useEffect(() => {
+    void getPushPermission().then(setPermission);
+  }, []);
+
   return (
     <>
       <Field label={es.onboarding.displayName} value={profile.displayName} maxLength={40} onChangeText={(displayName) => update({ displayName })} />
@@ -38,6 +61,16 @@ function ProfileForm({ initial }: { initial: Profile }) {
         label={es.onboarding.visibility} info={<InfoButton title={es.onboarding.visibility} text={es.settings.visibilityHelp} />}
         options={VISIBILITIES} value={profile.visibility} onChange={(visibility) => update({ visibility })}
       />
+      <Chips
+        label={es.settings.notifications} info={<InfoButton title={es.settings.notifications} text={es.settings.notificationsHelp} />}
+        options={ON_OFF} value={profile.notifications ? 'on' : 'off'} onChange={(v) => update({ notifications: v === 'on' })}
+      />
+      {profile.notifications && permission === 'denied' ? (
+        <>
+          <Help>{es.settings.notificationsDenied}</Help>
+          <LinkButton label={es.settings.openSettings} onPress={() => void Linking.openSettings()} />
+        </>
+      ) : null}
       <ErrorText>{errorText(save.error)}</ErrorText>
       <Button
         label={es.settings.save}

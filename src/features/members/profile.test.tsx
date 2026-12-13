@@ -4,6 +4,7 @@ import { useSession } from '@/features/auth/SessionProvider';
 import { fetchMyProfile } from '@/features/members/api';
 import { es } from '@/i18n/es';
 import { ApiError, callApi } from '@/lib/api';
+import { getPushPermission, registerPushToken } from '@/features/notifications/push';
 import { readBehindInfo } from '@/test/info';
 import { renderScreen } from '@/test/renderScreen';
 
@@ -13,6 +14,10 @@ jest.mock('@/features/members/api', () => ({
   ...jest.requireActual('@/features/members/api'),
   fetchMyProfile: jest.fn(),
 }));
+jest.mock('@/features/notifications/push', () => ({
+  getPushPermission: jest.fn(),
+  registerPushToken: jest.fn(),
+}));
 jest.mock('@/lib/api', () => ({ ...jest.requireActual('@/lib/api'), callApi: jest.fn() }));
 
 beforeEach(() => {
@@ -20,6 +25,8 @@ beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(useSession).mockReturnValue({ status: 'signed-in', userId: 'u1', retry: async () => {} });
   jest.mocked(fetchMyProfile).mockResolvedValue({ displayName: 'Ana', visibility: 'open', notifications: true });
+  jest.mocked(getPushPermission).mockResolvedValue('granted');
+  jest.mocked(registerPushToken).mockResolvedValue({ ok: true, token: 'ExponentPushToken[test]' });
 });
 
 const save = async () => fireEvent.press(await screen.findByRole('button', { name: es.settings.save }));
@@ -33,11 +40,30 @@ test('guardar manda solo lo que cambió, sin espacios de más', async () => {
   expect(callApi).toHaveBeenCalledWith('setMyProfile', { displayName: 'Anita', visibility: 'private' });
 });
 
-test('mientras la app no mande avisos, no se ofrece prenderlos ni apagarlos', async () => {
+test('apagar avisos manda notifications en false', async () => {
+  jest.mocked(callApi).mockResolvedValue(null);
   await renderScreen(Perfil);
-  await screen.findByLabelText(es.onboarding.displayName);
-  expect(screen.queryByText('Avisos')).toBeNull();
-  expect(screen.queryByRole('radio', { name: es.settings.off })).toBeNull();
+  await fireEvent.press(await screen.findByRole('radio', { name: es.settings.off }));
+  await save();
+  expect(callApi).toHaveBeenCalledWith('setMyProfile', { notifications: false });
+  expect(registerPushToken).not.toHaveBeenCalled();
+});
+
+test('prender avisos registra el token al guardar', async () => {
+  jest.mocked(fetchMyProfile).mockResolvedValue({ displayName: 'Ana', visibility: 'open', notifications: false });
+  jest.mocked(callApi).mockResolvedValue(null);
+  await renderScreen(Perfil);
+  await fireEvent.press(await screen.findByRole('radio', { name: es.settings.on }));
+  await save();
+  expect(callApi).toHaveBeenCalledWith('setMyProfile', { notifications: true });
+  expect(registerPushToken).toHaveBeenCalled();
+});
+
+test('si el permiso del celular está bloqueado y los avisos prendidos, muestra cómo abrir ajustes', async () => {
+  jest.mocked(getPushPermission).mockResolvedValue('denied');
+  await renderScreen(Perfil);
+  expect(await screen.findByText(es.settings.notificationsDenied)).toBeTruthy();
+  expect(screen.getByRole('button', { name: es.settings.openSettings })).toBeTruthy();
 });
 
 test('sin cambios no hay nada que guardar', async () => {

@@ -48,3 +48,23 @@ test.each([
 ])('%s es bad_input', async (_what, input) => {
   expect(await failure(call(ANA, input))).toEqual({ key: 'bad_input' });
 });
+
+test('deletePushToken borra mi token y no toca el de otro', async () => {
+  const otherToken = 'ExponentPushToken[celular-de-beto]';
+  await asOwner((tx) => tx`
+    insert into public.push_tokens (token, user_id, platform) values
+      (${TOKEN}, ${ANA}, 'android'),
+      (${otherToken}, ${BETO}, 'android')`);
+
+  const rows = await asMember(ANA, async (ctx) => {
+    await expect(runCall(ctx, parseCall({ op: 'deletePushToken', input: { token: TOKEN } }))).resolves.toBeNull();
+    await expect(runCall(ctx, parseCall({ op: 'deletePushToken', input: { token: otherToken } }))).resolves.toBeNull();
+    return ctx.tx`select token from public.push_tokens where user_id = ${ANA}`;
+  }, { now: NOW });
+  expect(rows).toEqual([]);
+  // El token de Beto sigue intacto.
+  expect(await tokens()).toMatchObject([
+    { token: TOKEN, user_id: ANA },
+    { token: otherToken, user_id: BETO },
+  ]);
+});

@@ -45,7 +45,7 @@ $$, 'los permisos por defecto de postgres en public no les dan nada a anon ni a 
 select set_eq($$
   select table_name || ' ' || privilege_type from information_schema.role_table_grants
    where grantee = 'hogarly_api' and table_schema in ('public', 'private')
-$$, array['households DELETE', 'card_statements DELETE', 'transaction_shares DELETE', 'recurring_shares DELETE'],
+$$, array['households DELETE', 'card_statements DELETE', 'transaction_shares DELETE', 'recurring_shares DELETE', 'push_tokens DELETE'],
   'hogarly_api borra solo hogares (salida del último), resúmenes estimados y las partes de un gasto (al cambiar el reparto); el resto, por columna');
 
 select set_eq($$
@@ -143,6 +143,7 @@ $$, array[
   'push_tokens.push_tokens_read SELECT authenticated',
   'push_tokens.push_tokens_api_insert INSERT hogarly_api',
   'push_tokens.push_tokens_api_update UPDATE hogarly_api',
+  'push_tokens.push_tokens_api_delete DELETE hogarly_api',
   'purchases.purchases_read SELECT authenticated',
   'purchases.purchases_api_insert INSERT hogarly_api',
   'purchases.purchases_api_update UPDATE hogarly_api',

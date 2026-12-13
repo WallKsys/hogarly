@@ -12,7 +12,7 @@ import { archiveCard, archivePaymentMethod, saveCard, savePaymentMethod } from '
 import { addUnconnectedMember, deactivateMember, enableFund, leaveHousehold, setHouseholdSplit, updateMember } from './members.ts';
 import { cancelPayment, confirmPayment, registerPayment, rejectPayment, undoConfirmation, updatePayment } from './payments.ts';
 import { setMyProfile } from './profile.ts';
-import { savePushToken } from './push.ts';
+import { deletePushToken, savePushToken } from './push.ts';
 import { createPurchase, createRefund, deletePurchase, moveToNextStatement, updatePurchase } from './purchases.ts';
 import { confirmOccurrence, saveRecurring, skipOccurrence, syncRecurring } from './recurring.ts';
 import { confirmStatement, prepareStatements, setStatementDates } from './statements.ts';
@@ -46,6 +46,7 @@ export const ops: { [O in Op]: (ctx: Ctx, input: OpInput<O>) => Promise<Output<O
   archiveCategory,
   setBudget,
   savePushToken,
+  deletePushToken,
   registerPayment,
   updatePayment,
   cancelPayment,
