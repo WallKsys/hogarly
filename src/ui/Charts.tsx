@@ -223,11 +223,17 @@ export type DivergingRowItem = {
   ratio: number;
 };
 
-export function DivergingBarChart({ items }: { items: DivergingRowItem[] }) {
+export function DivergingBarChart({ items, underLabel, overLabel }: { items: DivergingRowItem[]; underLabel?: string; overLabel?: string }) {
   const styles = useStyles();
   const { colors } = useTheme();
   return (
     <View style={styles.divWrap}>
+      {(underLabel !== undefined || overLabel !== undefined) && (
+        <View style={styles.divLegend}>
+          <Text style={[styles.divLegendText, { color: colors.positive }]}>{underLabel ?? ''}</Text>
+          <Text style={[styles.divLegendText, { color: colors.error }]}>{overLabel ?? ''}</Text>
+        </View>
+      )}
       {items.map((item) => {
         const pct = Math.max(item.ratio > 0 ? 4 : 0, Math.round(Math.min(1, item.ratio) * 100));
         return (
@@ -248,6 +254,72 @@ export function DivergingBarChart({ items }: { items: DivergingRowItem[] }) {
           </View>
         );
       })}
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Comparativa por categoría contra su promedio habitual (alerta a golpe de vista)
+// ---------------------------------------------------------------------------------------------
+
+export type CategoryAlertRowProps = {
+  label: string;
+  amount: string;
+  percent: string;
+  deltaText: string;
+  status: 'high' | 'low' | 'normal';
+  currentRatio: number;
+  averageRatio: number;
+  selected?: boolean;
+  onPress?: () => void;
+};
+
+export function CategoryAlertRow({
+  label, amount, percent, deltaText, status, currentRatio, averageRatio, selected = false, onPress,
+}: CategoryAlertRowProps) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const barColor = status === 'high' ? colors.error : status === 'low' ? colors.positive : colors.accent;
+  const deltaColor = status === 'high' ? colors.error : status === 'low' ? colors.positive : colors.muted;
+  const curPct = Math.max(currentRatio > 0 ? 4 : 0, Math.round(Math.min(1, currentRatio) * 100));
+  const avgPct = Math.max(averageRatio > 0 ? 4 : 0, Math.round(Math.min(1, averageRatio) * 100));
+
+  const body = (
+    <View style={[styles.alertRow, selected && styles.alertRowSelected]}>
+      <View style={styles.alertHeader}>
+        <Text style={styles.rowLabel} numberOfLines={1}>{label}</Text>
+        <Text style={styles.rowPct}>{percent}</Text>
+        <Text style={[styles.rowAmt, status === 'high' && { color: colors.error }]}>{amount}</Text>
+      </View>
+      <Text style={[styles.alertDelta, { color: deltaColor }]} numberOfLines={1}>{deltaText}</Text>
+      <View style={styles.alertBars}>
+        <View style={styles.alertTrack}>
+          {curPct > 0 && <View style={[styles.alertBarMain, { width: `${curPct}%`, backgroundColor: barColor }]} />}
+        </View>
+        <View style={styles.alertTrackAvg}>
+          {avgPct > 0 && <View style={[styles.alertBarAvg, { width: `${avgPct}%` }]} />}
+        </View>
+      </View>
+    </View>
+  );
+  if (!onPress) return body;
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [pressed && styles.pressed]}>
+      {body}
+    </Pressable>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Encabezado de tarjeta de transferencias por período (separación visual clara)
+// ---------------------------------------------------------------------------------------------
+
+export function PeriodCardHeader({ title, total }: { title: string; total: string }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.periodHeader}>
+      <Text style={styles.periodTitle} numberOfLines={1}>{title}</Text>
+      <Text style={styles.periodTotal}>{total}</Text>
     </View>
   );
 }
@@ -302,6 +374,8 @@ const useStyles = makeStyles((c) => ({
   stackedSeg: { height: 12 },
 
   divWrap: { gap: 10 },
+  divLegend: { flexDirection: 'row', justifyContent: 'space-between', paddingBottom: 2 },
+  divLegendText: { fontSize: 12, fontWeight: '700' },
   divRow: { gap: 6 },
   divHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
   divStatus: { fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
@@ -311,4 +385,18 @@ const useStyles = makeStyles((c) => ({
   divZero: { width: 2, height: 12, backgroundColor: c.muted },
   divBarLeft: { height: 12, borderTopLeftRadius: 6, borderBottomLeftRadius: 6 },
   divBarRight: { height: 12, borderTopRightRadius: 6, borderBottomRightRadius: 6 },
+
+  alertRow: { gap: 4, paddingVertical: 8, paddingHorizontal: 6, borderRadius: 12 },
+  alertRowSelected: { backgroundColor: c.soft },
+  alertHeader: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  alertDelta: { fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  alertBars: { gap: 3, marginTop: 2 },
+  alertTrack: { height: 8, borderRadius: 4, backgroundColor: c.soft, overflow: 'hidden' },
+  alertBarMain: { height: 8, borderRadius: 4 },
+  alertTrackAvg: { height: 4, borderRadius: 2, backgroundColor: c.soft, overflow: 'hidden' },
+  alertBarAvg: { height: 4, borderRadius: 2, backgroundColor: c.muted, opacity: 0.7 },
+
+  periodHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: c.line, marginBottom: 4 },
+  periodTitle: { flex: 1, fontSize: 15, fontWeight: '700', color: c.text },
+  periodTotal: { fontSize: 14, fontWeight: '700', color: c.muted, fontVariant: ['tabular-nums'] },
 }));

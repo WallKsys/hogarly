@@ -1,6 +1,6 @@
 import {
-  amountForMode, budgetVariance, categoryBreakdown, categoryComparison, currenciesForMode, periodTotals, transfersByPeriod,
-  type AnalysisCycle, type AnalysisExpense,
+  amountForMode, budgetVariance, categoryAlerts, categoryBreakdown, categoryComparison, currenciesForMode, periodTotals,
+  transfersByPeriod, transfersSummary, type AnalysisCycle, type AnalysisExpense,
 } from '@/domain/analysis';
 
 const exp = (over: Partial<AnalysisExpense> = {}): AnalysisExpense => ({
@@ -108,4 +108,30 @@ test('transfersByPeriod calcula cuánto le tuvo que pasar cada usuario a otro po
     transfers: [{ fromId: 'beto', toId: 'ana', amountMinor: 5_000, percentOfPeriod: 100, ratio: 1 }],
   });
   expect(got[1]).toMatchObject({ cycleId: 'cy2', totalMovedMinor: 0, transfers: [] });
+  expect(transfersSummary(got)).toEqual([
+    { fromId: 'beto', toId: 'ana', amountMinor: 5_000, percentOfTotal: 100, ratio: 1 },
+  ]);
+});
+
+test('categoryAlerts detecta categorías que se dispararon respecto a su promedio y las ordena primero', () => {
+  const expenses = [
+    // Salidas venía en 200.000 (cy1 y cy2) y en cy3 saltó a 700.000 (+250 %) -> alerta roja primero!
+    exp({ cycleId: 'cy1', categoryId: 'c1', categoryName: 'Salidas', amountMinor: 200_000 }),
+    exp({ cycleId: 'cy2', categoryId: 'c1', categoryName: 'Salidas', amountMinor: 200_000 }),
+    exp({ cycleId: 'cy3', categoryId: 'c1', categoryName: 'Salidas', amountMinor: 700_000 }),
+    // Comida venía en 300.000 y en cy3 bajó a 180.000 (-40 %) -> verde (low)
+    exp({ cycleId: 'cy1', categoryId: 'c2', categoryName: 'Comida', amountMinor: 300_000 }),
+    exp({ cycleId: 'cy2', categoryId: 'c2', categoryName: 'Comida', amountMinor: 300_000 }),
+    exp({ cycleId: 'cy3', categoryId: 'c2', categoryName: 'Comida', amountMinor: 180_000 }),
+    // Servicios venía en 100.000 y sigue en 105.000 (+5 %) -> normal
+    exp({ cycleId: 'cy1', categoryId: 'c3', categoryName: 'Servicios', amountMinor: 100_000 }),
+    exp({ cycleId: 'cy2', categoryId: 'c3', categoryName: 'Servicios', amountMinor: 100_000 }),
+    exp({ cycleId: 'cy3', categoryId: 'c3', categoryName: 'Servicios', amountMinor: 105_000 }),
+  ];
+  const alerts = categoryAlerts(cycles, 'cy3', expenses, 'common', 'ana', 'ARS');
+  expect(alerts.map((a) => ({ name: a.categoryName, status: a.status, delta: a.deltaPercent, avg: a.averageMinor }))).toEqual([
+    { name: 'Salidas', status: 'high', delta: 250, avg: 200_000 },
+    { name: 'Servicios', status: 'normal', delta: 5, avg: 100_000 },
+    { name: 'Comida', status: 'low', delta: -40, avg: 300_000 },
+  ]);
 });
