@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { es } from '@/i18n/es';
-import { ErrorText, useInCard } from '@/ui/controls';
+import { ErrorText, OutsideCards, useInCard, useInGroup } from '@/ui/controls';
 import { Icon } from '@/ui/Icon';
 import { makeStyles, useTheme } from '@/ui/theme';
 
@@ -28,7 +28,9 @@ export function Sheet({ title, visible, onClose, tall = false, children }: {
               <Icon name="close" size={24} color={colors.text} />
             </Pressable>
           </View>
-          <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+          <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+            <OutsideCards>{children}</OutsideCards>
+          </ScrollView>
         </SafeAreaView>
       </KeyboardAvoidingView>
     </Modal>
@@ -47,17 +49,18 @@ export function SheetRow({ label, value, error, tall = false, children }: {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   const inCard = useInCard();
+  const inGroup = useInGroup();
   const close = () => setOpen(false);
   return (
-    <View style={styles.field}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value}`} onPress={() => setOpen(true)} style={[styles.row, inCard && styles.inCard]}>
+    <View style={!inGroup && styles.field}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value}`} onPress={() => setOpen(true)} style={inGroup ? styles.grouped : [styles.row, inCard && styles.inCard]}>
         <Text style={styles.label}>{label}</Text>
         <View style={styles.chosen}>
           <Text style={styles.value}>{value}</Text>
           <Icon name="chevron-right" color={colors.muted} />
         </View>
       </Pressable>
-      <ErrorText>{error}</ErrorText>
+      {inGroup && error ? <View style={styles.groupedError}><ErrorText>{error}</ErrorText></View> : <ErrorText>{error}</ErrorText>}
       <Sheet title={label} visible={open} onClose={close} tall={tall}>{children(close)}</Sheet>
     </View>
   );
@@ -74,6 +77,8 @@ const useStyles = makeStyles((c) => ({
   body: { padding: 16, gap: 14 },
   field: { gap: 6 },
   row: { minHeight: 48, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, backgroundColor: c.card, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 12 },
+  grouped: { minHeight: 56, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, paddingHorizontal: 14, paddingVertical: 12 },
+  groupedError: { paddingHorizontal: 14, paddingBottom: 12 },
   // Sobre una tarjeta del mismo color, sin borde parecería texto suelto.
   inCard: { borderWidth: 1, borderColor: c.line, borderRadius: 14 },
   label: { fontSize: 14, color: c.muted },

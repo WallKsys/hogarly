@@ -3,7 +3,8 @@ import { StyleSheet } from 'react-native';
 import { es } from '@/i18n/es';
 import { openRow } from '@/test/form';
 import { renderScreen } from '@/test/renderScreen';
-import { AmountField, Button, ChoiceList, Screen, Segmented } from '@/ui/controls';
+import { AmountField, Button, ChoiceList, Group, Screen, Segmented } from '@/ui/controls';
+import { palettes } from '@/ui/theme';
 import { Sheet, SheetRow } from '@/ui/Sheet';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
@@ -97,4 +98,38 @@ test('una hoja con campos se abre alta, para que el teclado no los tape', async 
 test('el monto grande no crece con la letra del celular, para que se lea entero', async () => {
   await renderScreen(() => <Screen><AmountField label="Monto" value="" onChangeText={() => {}} currency="ARS" /></Screen>);
   expect(screen.getByLabelText('Monto').props.maxFontSizeMultiplier).toBe(1);
+});
+
+test('el monto de Cargar va al centro, sin caja, en el color de la app, y sin rótulo a la vista', async () => {
+  await renderScreen(() => <Screen><AmountField big label="Monto" value="10" onChangeText={() => {}} currency="ARS" /></Screen>);
+  const input = screen.getByLabelText('Monto');
+  expect(styleOf(input)).toMatchObject({ textAlign: 'center', fontSize: 48, fontVariant: ['tabular-nums'] });
+  expect([palettes.light.accent, palettes.dark.accent]).toContain(styleOf(input).color);
+  expect(styleOf(screen.getByTestId('monto-grande')).borderWidth).toBeUndefined();
+  expect(screen.queryByText('Monto')).toBeNull();
+  expect(screen.getByText('ARS')).toBeTruthy();
+});
+
+test.each([['1234567,89', 36], ['123456789,12', 36], ['1234567890,12', 28]])(
+  'un monto largo (%s) se achica para que se lea entero', async (value, size) => {
+    await renderScreen(() => <Screen><AmountField big label="Monto" value={value} onChangeText={() => {}} currency="ARS" /></Screen>);
+    expect(styleOf(screen.getByLabelText('Monto')).fontSize).toBe(size);
+  },
+);
+
+test('en una tarjeta agrupada la fila no dibuja la suya, y lo que abre su hoja sí', async () => {
+  await renderScreen(() => (
+    <Screen>
+      <Group>
+        <SheetRow label="Pagó" value="Ana">
+          {() => <SheetRow label="Adentro" value="x">{() => null}</SheetRow>}
+        </SheetRow>
+      </Group>
+    </Screen>
+  ));
+  const outer = screen.getByRole('button', { name: 'Pagó: Ana' });
+  expect(styleOf(outer).backgroundColor).toBeUndefined();
+  expect(styleOf(outer).borderRadius).toBeUndefined();
+  await fireEvent.press(outer);
+  expect(styleOf(screen.getByRole('button', { name: 'Adentro: x' })).borderRadius).toBe(18);
 });

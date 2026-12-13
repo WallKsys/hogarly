@@ -28,6 +28,14 @@ type ScreenProps = {
 /** Para lo que dentro de una tarjeta necesita verse como un campo. */
 export const useInCard = () => use(Container) === 'card';
 
+/** Para lo que dentro de un `Group` es un renglón más. */
+export const useInGroup = () => use(Container) === 'group';
+
+/** Lo que se dibuja aparte (una hoja) no está en la tarjeta de quien lo abrió. */
+export function OutsideCards({ children }: { children: ReactNode }) {
+  return <Container value={null}>{children}</Container>;
+}
+
 /** Con la letra grande las filas pasan a dos renglones; con la normal, el importe se queda al lado. */
 const useLargeFont = () => useWindowDimensions().fontScale > 1.3;
 
@@ -258,7 +266,7 @@ export function Empty({ children }: { children: ReactNode }) {
 }
 
 type FieldProps = { label: string; error?: string } & Pick<
-  TextInputProps, 'value' | 'onChangeText' | 'maxLength' | 'autoCapitalize' | 'keyboardType'
+  TextInputProps, 'value' | 'onChangeText' | 'maxLength' | 'autoCapitalize' | 'keyboardType' | 'autoFocus'
 >;
 
 export function Field({ label, error, ...input }: FieldProps) {
@@ -382,8 +390,11 @@ export function BigFigure({ label, value }: { label: string; value: string }) {
   );
 }
 
+/** Sin caja el número ocupa lo que hay: uno largo se achica para que no se corte. */
+const bigSize = (value: string) => (value.length > 12 ? 28 : value.length > 8 ? 36 : 48);
+
 /** El monto, grande, con la moneda al lado. */
-export function AmountField({ label, value, onChangeText, currency, onPressCurrency, error }: {
+export function AmountField({ label, value, onChangeText, currency, onPressCurrency, error, big = false }: {
   label: string;
   value: string;
   onChangeText: (value: string) => void;
@@ -391,13 +402,15 @@ export function AmountField({ label, value, onChangeText, currency, onPressCurre
   /** Con ella la moneda se puede elegir: el código es un botón. */
   onPressCurrency?: () => void;
   error?: string;
+  /** Cargar un gasto: al centro, sin caja ni rótulo a la vista. */
+  big?: boolean;
 }) {
   const styles = useStyles();
   const { colors } = useTheme();
   return (
     <View style={styles.field}>
-      <Label>{label}</Label>
-      <View style={styles.amountBox}>
+      {!big && <Label>{label}</Label>}
+      <View testID={big ? 'monto-grande' : undefined} style={big ? styles.bigAmount : styles.amountBox}>
         {onPressCurrency ? (
           <Pressable accessibilityRole="button" accessibilityLabel={`${es.currency.label}: ${currency}`} onPress={onPressCurrency} style={styles.currencyButton}>
             <Text style={styles.currency}>{currency}</Text>
@@ -411,7 +424,7 @@ export function AmountField({ label, value, onChangeText, currency, onPressCurre
           placeholder="0"
           placeholderTextColor={colors.muted}
           maxFontSizeMultiplier={1}
-          style={styles.amount}
+          style={[styles.amount, big && styles.amountCentered, big && { fontSize: bigSize(value) }]}
           value={value}
         />
       </View>
@@ -429,6 +442,8 @@ const useStyles = makeStyles((c) => ({
   amountBox: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 18, borderWidth: 1, borderColor: c.line, backgroundColor: c.card, paddingHorizontal: 14 },
   currency: { fontSize: 18, fontWeight: '700', color: c.muted },
   currencyButton: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 2 },
+  bigAmount: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 },
+  amountCentered: { textAlign: 'center', color: c.accent, fontWeight: '700' },
   amount: { flex: 1, minHeight: 72, fontSize: 48, fontVariant: ['tabular-nums'], textAlign: 'right', color: c.text },
   safe: { flex: 1, backgroundColor: c.bg },
   safeHero: { backgroundColor: c.hero },

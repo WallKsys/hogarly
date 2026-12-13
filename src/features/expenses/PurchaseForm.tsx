@@ -1,8 +1,10 @@
 import { useState, type ReactNode } from 'react';
+import { View } from 'react-native';
 import type { Input, Output } from '@/domain/api';
 import { currencyExponent } from '@/domain/currencies';
 import { amountFits, formatAmount, installmentAmounts, parseAmount } from '@/domain/purchase';
-import { DateFields, useDateChoice } from '@/features/expenses/DateChoice';
+import { DateFields, PeriodNote, useDateChoice } from '@/features/expenses/DateChoice';
+import { OptionalConcept } from '@/features/expenses/OptionalConcept';
 import { RefundForm } from '@/features/expenses/RefundForm';
 import { Saved, SavedOffline } from '@/features/expenses/Saved';
 import { MethodPicker } from '@/features/expenses/MethodPicker';
@@ -16,7 +18,7 @@ import { errorText } from '@/lib/api';
 import { newId } from '@/lib/newId';
 import { useOutbox } from '@/offline/OutboxProvider';
 import { CategoryGrid } from '@/ui/CategoryGrid';
-import { Button, ChoiceList, Chips, ErrorText, Field, Help, InfoRow, LinkButton, Screen, Segmented } from '@/ui/controls';
+import { Button, ChoiceList, Chips, ErrorText, Field, Group, Help, InfoRow, Screen, Segmented } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { SheetRow } from '@/ui/Sheet';
 import { useSave } from '@/ui/useSave';
@@ -29,26 +31,28 @@ const KINDS = [
 const wholeNumber = (text: string): number | null => (/^\d{1,3}$/.test(text.trim()) ? Number(text) : null);
 
 /** Cargar un gasto nuevo o un reintegro. `refundOf` abre directo un reintegro de esa compra. */
-export function PurchaseForm({ title, onDone, refundOf }: { title: string; onDone: () => void; refundOf?: string }) {
+export function PurchaseForm({ onDone, refundOf }: { onDone: () => void; refundOf?: string }) {
   const [mode, setMode] = useState<'purchase' | 'refund'>(refundOf ? 'refund' : 'purchase');
+  // Sin título repetido: el selector ya dice qué se carga. Desde un gasto no hay selector.
+  const title = refundOf ? es.expenses.refund : undefined;
   const top = refundOf ? null : (
     <Segmented
       label={es.expenses.kind}
-      options={[{ value: 'purchase', label: es.expenses.add }, { value: 'refund', label: es.expenses.refund }] as const}
+      options={[{ value: 'purchase', label: es.expenses.kindExpense }, { value: 'refund', label: es.expenses.refund }] as const}
       value={mode}
       onChange={setMode}
     />
   );
   return mode === 'purchase'
-    ? <NewPurchase title={title} top={top} onDone={onDone} />
-    : <RefundForm title={title} top={top} onDone={onDone} {...(refundOf && { refundOf })} />;
+    ? <NewPurchase {...(title && { title })} top={top} onDone={onDone} />
+    : <RefundForm {...(title && { title })} top={top} onDone={onDone} {...(refundOf && { refundOf })} />;
 }
 
-type PurchaseProps = { title: string; top: ReactNode; onDone: () => void };
+type PurchaseProps = { title?: string; top: ReactNode; onDone: () => void };
 
 function NewPurchase(props: PurchaseProps) {
   const data = useFormData();
-  return data.ready ? <PurchaseFields data={data} {...props} /> : <Screen back title={props.title}>{props.top}<QueryStatus query={data.pending} /></Screen>;
+  return data.ready ? <PurchaseFields data={data} {...props} /> : <Screen back {...(props.title && { title: props.title })}>{props.top}<QueryStatus query={data.pending} /></Screen>;
 }
 
 function PurchaseFields({ data, title, top, onDone }: PurchaseProps & { data: FormData }) {
@@ -83,7 +87,7 @@ function PurchaseFields({ data, title, top, onDone }: PurchaseProps & { data: Fo
   const persons = household.members.filter((m) => m.kind === 'person');
   if (result) {
     return (
-      <Screen back title={title}>
+      <Screen back {...(title && { title })}>
         {result.kind === 'sent' ? <Saved countsIn={result.countsIn} onDone={onDone} /> : <SavedOffline onDone={onDone} />}
       </Screen>
     );
@@ -137,66 +141,68 @@ function PurchaseFields({ data, title, top, onDone }: PurchaseProps & { data: Fo
   const payer = household.members.find((m) => m.id === (paidById ?? me.id))?.name ?? '';
   const installmentsError = !countOk || !firstOk ? es.expenses.installmentsInvalid : !fits ? es.errors.reasons.amount_too_small : undefined;
   return (
-    <Screen back title={title} footer={(
+    <Screen back {...(title && { title })} footer={(
       <>
         <ErrorText>{errorText(save.error)}</ErrorText>
-        <Button label={es.expenses.save} disabled={!valid || save.isPending} onPress={submit} />
+        <Button label={es.expenses.saveExpense} disabled={!valid || save.isPending} onPress={submit} />
       </>
     )}>
       {top}
       <CurrencyAmountField
-        label={es.expenses.amount} value={amountText} onChangeText={setAmountText} currency={currency} onCurrency={setCurrency}
+        big label={es.expenses.amount} value={amountText} onChangeText={setAmountText} currency={currency} onCurrency={setCurrency}
         error={amountText !== '' && amountMinor === null ? es.expenses.amountInvalid : undefined}
       />
-      <Field label={es.expenses.concept} value={concept} onChangeText={setConcept} maxLength={120} />
+      <OptionalConcept value={concept} onChange={setConcept} />
       <CategoryGrid categories={categories} usage={usage} value={category.id} onChange={setCategoryId} />
-      <MethodPicker methods={methods} persons={persons} method={method} card={card} onChange={changeMethod} />
-      <DateFields state={date} />
-      {method.installments && (
-        <>
-          <SheetRow
-            tall
-            label={es.expenses.installments}
-            value={!countOk ? countText : installments ? es.expenses.installmentCount(count) : es.expenses.noInstallments}
-            error={installmentsError}
-          >
-            {(close) => (
-              <>
-                <Field label={es.expenses.installments} value={countText} onChangeText={setCountText} keyboardType="number-pad" maxLength={3}
-                  error={countOk ? undefined : es.expenses.installmentsInvalid} />
-                {installments && (
-                  <>
-                    <Chips label={es.expenses.amountIs} options={KINDS} value={kind} onChange={setKind} />
-                    <Field label={es.expenses.firstInstallment} value={firstText} onChangeText={setFirstText} keyboardType="number-pad" maxLength={3}
-                      error={firstOk ? undefined : es.expenses.installmentsInvalid} />
-                  </>
-                )}
-                <Button label={es.expenses.done} onPress={close} />
-              </>
-            )}
-          </SheetRow>
-          {preview && fits && (
-            <Help>
-              {es.expenses.preview(preview.length, (preview.length <= 6 ? preview.map((a) => formatAmount(a, exponent)).join(' · ')
-                : `${formatAmount(preview[0]!, exponent)} … ${formatAmount(preview.at(-1)!, exponent)}`))}
-            </Help>
+      <MethodPicker titled methods={methods} persons={persons} method={method} card={card} onChange={changeMethod} />
+      <View testID="datos">
+        <Group>
+          <DateFields state={date} periodNote={false} />
+          {method.installments && (
+            <SheetRow
+              tall
+              label={es.expenses.installments}
+              value={!countOk ? countText : installments ? es.expenses.installmentCount(count) : es.expenses.noInstallments}
+              error={installmentsError}
+            >
+              {(close) => (
+                <>
+                  <Field label={es.expenses.installments} value={countText} onChangeText={setCountText} keyboardType="number-pad" maxLength={3}
+                    error={countOk ? undefined : es.expenses.installmentsInvalid} />
+                  {installments && (
+                    <>
+                      <Chips label={es.expenses.amountIs} options={KINDS} value={kind} onChange={setKind} />
+                      <Field label={es.expenses.firstInstallment} value={firstText} onChangeText={setFirstText} keyboardType="number-pad" maxLength={3}
+                        error={firstOk ? undefined : es.expenses.installmentsInvalid} />
+                    </>
+                  )}
+                  <Button label={es.expenses.done} onPress={close} />
+                </>
+              )}
+            </SheetRow>
           )}
-        </>
+          {method.payerId === null ? (
+            <SheetRow label={es.expenses.paidBy} value={payer}>
+              {(close) => (
+                <ChoiceList
+                  label={es.expenses.paidBy}
+                  options={household.members.map((m) => ({ value: m.id, label: m.name }))}
+                  value={paidById ?? me.id}
+                  onChange={(value) => { setPaidById(value); close(); }}
+                />
+              )}
+            </SheetRow>
+          ) : <InfoRow label={es.expenses.paidByMethod(payerName)} />}
+          <SplitSheetRow props={split.props} ok={split.ok} />
+        </Group>
+      </View>
+      <PeriodNote state={date} />
+      {preview && fits && (
+        <Help>
+          {es.expenses.preview(preview.length, (preview.length <= 6 ? preview.map((a) => formatAmount(a, exponent)).join(' · ')
+            : `${formatAmount(preview[0]!, exponent)} … ${formatAmount(preview.at(-1)!, exponent)}`))}
+        </Help>
       )}
-      {method.payerId === null ? (
-        <SheetRow label={es.expenses.paidBy} value={payer}>
-          {(close) => (
-            <ChoiceList
-              label={es.expenses.paidBy}
-              options={household.members.map((m) => ({ value: m.id, label: m.name }))}
-              value={paidById ?? me.id}
-              onChange={(value) => { setPaidById(value); close(); }}
-            />
-          )}
-        </SheetRow>
-      ) : <InfoRow label={es.expenses.paidByMethod(payerName)} />}
-      <SplitSheetRow props={split.props} ok={split.ok} />
-      <LinkButton label={es.expenses.cancel} onPress={onDone} />
     </Screen>
   );
 }

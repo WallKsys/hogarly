@@ -50,7 +50,9 @@ const refundRow = (over: Partial<Expense> = {}): Expense => single({
   shares: [{ memberId: 'ana', amountMinor: -250 }, { memberId: 'beto', amountMinor: -250 }], ...over,
 });
 
-const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
+/** El botón de guardar dice qué guarda. */
+const SAVE = new RegExp(`^(${es.expenses.saveExpense}|${es.expenses.saveRefund})$`);
+const press = async (name: string | RegExp) => fireEvent.press(await screen.findByRole('button', { name }));
 const choose = async (name: string) => fireEvent.press(await screen.findByRole('radio', { name }));
 const asMe = (user: 'u1' | 'u2' | 'u3') => jest.mocked(useSession).mockReturnValue({ status: 'signed-in', userId: user, retry: async () => {} });
 
@@ -223,7 +225,7 @@ describe('el detalle', () => {
     await press(es.expenses.edit);
     await choose(es.expenses.scopeAll);
     fireEvent.changeText(await screen.findByLabelText(es.expenses.concept), 'Heladera nueva');
-    await press(es.expenses.save);
+    await press(SAVE);
     await waitFor(() => expect(updatePurchase).toHaveBeenCalledWith({
       purchaseId: 'p1', version: 4, scope: 'all', installmentNumber: 1, changes: { concept: 'Heladera nueva' },
     }));
@@ -235,7 +237,7 @@ describe('el detalle', () => {
     await openRow(es.expenses.split);
     await press(es.nav.close);
     fireEvent.changeText(await screen.findByLabelText(es.expenses.concept), 'Otra');
-    await press(es.expenses.save);
+    await press(SAVE);
     await waitFor(() => expect(updatePurchase).toHaveBeenCalled());
     expect(jest.mocked(updatePurchase).mock.calls[0]?.[0].changes).toEqual({ concept: 'Otra' });
   });
@@ -244,7 +246,7 @@ describe('el detalle', () => {
     await openDetail();
     await press(es.expenses.edit);
     await pick(es.expenses.split, es.expenses.common);
-    await press(es.expenses.save);
+    await press(SAVE);
     await waitFor(() => expect(updatePurchase).toHaveBeenCalled());
     expect(jest.mocked(updatePurchase).mock.calls[0]?.[0].changes).toEqual({ split: { scope: 'common' } });
   });
@@ -254,7 +256,7 @@ describe('el detalle', () => {
     await press(es.expenses.edit);
     expect(await screen.findByRole('radio', { name: 'Casa' })).toBeChecked();
     await choose('Comida');
-    await press(es.expenses.save);
+    await press(SAVE);
     await waitFor(() => expect(updatePurchase).toHaveBeenCalled());
     expect(jest.mocked(updatePurchase).mock.calls[0]?.[0].changes).toEqual({ categoryId: 'comida' });
   });
@@ -266,7 +268,7 @@ describe('el detalle', () => {
     await openDetail();
     await press(es.expenses.edit);
     fireEvent.changeText(await screen.findByLabelText(es.expenses.concept), 'Lo mío');
-    await press(es.expenses.save);
+    await press(SAVE);
     expect(await screen.findByText(es.expenses.changedWhileEditing)).toBeTruthy();
     expect(screen.getByLabelText(es.expenses.concept).props.value).toBe('Lo mío');
   });
@@ -390,9 +392,10 @@ describe('reintegros', () => {
     await openDetail('p9');
     await press(es.expenses.edit);
     expect((await screen.findByLabelText(es.expenses.amount)).props.value).toBe('10,00');
+    expect(screen.getByRole('button', { name: es.expenses.saveRefund })).toBeTruthy();
     expect(screen.queryByRole('radio', { name: es.expenses.perInstallment })).toBeNull();
     fireEvent.changeText(screen.getByLabelText(es.expenses.amount), '12');
-    await press(es.expenses.save);
+    await press(SAVE);
     await waitFor(() => expect(updatePurchase).toHaveBeenCalledWith({
       purchaseId: 'p9', version: 4, scope: 'all', installmentNumber: 1, changes: { amount: { kind: 'total', minor: 1200 } },
     }));
@@ -419,7 +422,7 @@ describe('monedas', () => {
     expect(screen.getByText('CLP')).toBeTruthy();
     await fireEvent.changeText(field, '20,50');
     expect(await screen.findByText(es.expenses.amountInvalid)).toBeTruthy();
-    expect(screen.getByRole('button', { name: es.expenses.save })).toBeDisabled();
+    expect(screen.getByRole('button', { name: SAVE })).toBeDisabled();
   });
 
   test('editar un gasto en USD manda el monto en centavos de dólar', async () => {
@@ -428,7 +431,7 @@ describe('monedas', () => {
     await press(es.expenses.edit);
     expect(await screen.findByText('USD')).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText(es.expenses.amount), '20,50');
-    await press(es.expenses.save);
+    await press(SAVE);
     await waitFor(() => expect(updatePurchase).toHaveBeenCalledWith({
       purchaseId: 'p1', version: 4, scope: 'all', installmentNumber: 1, changes: { amount: { kind: 'total', minor: 2050 } },
     }));
@@ -446,7 +449,7 @@ describe('corregir la moneda', () => {
   };
   const amount = () => screen.getByLabelText(es.expenses.amount);
   const type = async (text: string) => fireEvent.changeText(await screen.findByLabelText(es.expenses.amount), text);
-  const saveButton = () => screen.getByRole('button', { name: es.expenses.save });
+  const saveButton = () => screen.getByRole('button', { name: SAVE });
   const edit = async (rows: Expense[] = [single()], id = 'p1') => {
     jest.mocked(fetchPurchase).mockResolvedValue(rows);
     await openDetail(id);
@@ -471,7 +474,7 @@ describe('corregir la moneda', () => {
     await edit();
     await pickCurrency(DOLLAR);
     await type('20,50');
-    await press(es.expenses.save);
+    await press(SAVE);
     expect(await screen.findByText(es.currency.crossed('ARS', 'USD'))).toBeTruthy();
     expect(updatePurchase).not.toHaveBeenCalled();
     await press(es.currency.confirm);
@@ -482,7 +485,7 @@ describe('corregir la moneda', () => {
     await edit([single({ scope: 'personal', shares: [{ memberId: 'ana', amountMinor: 1000 }] })]);
     await pickCurrency(DOLLAR);
     await type('20,50');
-    await press(es.expenses.save);
+    await press(SAVE);
     await waitFor(() => expect(updatePurchase).toHaveBeenCalledWith(expect.objectContaining({ changes: dollars })));
   });
 
@@ -490,7 +493,7 @@ describe('corregir la moneda', () => {
     await edit([single({ scope: 'personal', shares: [{ memberId: 'ana', amountMinor: 1000 }] })]);
     await pickCurrency(DOLLAR);
     await type('10,00');
-    await press(es.expenses.save);
+    await press(SAVE);
     await waitFor(() => expect(updatePurchase).toHaveBeenCalledWith(expect.objectContaining({
       changes: { currencyCode: 'USD', amount: { kind: 'total', minor: 1000 } },
     })));
@@ -501,7 +504,7 @@ describe('corregir la moneda', () => {
     await choose(es.expenses.scopeAll);
     await pickCurrency(DOLLAR);
     await type('20,50');
-    await press(es.expenses.save);
+    await press(SAVE);
     expect(await screen.findByText(es.currency.crossed('ARS', 'USD'))).toBeTruthy();
     expect(updatePurchase).not.toHaveBeenCalled();
   });
@@ -539,7 +542,7 @@ describe('corregir la moneda', () => {
     await edit([single({ scope: 'personal', shares: [{ memberId: 'ana', amountMinor: 1000 }] })]);
     await pickCurrency(DOLLAR);
     await type('20,50');
-    await press(es.expenses.save);
+    await press(SAVE);
     expect(await screen.findByText(es.errors.reasons.currency_has_refunds)).toBeTruthy();
     expect(amount().props.value).toBe('20,50');
   });
@@ -550,7 +553,7 @@ describe('corregir la moneda', () => {
     await openDetail();
     await press(es.expenses.edit);
     await fireEvent.changeText(await screen.findByLabelText(es.expenses.concept), 'Lo mío');
-    await press(es.expenses.save);
+    await press(SAVE);
     await waitFor(() => expect(amount().props.value).toBe('2,00'));
     expect(screen.getByLabelText(es.expenses.concept).props.value).toBe('Lo mío');
   });

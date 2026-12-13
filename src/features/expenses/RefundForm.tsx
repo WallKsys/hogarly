@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
+import { View } from 'react-native';
 import { currencyExponent } from '@/domain/currencies';
 import type { Input, Output } from '@/domain/api';
 import { parseAmount } from '@/domain/purchase';
@@ -8,7 +9,8 @@ import { useSession } from '@/features/auth/SessionProvider';
 import {
   createRefund, expenseKey, fetchLinkable, fetchPurchase, fetchRefundsOf, linkableKey, refundsKey,
 } from '@/features/expenses/api';
-import { DateFields, useDateChoice } from '@/features/expenses/DateChoice';
+import { DateFields, PeriodNote, useDateChoice } from '@/features/expenses/DateChoice';
+import { OptionalConcept } from '@/features/expenses/OptionalConcept';
 import { Saved } from '@/features/expenses/Saved';
 import { MethodPicker } from '@/features/expenses/MethodPicker';
 import { SplitSheetRow } from '@/features/expenses/SplitChoice';
@@ -21,7 +23,7 @@ import { formatDate, formatMoney } from '@/i18n/format';
 import { errorText, isNoSignal } from '@/lib/api';
 import { newId } from '@/lib/newId';
 import { CategoryGrid } from '@/ui/CategoryGrid';
-import { Button, ChoiceList, ErrorText, Field, Help, InfoRow, LinkButton, Screen } from '@/ui/controls';
+import { Button, ChoiceList, ErrorText, Field, Group, Help, InfoRow, Screen } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { SheetRow } from '@/ui/Sheet';
 import { useSave } from '@/ui/useSave';
@@ -29,12 +31,12 @@ import { useSave } from '@/ui/useSave';
 const SEARCH_DELAY_MS = 300;
 const NONE = '';
 
-type Props = { title: string; top: ReactNode; onDone: () => void; refundOf?: string };
+type Props = { title?: string; top: ReactNode; onDone: () => void; refundOf?: string };
 
 /** Un reintegro: de una compra (copia su categoría y reparto) o suelto (se piden como en un gasto). */
 export function RefundForm(props: Props) {
   const data = useFormData();
-  return data.ready ? <RefundFields data={data} {...props} /> : <Screen back title={props.title}>{props.top}<QueryStatus query={data.pending} /></Screen>;
+  return data.ready ? <RefundFields data={data} {...props} /> : <Screen back {...(props.title && { title: props.title })}>{props.top}<QueryStatus query={data.pending} /></Screen>;
 }
 
 function RefundFields({ data, title, top, onDone, refundOf }: Props & { data: FormData }) {
@@ -71,7 +73,7 @@ function RefundFields({ data, title, top, onDone, refundOf }: Props & { data: Fo
   const split = useSplitChoice({ household, me, method, card });
   const date = useDateChoice(info);
   const persons = household.members.filter((m) => m.kind === 'person');
-  if (result) return <Screen back title={title}><Saved countsIn={result.countsIn} onDone={onDone} /></Screen>;
+  if (result) return <Screen back {...(title && { title })}><Saved countsIn={result.countsIn} onDone={onDone} /></Screen>;
 
   // Vinculado, la moneda es la de la compra; suelto, se elige como en un gasto.
   const currency = from?.currencyCode ?? chosen;
@@ -117,10 +119,10 @@ function RefundFields({ data, title, top, onDone, refundOf }: Props & { data: Fo
   ];
   const originalName = !linked ? es.expenses.noOriginal : from ? from.concept ?? from.categoryName : '';
   return (
-    <Screen back title={title} footer={(
+    <Screen back {...(title && { title })} footer={(
       <>
         <ErrorText>{isNoSignal(save.error) ? es.outbox.refundNeedsSignal : errorText(save.error)}</ErrorText>
-        <Button label={es.expenses.save} disabled={!valid || save.isPending} onPress={submit} />
+        <Button label={es.expenses.saveRefund} disabled={!valid || save.isPending} onPress={submit} />
       </>
     )}>
       {top}
@@ -142,30 +144,34 @@ function RefundFields({ data, title, top, onDone, refundOf }: Props & { data: Fo
       ) : gone ? <Help>{es.expenses.gone}</Help> : null}
       {linked && <Help>{es.expenses.copies}</Help>}
       <CurrencyAmountField
-        label={es.expenses.amount} value={amountText} onChangeText={(text) => setTyped({ text, currency })} currency={currency}
+        big label={es.expenses.amount} value={amountText} onChangeText={(text) => setTyped({ text, currency })} currency={currency}
         // Elegirla en el selector conserva el número, como en un gasto.
         {...(!linked && { onCurrency: (code: string) => { setChosen(code); setTyped({ text: amountText, currency: code }); } })}
         error={amountText !== '' && amountMinor === null ? es.expenses.amountInvalid : undefined}
       />
       {exceeds && <Help>{es.expenses.exceeds}</Help>}
-      <Field label={es.expenses.concept} value={concept} onChangeText={setConcept} maxLength={120} />
+      <OptionalConcept value={concept} onChange={setConcept} />
       {!linked && <CategoryGrid categories={categories} usage={usage} value={category.id} onChange={setCategoryId} />}
-      <MethodPicker label={es.expenses.method} methods={methods} persons={persons} method={method} card={card} onChange={changeMethod} />
-      <DateFields state={date} />
-      {method.payerId === null ? (
-        <SheetRow label={es.expenses.receivedBy} value={receiver}>
-          {(close) => (
-            <ChoiceList
-              label={es.expenses.receivedBy}
-              options={household.members.map((m) => ({ value: m.id, label: m.name }))}
-              value={receiverId}
-              onChange={(value) => { setPaidById(value); close(); }}
-            />
-          )}
-        </SheetRow>
-      ) : <InfoRow label={es.expenses.receivedByMethod(payerName)} />}
-      {!linked && <SplitSheetRow props={split.props} ok={split.ok} />}
-      <LinkButton label={es.expenses.cancel} onPress={onDone} />
+      <MethodPicker titled label={es.expenses.method} methods={methods} persons={persons} method={method} card={card} onChange={changeMethod} />
+      <View testID="datos">
+        <Group>
+          <DateFields state={date} periodNote={false} />
+          {method.payerId === null ? (
+            <SheetRow label={es.expenses.receivedBy} value={receiver}>
+              {(close) => (
+                <ChoiceList
+                  label={es.expenses.receivedBy}
+                  options={household.members.map((m) => ({ value: m.id, label: m.name }))}
+                  value={receiverId}
+                  onChange={(value) => { setPaidById(value); close(); }}
+                />
+              )}
+            </SheetRow>
+          ) : <InfoRow label={es.expenses.receivedByMethod(payerName)} />}
+          {!linked && <SplitSheetRow props={split.props} ok={split.ok} />}
+        </Group>
+      </View>
+      <PeriodNote state={date} />
     </Screen>
   );
 }

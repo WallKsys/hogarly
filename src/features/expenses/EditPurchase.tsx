@@ -5,6 +5,7 @@ import type { Scope } from '@/domain/expenseSplit';
 import { amountFits, formatAmount, parseAmount } from '@/domain/purchase';
 import { checkSplit, type SplitBasis } from '@/domain/split';
 import { updatePurchase, type Expense } from '@/features/expenses/api';
+import { OptionalConcept } from '@/features/expenses/OptionalConcept';
 import { scopeChoices, type EditScope } from '@/features/expenses/scopes';
 import { SplitSheetRow } from '@/features/expenses/SplitChoice';
 import { categoriesKey, fetchCategories } from '@/features/household/categories';
@@ -16,7 +17,7 @@ import { useSession } from '@/features/auth/SessionProvider';
 import { es } from '@/i18n/es';
 import { ApiError, errorText } from '@/lib/api';
 import { CategoryGrid } from '@/ui/CategoryGrid';
-import { Button, Chips, ErrorText, Field, Help, LinkButton } from '@/ui/controls';
+import { Button, Chips, ErrorText, Help, LinkButton } from '@/ui/controls';
 import { rowValue, type SplitRow } from '@/ui/SplitEditor';
 import { useOpenedVersion } from '@/ui/useOpenedVersion';
 import { useSave } from '@/ui/useSave';
@@ -134,13 +135,13 @@ export function EditPurchase({ expenses, selected, hasRefunds, household, onClos
         <Chips label={es.expenses.scope} options={choices.map((value) => ({ value, label: scopeLabel[value] }))} value={scope} onChange={changeScope} />
       )}
       <CurrencyAmountField
-        label={es.expenses.amount} value={amountText} onChangeText={setAmountText} currency={currency}
+        big label={es.expenses.amount} value={amountText} onChangeText={setAmountText} currency={currency}
         // Aunque se trabe (llegó un reintegro), con otra elegida hay que poder volver.
         {...(!copied && (locked === undefined || otherCurrency) && { onCurrency: changeCurrency })}
         {...(locked !== undefined && { locked })}
         error={amountText !== '' && amountMinor === null ? es.expenses.amountInvalid : undefined}
       />
-      <Field label={es.expenses.concept} value={concept} onChangeText={setConcept} maxLength={120} />
+      <OptionalConcept value={concept} onChange={setConcept} />
       {categories.data && usage && !copied && (
         <CategoryGrid categories={categories.data} usage={usage} value={categoryId} onChange={setCategoryId} />
       )}
@@ -165,7 +166,7 @@ export function EditPurchase({ expenses, selected, hasRefunds, household, onClos
       ) : (
         <>
           <Button
-            label={es.expenses.save} disabled={!valid || save.isPending}
+            label={copied || selected.isRefund ? es.expenses.saveRefund : es.expenses.saveExpense} disabled={!valid || save.isPending}
             onPress={() => (otherCurrency && shared ? setConfirming(true) : submit())}
           />
           <LinkButton label={es.expenses.cancel} onPress={onClose} />
