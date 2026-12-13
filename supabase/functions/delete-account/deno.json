@@ -1,0 +1,7 @@
+{
+  "imports": {
+    "@/": "../../../src/",
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@2.120.0",
+    "postgres": "npm:postgres@3.4.10"
+  }
+}
