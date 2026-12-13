@@ -22,7 +22,6 @@ export function NoEnviados() {
   if (items.length === 0) return <Empty>{es.outbox.empty}</Empty>;
   return (
     <>
-      <Help>{es.outbox.help}</Help>
       <Button label={es.outbox.sendNow} onPress={() => void flush()} />
       {items.map((item) => {
         const state = item.status === 'rejected'

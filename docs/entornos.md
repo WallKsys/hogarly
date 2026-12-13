@@ -354,6 +354,25 @@ Probar con importes chicos y borrar después lo cargado. El tope queda puesto: n
 | 8 | Entrar con quien no administra | Ve el mismo tope y el mismo gastado; no tiene la fila Tope | |
 | 9 | Abrir Inicio sin señal | Se ve lo último leído | |
 
+## Ayuda, contacto y tema: cómo publicarla y probarla
+
+Las explicaciones pasan detrás de una "i", suma "Cómo funciona" y "Acerca de Hogarly" (con "Escribinos") en Configuración, deja elegir tema claro u oscuro y oculta "Avisos" en Mi perfil hasta que existan. No cambia la base ni `api`, y no pide APK nuevo. Sale de la rama de "Pantallas como en el boceto", así que la actualización trae también esas pantallas. Con el visto bueno de quien es dueño del hogar:
+
+1. Comprobar la huella, como en la sección de abajo. Si no coincide, no seguir.
+2. La actualización, con los tres comandos de [Actualizaciones a distancia](#actualizaciones-a-distancia) (`-m "ayuda, contacto y tema"`).
+3. En cada celular: abrir, cerrar del todo y volver a abrir.
+
+| # | Caso | Qué tiene que pasar | Resultado |
+|---|---|---|---|
+| 1 | Tocar cada "i": editar un gasto, un reintegro desde un gasto, Tope, Sin enviar, Reparto, Mi perfil, Período, Invitaciones, una tarjeta y un fijo nuevo | Sube una hoja con la explicación; se cierra con la cruz, tocando afuera o con el botón atrás | |
+| 2 | Tarjeta de crédito nueva, elegir "A mano" | Aparece la "i" junto a la regla y explica cómo se estima | |
+| 3 | Configuración → Cómo funciona, con la letra del celular en grande | Doce temas; cada uno se lee entero | |
+| 4 | Acerca de Hogarly → Escribinos | Se abre la app de mail con el destino, el asunto "[Contacto desde Hogarly]" y la versión abajo | |
+| 5 | Configuración → Tema → Claro, Oscuro y Como el celular | Cambia al tocar, también la barra de botones de Android y el calendario (el teclado puede seguir al del celular) | |
+| 6 | Elegir un tema, cerrar la app y abrirla; después cerrar sesión y entrar | Se mantiene; no se ve primero el otro tema | |
+| 7 | En claro, recorrer Inicio, Gastos, Cargar, Saldos, un detalle y Configuración | Todo se lee | |
+| 8 | Mi perfil | No aparece "Avisos" | |
+
 ## Pantallas como en el boceto: cómo publicarla y probarla
 
 Cambia cómo se ven Gastos, el detalle con una persona y Cargar/editar, y suma arrastrar hacia abajo para actualizar. No cambia la base. Las pantallas llegan con la actualización de la app; además, `api` cambia para que el Efectivo de un hogar **nuevo** reparta según la regla del hogar (`npx supabase functions deploy api --remote --yes`, con su visto bueno). Un hogar ya creado se cambia en Configuración → Medios de pago → Efectivo → "Regla del hogar". Con el visto bueno de quien es dueño del hogar:

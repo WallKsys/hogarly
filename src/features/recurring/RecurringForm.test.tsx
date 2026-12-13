@@ -12,6 +12,7 @@ import { es } from '@/i18n/es';
 import { formatDate } from '@/i18n/format';
 import { ApiError } from '@/lib/api';
 import { openRow, pick } from '@/test/form';
+import { readBehindInfo } from '@/test/info';
 import { renderScreen } from '@/test/renderScreen';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
@@ -68,6 +69,12 @@ describe('crear un fijo', () => {
     });
     expect(sent()).not.toHaveProperty('version');
     expect(sent()!.id).toEqual(expect.any(String));
+  });
+
+  test('qué pasa si no se confirma solo está detrás de la i; que empieza hoy, a la vista', async () => {
+    await renderScreen(Nuevo);
+    await readBehindInfo(es.info.auto, es.recurring.autoHelp);
+    expect(screen.getByText(es.recurring.startsToday)).toBeTruthy();
   });
 
   test('sin nombre o sin monto no deja guardar', async () => {

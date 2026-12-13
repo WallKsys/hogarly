@@ -3,6 +3,7 @@ import { nextOccurrence, type AnyDateRule, type DateRule, type LocalDate } from 
 import { es } from '@/i18n/es';
 import { formatDate } from '@/i18n/format';
 import { Chips, Help } from '@/ui/controls';
+import { InfoButton } from '@/ui/InfoButton';
 
 type Week = Extract<DateRule, { kind: 'week_of_month' }>['week'];
 type Weekday = Extract<DateRule, { kind: 'week_of_month' }>['weekday'];
@@ -84,10 +85,9 @@ export function StatementRulePicker({ label, value, today, onChange }: {
         options={ANY_KINDS}
         value={value?.kind ?? null}
         onChange={(kind) => kind !== value?.kind && onChange(kind === 'manual' ? { kind } : defaultRule(kind))}
+        {...(value?.kind === 'manual' && { info: <InfoButton title={es.info.manual} text={es.dateRule.manualHelp} /> })}
       />
-      {value && (value.kind === 'manual'
-        ? <Help>{es.dateRule.manualHelp}</Help>
-        : <RuleFields value={value} today={today} nextLabel={es.dateRule.nextDates} onChange={onChange} />)}
+      {value && value.kind !== 'manual' && <RuleFields value={value} today={today} nextLabel={es.dateRule.nextDates} onChange={onChange} />}
     </View>
   );
 }

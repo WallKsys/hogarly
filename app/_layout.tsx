@@ -16,6 +16,7 @@ import { OutboxProvider } from '@/offline/OutboxProvider';
 import { CACHE_MAX_AGE, clearCache, persistOptions } from '@/offline/persist';
 import { Button, Help, Screen, Spinner } from '@/ui/controls';
 import { useTheme } from '@/ui/theme';
+import { loadTheme } from '@/ui/themeChoice';
 
 const SLOW_MS = 3000;
 const RETRY_FEEDBACK_MS = 1000;
@@ -130,12 +131,19 @@ function newQueryClient(): QueryClient {
 export default function RootLayout() {
   const [queryClient] = useState(newQueryClient);
 
+  // El tema elegido se aplica antes de dibujar, para que no se vea primero el del celular.
+  const [themeReady, setThemeReady] = useState(false);
+  useEffect(() => {
+    void loadTheme().finally(() => setThemeReady(true));
+  }, []);
+
   // Al volver a la app se releen los datos.
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => focusManager.setFocused(state === 'active'));
     return () => subscription.remove();
   }, []);
 
+  if (!themeReady) return null;
   return (
     <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
       <SessionProvider>

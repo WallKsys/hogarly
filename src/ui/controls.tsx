@@ -12,6 +12,8 @@ const Container = createContext<'group' | 'card' | null>(null);
 
 type ScreenProps = {
   title?: string;
+  /** A la derecha del encabezado: la `InfoButton` que vale para toda la pantalla. */
+  action?: ReactNode;
   /** Flecha para volver: las pantallas interiores. */
   back?: boolean;
   /** Una pestaña: la barra de abajo ya deja el margen de los botones del celular. */
@@ -43,7 +45,7 @@ const useLargeFont = () => useWindowDimensions().fontScale > 1.3;
 
 const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
-export function Screen({ title, back = false, tab = false, hero, tone = 'ok', footer, refresh, children }: ScreenProps) {
+export function Screen({ title, action, back = false, tab = false, hero, tone = 'ok', footer, refresh, children }: ScreenProps) {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -63,14 +65,15 @@ export function Screen({ title, back = false, tab = false, hero, tone = 'ok', fo
           {hero}
           {hero ? <View style={styles.sheet}>{children}</View> : (
             <>
-              {(back || title !== undefined) && (
+              {(back || title !== undefined || action !== undefined) && (
                 <View style={styles.header}>
                   {back && (
                     <Pressable accessibilityRole="button" accessibilityLabel={es.nav.back} onPress={goBack} style={styles.back}>
                       <Icon name="arrow-left" size={24} color={colors.text} />
                     </Pressable>
                   )}
-                  {title !== undefined && <Text accessibilityRole="header" style={styles.title}>{title}</Text>}
+                  {title !== undefined ? <Text accessibilityRole="header" style={styles.title}>{title}</Text> : <View style={styles.fill} />}
+                  {action}
                 </View>
               )}
               {children}
@@ -112,20 +115,21 @@ export function Brand({ children }: { children: ReactNode }) {
   return <Text accessibilityRole="header" style={styles.brand}>{children}</Text>;
 }
 
-export function Help({ children }: { children: ReactNode }) {
+export function Help({ children, selectable }: { children: ReactNode; selectable?: boolean }) {
   const styles = useStyles();
-  return <Text style={styles.help}>{children}</Text>;
+  return <Text selectable={selectable} style={styles.help}>{children}</Text>;
 }
 
-export function Label({ children }: { children: ReactNode }) {
+/** Un rótulo; `info` (una `InfoButton`) va en su misma línea. */
+export function Label({ children, info, header = false }: { children: ReactNode; info?: ReactNode; header?: boolean }) {
   const styles = useStyles();
-  return <Text style={styles.label}>{children}</Text>;
+  const text = <Text {...(header && { accessibilityRole: 'header' as const })} style={[styles.label, info !== undefined && styles.shrink]}>{children}</Text>;
+  return info === undefined ? text : <View testID="rotulo" style={styles.labelRow}>{text}{info}</View>;
 }
 
 /** El título de una sección. */
-export function SectionTitle({ children }: { children: ReactNode }) {
-  const styles = useStyles();
-  return <Text accessibilityRole="header" style={styles.label}>{children}</Text>;
+export function SectionTitle({ children, info }: { children: ReactNode; info?: ReactNode }) {
+  return <Label header info={info}>{children}</Label>;
 }
 
 export function ErrorText({ children }: { children: ReactNode }) {
@@ -165,11 +169,11 @@ export function LinkButton({ label, onPress, disabled = false }: { label: string
 
 
 /** Una tarjeta que agrupa filas, separadas por una línea. */
-export function Group({ title, children }: { title?: string; children: ReactNode }) {
+export function Group({ title, info, children }: { title?: string; info?: ReactNode; children: ReactNode }) {
   const styles = useStyles();
   return (
     <View style={styles.field}>
-      {title !== undefined && <Text accessibilityRole="header" style={styles.label}>{title}</Text>}
+      {title !== undefined && <SectionTitle info={info}>{title}</SectionTitle>}
       <View style={styles.group}>
         <Container value="group">
           {/* La clave del hijo, no su lugar: sumar una fila arriba no le borra lo escrito a las de abajo. */}
@@ -275,16 +279,16 @@ export function Empty({ children }: { children: ReactNode }) {
   );
 }
 
-type FieldProps = { label: string; error?: string } & Pick<
+type FieldProps = { label: string; error?: string; info?: ReactNode } & Pick<
   TextInputProps, 'value' | 'onChangeText' | 'maxLength' | 'autoCapitalize' | 'keyboardType' | 'autoFocus'
 >;
 
-export function Field({ label, error, ...input }: FieldProps) {
+export function Field({ label, error, info, ...input }: FieldProps) {
   const styles = useStyles();
   const { colors } = useTheme();
   return (
     <View style={styles.field}>
-      <Label>{label}</Label>
+      <Label info={info}>{label}</Label>
       <TextInput accessibilityLabel={label} style={styles.input} placeholderTextColor={colors.muted} {...input} />
       <ErrorText>{error}</ErrorText>
     </View>
@@ -297,8 +301,9 @@ export const YES_NO = [
 ] as const;
 
 /** Pastillas: se elige una ahí mismo. */
-export function Chips<T extends string | number>({ label, options, value, onChange }: {
+export function Chips<T extends string | number>({ label, options, value, onChange, info }: {
   label: string;
+  info?: ReactNode;
   options: readonly { value: T; label: string }[];
   /** `null`: todavía no se eligió. */
   value: T | null;
@@ -307,7 +312,7 @@ export function Chips<T extends string | number>({ label, options, value, onChan
   const styles = useStyles();
   return (
     <View style={styles.field}>
-      <Label>{label}</Label>
+      <Label info={info}>{label}</Label>
       <View accessibilityRole="radiogroup" style={styles.chips}>
         {options.map((option) => {
           const selected = option.value === value;
@@ -490,6 +495,8 @@ const useStyles = makeStyles((c) => ({
   centered: { flex: 1, justifyContent: 'center', gap: 16 },
   help: { fontSize: 14, color: c.muted },
   label: { fontSize: 14, fontWeight: '700', color: c.text },
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  shrink: { flexShrink: 1 },
   error: { fontSize: 14, color: c.error },
   field: { gap: 6 },
   input: { minHeight: 48, borderWidth: 1, borderColor: c.line, borderRadius: 14, paddingHorizontal: 14, fontSize: 16, color: c.text, backgroundColor: c.card },

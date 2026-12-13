@@ -11,6 +11,7 @@ import { DateRulePicker } from '@/ui/DateRulePicker';
 import { Button, ErrorText, Help, Screen } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
+import { InfoButton } from '@/ui/InfoButton';
 
 function PeriodForm({ settings }: { settings: PeriodSettings }) {
   const router = useRouter();
@@ -20,7 +21,6 @@ function PeriodForm({ settings }: { settings: PeriodSettings }) {
   const next = changed ? nextPeriod(rule, settings.currentEndsOn) : null;
   return (
     <>
-      <Help>{es.settings.periodHelp}</Help>
       <DateRulePicker value={rule} today={settings.today} onChange={setRule} />
       {next && <Help>{es.settings.transition(formatDate(next.startsOn), formatDate(next.endsOn))}</Help>}
       <ErrorText>{save.isError ? es.settings.failed : undefined}</ErrorText>
@@ -34,7 +34,7 @@ export default function PeriodScreen() {
   const { query, isAdmin } = useMembers();
   const settings = useQuery({ queryKey: periodKey(userId), queryFn: fetchPeriodSettings });
   return (
-    <Screen back title={es.settings.period}>
+    <Screen back title={es.settings.period} action={<InfoButton title={es.info.period} text={es.settings.periodHelp} />}>
       {!query.data ? <QueryStatus query={query} />
         : !isAdmin ? <Help>{es.members.unavailable}</Help>
         : settings.data ? <PeriodForm settings={settings.data} />

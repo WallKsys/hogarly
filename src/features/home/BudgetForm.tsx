@@ -14,6 +14,7 @@ import { errorText } from '@/lib/api';
 import { Button, ErrorText, Help, Screen } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
+import { InfoButton } from '@/ui/InfoButton';
 
 function BudgetForm({ budget, homeCurrency }: { budget: Budget | null; homeCurrency: string }) {
   const router = useRouter();
@@ -34,7 +35,6 @@ function BudgetForm({ budget, homeCurrency }: { budget: Budget | null; homeCurre
 
   return (
     <>
-      <Help>{es.budget.help}</Help>
       <CurrencyAmountField
         label={es.budget.amount} value={text} onChangeText={setText} currency={currency} onCurrency={changeCurrency}
         error={text !== '' && !amountMinor ? es.expenses.amountInvalid : undefined}
@@ -55,7 +55,7 @@ export function BudgetScreen() {
   const budget = useQuery({ queryKey: budgetKey(userId), queryFn: fetchBudget });
   const info = useQuery({ queryKey: householdInfoKey(userId), queryFn: fetchHouseholdInfo });
   return (
-    <Screen back title={es.budget.title}>
+    <Screen back title={es.budget.title} action={<InfoButton title={es.info.budget} text={es.budget.help} />}>
       {!query.data ? <QueryStatus query={query} />
         : !isAdmin ? <Help>{es.members.unavailable}</Help>
         : budget.data !== undefined && info.data ? <BudgetForm budget={budget.data} homeCurrency={info.data.currencyCode} />

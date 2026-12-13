@@ -6,17 +6,14 @@ import { useSession } from '@/features/auth/SessionProvider';
 import { fetchMyProfile, myProfileKey, type Profile } from '@/features/members/api';
 import { es } from '@/i18n/es';
 import { callApi, errorText } from '@/lib/api';
-import { Button, Chips, ErrorText, Field, Help, Screen } from '@/ui/controls';
+import { Button, Chips, ErrorText, Field, Screen } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
+import { InfoButton } from '@/ui/InfoButton';
 
 const VISIBILITIES = [
   { value: 'open', label: es.onboarding.visibilityOpen },
   { value: 'private', label: es.onboarding.visibilityPrivate },
-] as const;
-const NOTIFICATIONS = [
-  { value: 'on', label: es.settings.on },
-  { value: 'off', label: es.settings.off },
 ] as const;
 
 /** Solo lo que cambió: lo demás puede haberlo cambiado otro celular mientras tanto. */
@@ -25,7 +22,6 @@ function changes(initial: Profile, profile: Profile): Input<'setMyProfile'> {
   return {
     ...(displayName !== initial.displayName && { displayName }),
     ...(profile.visibility !== initial.visibility && { visibility: profile.visibility }),
-    ...(profile.notifications !== initial.notifications && { notifications: profile.notifications }),
   };
 }
 
@@ -38,13 +34,9 @@ function ProfileForm({ initial }: { initial: Profile }) {
   return (
     <>
       <Field label={es.onboarding.displayName} value={profile.displayName} maxLength={40} onChangeText={(displayName) => update({ displayName })} />
-      <Chips label={es.onboarding.visibility} options={VISIBILITIES} value={profile.visibility} onChange={(visibility) => update({ visibility })} />
-      <Help>{es.settings.visibilityHelp}</Help>
       <Chips
-        label={es.settings.notifications}
-        options={NOTIFICATIONS}
-        value={profile.notifications ? 'on' : 'off'}
-        onChange={(value) => update({ notifications: value === 'on' })}
+        label={es.onboarding.visibility} info={<InfoButton title={es.onboarding.visibility} text={es.settings.visibilityHelp} />}
+        options={VISIBILITIES} value={profile.visibility} onChange={(visibility) => update({ visibility })}
       />
       <ErrorText>{errorText(save.error)}</ErrorText>
       <Button

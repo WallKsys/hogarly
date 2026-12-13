@@ -8,6 +8,7 @@ import { errorText } from '@/lib/api';
 import { Button, Chips, ErrorText, Field, Help, LinkButton } from '@/ui/controls';
 import { useOpenedVersion } from '@/ui/useOpenedVersion';
 import { useSave } from '@/ui/useSave';
+import { InfoButton } from '@/ui/InfoButton';
 
 const NEW = 'nueva';
 
@@ -35,8 +36,10 @@ function CardForm({ card, methodId, people, onDone, onVersion = () => {} }: Form
   return (
     <>
       <Chips label={es.methods.cardHolder} options={people.map((m) => ({ value: m.id, label: m.name }))} value={holder?.id ?? null} onChange={setHolderId} />
-      <Field label={es.methods.cardLabel} value={label} onChangeText={setLabel} maxLength={40} />
-      <Help>{es.methods.cardLabelHelp}</Help>
+      <Field
+        label={es.methods.cardLabel} info={<InfoButton title={es.methods.cardLabel} text={es.methods.cardLabelHelp} />}
+        value={label} onChangeText={setLabel} maxLength={40}
+      />
       <ErrorText>{errorText(save.error)}</ErrorText>
       <Button
         label={es.methods.saveCard}

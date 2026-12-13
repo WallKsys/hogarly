@@ -15,6 +15,7 @@ import { es } from '@/i18n/es';
 import { ApiError } from '@/lib/api';
 import { openRow, pickOn } from '@/test/form';
 import { toDate } from '@/ui/calendarDate';
+import { readBehindInfo } from '@/test/info';
 import { renderScreen } from '@/test/renderScreen';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
@@ -142,6 +143,11 @@ test('"a mano" guarda {"kind":"manual"} y pide la fecha', async () => {
   await choose('Ana');
   await choose(es.dateRule.manual, 0);
   await choose(es.dateRule.manual, 1);
+  expect(screen.getAllByRole('button', { name: es.info.about(es.info.manual) })).toHaveLength(2);
+  expect(screen.queryByText(es.dateRule.manualHelp)).toBeNull();
+  await fireEvent.press(screen.getAllByRole('button', { name: es.info.about(es.info.manual) })[0]!);
+  expect(screen.getByText(es.dateRule.manualHelp)).toBeTruthy();
+  await press(es.nav.close);
   expect(saveButton()).toBeDisabled();
   await pickOn(es.methods.firstClosing, '2026-12-17');
   await press(es.settings.save);
@@ -321,8 +327,9 @@ test('un miembro agrega adicionales al suyo', async () => {
   asBeto();
   jest.mocked(fetchMethods).mockResolvedValue([{ ...visa, payerId: 'beto' }]);
   await openAt('visa');
-  expect(await screen.findByText(es.methods.extraHelp)).toBeTruthy();
+  await readBehindInfo(es.info.extraCards, es.methods.extraHelp);
   await press(es.methods.addCard);
+  await readBehindInfo(es.methods.cardLabel, es.methods.cardLabelHelp);
   await choose('Ana');
   await fireEvent.changeText(screen.getByLabelText(es.methods.cardLabel), 'Adicional');
   await press(es.methods.saveCard);
@@ -332,7 +339,7 @@ test('un miembro agrega adicionales al suyo', async () => {
 test('sin resumen, la ayuda de la adicional no habla de resumen', async () => {
   jest.mocked(fetchMethods).mockResolvedValue([{ ...visa, closing: null, due: null, hasStatements: false }]);
   await openAt('visa');
-  expect(await screen.findByText(es.methods.extraHelpDebit)).toBeTruthy();
+  await readBehindInfo(es.info.extraCards, es.methods.extraHelpDebit);
   expect(screen.queryByText(es.methods.extraHelp)).toBeNull();
 });
 

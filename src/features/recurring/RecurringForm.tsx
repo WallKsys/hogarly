@@ -22,6 +22,7 @@ import { QueryStatus } from '@/ui/QueryStatus';
 import { SheetRow } from '@/ui/Sheet';
 import { useOpenedVersion } from '@/ui/useOpenedVersion';
 import { useSave } from '@/ui/useSave';
+import { InfoButton } from '@/ui/InfoButton';
 
 /** Crear un fijo, o editar uno (`recurring`). Al guardar vuelve con `onDone`. */
 export function RecurringForm({ onDone, recurring }: { onDone: () => void; recurring?: Recurring }) {
@@ -138,9 +139,8 @@ function RecurringFields({ data, onDone, recurring }: { data: FormData; onDone: 
           onBasis: touching(split.props.onBasis), onRow: touching(split.props.onRow),
         }}
       />
-      <Label>{es.recurring.autoConfirm}</Label>
+      <Label info={<InfoButton title={es.info.auto} text={es.recurring.autoHelp} />}>{es.recurring.autoConfirm}</Label>
       <Segmented label={es.recurring.autoConfirm} options={YES_NO} value={auto ? 'on' : 'off'} onChange={(value) => setAuto(value === 'on')} />
-      <Help>{es.recurring.autoHelp}</Help>
       {recurring === undefined && <Help>{es.recurring.startsToday}</Help>}
       <ErrorText>{stale ? undefined : errorText(save.error)}</ErrorText>
       <Button label={es.recurring.save} disabled={!valid || save.isPending} onPress={submit} />

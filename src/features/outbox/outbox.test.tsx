@@ -3,11 +3,12 @@ import type { Input } from '@/domain/api';
 import { enqueue, markRejected, type OutboxItem } from '@/domain/outbox';
 import { useSession } from '@/features/auth/SessionProvider';
 import { createPurchase, fetchHouseholdInfo } from '@/features/expenses/api';
-import { NoEnviados } from '@/features/outbox/NoEnviados';
+import Lista from '../../../app/no-enviados';
 import { OutboxBanner } from '@/features/outbox/OutboxBanner';
 import { es } from '@/i18n/es';
 import { ApiError } from '@/lib/api';
 import { saveOutbox } from '@/offline/storage';
+import { readBehindInfo } from '@/test/info';
 import { renderScreen } from '@/test/renderScreen';
 import { Screen } from '@/ui/controls';
 
@@ -27,7 +28,6 @@ const seed = (items: { n: number; concept?: string; rejected?: boolean }[]) => s
 const noSignal = () => new ApiError('unexpected', { noSignal: true });
 
 const Banner = () => <Screen title="Gastos"><OutboxBanner /></Screen>;
-const Lista = () => <Screen title="Sin enviar"><NoEnviados /></Screen>;
 const open = (url = '/pantalla') => (url === '/pantalla' ? renderScreen(Banner, { 'no-enviados': Lista }) : renderScreen(Lista));
 const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
 
@@ -42,6 +42,11 @@ beforeEach(() => {
 
 // La cola termina de guardar en segundo plano: que no pise lo que siembra la prueba siguiente.
 afterEach(async () => { for (let i = 0; i < 50; i++) await Promise.resolve(); });
+
+test('cómo se envía lo cargado sin señal está detrás de la i', async () => {
+  await renderScreen(Lista);
+  await readBehindInfo(es.info.outbox, es.outbox.help);
+});
 
 describe('el aviso', () => {
   test('sin pendientes no hay aviso', async () => {
