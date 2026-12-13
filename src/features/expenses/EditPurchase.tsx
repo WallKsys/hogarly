@@ -87,7 +87,7 @@ export function EditPurchase({ expenses, selected, hasRefunds, household, onClos
   const amountChanged = otherCurrency || amountText !== initialAmount;
   const amountMinor = parseAmount(amountText, currencyExponent(currency) ?? 2);
   // Compartido: otro puede haber saldado ya su parte en la moneda anterior.
-  const shared = selected.shares.some((s) => s.memberId !== selected.paidById && s.amountMinor !== 0);
+  const shared = expenses.some((e) => e.shares.some((s) => s.memberId !== e.paidById && s.amountMinor !== 0));
   const rows: SplitRow[] = persons.map((p) => ({
     id: p.id, label: p.name, participates: rowStates[p.id]?.participates ?? true, percentText: rowStates[p.id]?.percentText ?? '',
   }));

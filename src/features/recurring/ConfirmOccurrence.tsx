@@ -28,6 +28,19 @@ export function ConfirmOccurrence({ occurrenceId, onDone }: { occurrenceId: stri
   const [chosen, setChosen] = useState<string | null>(null);
   const [updateEstimate, setUpdateEstimate] = useState(false);
   const [result, setResult] = useState<Output<'confirmOccurrence'> | null>(null);
+  // Si mientras tanto cambian la moneda del fijo, lo escrito era de la anterior: se descarta y se avisa.
+  const [seenCurrency, setSeenCurrency] = useState<string>();
+  const [switched, setSwitched] = useState(false);
+  const currentCurrency = occurrence.data?.currencyCode;
+  if (currentCurrency !== undefined && currentCurrency !== seenCurrency) {
+    setSeenCurrency(currentCurrency);
+    if (seenCurrency !== undefined) {
+      setAmountText(null);
+      setChosen(null);
+      setUpdateEstimate(false);
+      setSwitched(true);
+    }
+  }
   const save = useSave((input: Input<'confirmOccurrence'>) => confirmOccurrence(input), setResult);
 
   if (!recurring.data || !info.data || !members.data || occurrence.data === undefined) {
@@ -58,6 +71,7 @@ export function ConfirmOccurrence({ occurrenceId, onDone }: { occurrenceId: stri
 
   return (
     <>
+      {switched && <Help>{es.expenses.changedWhileEditing}</Help>}
       <InfoRow label={fijo.concept} detail={`${es.recurring.expected} ${formatDate(found.expectedOn)}`} />
       <CurrencyAmountField
         label={es.recurring.amountThisTime} value={text} onChangeText={setAmountText} currency={currency} onCurrency={changeCurrency}
@@ -73,10 +87,9 @@ export function ConfirmOccurrence({ occurrenceId, onDone }: { occurrenceId: stri
       {canEdit && (
         <Button
           label={es.recurring.confirmNow} disabled={amountMinor === null || save.isPending}
+          // Viaja siempre lo que se ve: si el fijo cambió en otro celular, no se completa con lo del servidor.
           onPress={() => amountMinor !== null && save.mutate({
-            occurrenceId,
-            ...(changed && { amount: amountMinor, ...(updateEstimate && { updateEstimate: true }) }),
-            ...(other && { amount: amountMinor, currencyCode: currency }),
+            occurrenceId, amount: amountMinor, currencyCode: currency, ...(changed && updateEstimate && { updateEstimate: true }),
           })}
         />
       )}

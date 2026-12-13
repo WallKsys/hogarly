@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import Confirmar from '../../../app/fijo/confirmar/[id]';
 import type { Member } from '@/domain/permissions';
 import { useSession } from '@/features/auth/SessionProvider';
@@ -67,6 +67,18 @@ const pickCurrency = async (option: string) => {
 };
 const DOLLAR = 'USD · Dólar estadounidense';
 
+test('si otro cambia la moneda del fijo mientras se confirma, lo escrito no pasa a la nueva', async () => {
+  const { client } = await open();
+  await type(es.recurring.amountThisTime, '1.200,00');
+  await choose(es.settings.on);
+  jest.mocked(fetchOccurrence).mockResolvedValue(occurrence({ currencyCode: 'USD', estimatedMinor: 5000 }));
+  await act(async () => { await client.invalidateQueries(); });
+  expect(await screen.findByDisplayValue('50,00')).toBeTruthy();
+  expect(screen.getByText(es.expenses.changedWhileEditing)).toBeTruthy();
+  await press(es.recurring.confirmNow);
+  await waitFor(() => expect(confirmOccurrence).toHaveBeenCalledWith({ occurrenceId: 'o1', amount: 5000, currencyCode: 'USD' }));
+});
+
 test('en otra moneda el monto se escribe de nuevo y no toca la estimación', async () => {
   await open();
   await pickCurrency(DOLLAR);
@@ -85,13 +97,13 @@ test('volver a la moneda del fijo repone la estimación', async () => {
   await pickCurrency('ARS · Peso argentino');
   expect(screen.getByDisplayValue('1.000,00')).toBeTruthy();
   await press(es.recurring.confirmNow);
-  await waitFor(() => expect(confirmOccurrence).toHaveBeenCalledWith({ occurrenceId: 'o1' }));
+  await waitFor(() => expect(confirmOccurrence).toHaveBeenCalledWith({ occurrenceId: 'o1', amount: 100000, currencyCode: 'ARS' }));
 });
 
-test('confirmar sin tocar nada manda solo la ocurrencia y muestra en qué período cuenta', async () => {
+test('confirmar sin tocar nada manda lo que se ve y muestra en qué período cuenta', async () => {
   await open();
   await press(es.recurring.confirmNow);
-  await waitFor(() => expect(confirmOccurrence).toHaveBeenCalledWith({ occurrenceId: 'o1' }));
+  await waitFor(() => expect(confirmOccurrence).toHaveBeenCalledWith({ occurrenceId: 'o1', amount: 100000, currencyCode: 'ARS' }));
   expect(await screen.findByText(es.expenses.countsIn(formatDate('2026-11-25'), formatDate('2026-12-24')))).toBeTruthy();
 });
 
@@ -100,7 +112,7 @@ test('con otro monto pregunta si cambia la estimación (por defecto no) y lo man
   await type(es.recurring.amountThisTime, '1.200,00');
   expect(await screen.findByText(es.recurring.updateEstimate)).toBeTruthy();
   await press(es.recurring.confirmNow);
-  await waitFor(() => expect(confirmOccurrence).toHaveBeenCalledWith({ occurrenceId: 'o1', amount: 120000 }));
+  await waitFor(() => expect(confirmOccurrence).toHaveBeenCalledWith({ occurrenceId: 'o1', amount: 120000, currencyCode: 'ARS' }));
 });
 
 test('eligiendo que sí cambia la estimación, manda updateEstimate', async () => {
@@ -108,7 +120,7 @@ test('eligiendo que sí cambia la estimación, manda updateEstimate', async () =
   await type(es.recurring.amountThisTime, '1.200,00');
   await choose(es.settings.on);
   await press(es.recurring.confirmNow);
-  await waitFor(() => expect(confirmOccurrence).toHaveBeenCalledWith({ occurrenceId: 'o1', amount: 120000, updateEstimate: true }));
+  await waitFor(() => expect(confirmOccurrence).toHaveBeenCalledWith({ occurrenceId: 'o1', amount: 120000, currencyCode: 'ARS', updateEstimate: true }));
 });
 
 test('sin cambiar el monto no pregunta por la estimación', async () => {

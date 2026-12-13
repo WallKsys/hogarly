@@ -238,6 +238,8 @@ export async function createRefund(ctx: Ctx, input: In<'createRefund'>): Promise
         from public.transaction_shares s join public.transactions t on t.id = s.transaction_id
        where t.purchase_id = ${input.refundOf} and t.deleted_at is null
        group by s.member_id`;
+    // El monto se escribió viendo otra moneda (la compra cambió): no se reinterpreta.
+    if (currency !== null && currency !== live[0]!.currency) throw new DomainError('stale');
     ({ categoryId, scope, visibility, currency } = live[0]!);
     shares = splitByWeights(-input.amount, weights);
   } else {

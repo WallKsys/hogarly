@@ -71,6 +71,7 @@ describe('createRefund', () => {
 
   test('vinculado: sin categoría ni reparto', () => expect(refund(linked).success).toBe(true));
   test('sin vincular: con categoría y reparto', () => expect(refund(loose).success).toBe(true));
+  test('vinculado puede decir en qué moneda se escribió', () => expect(refund(linked, { currencyCode: 'USD' }).success).toBe(true));
   test('vinculado con categoría no vale', () => expect(refund(linked, { categoryId: id(3) }).success).toBe(false));
   test('vinculado con reparto no vale', () => expect(refund(linked, { split: { scope: 'common' } }).success).toBe(false));
   test('sin vincular sin categoría no vale', () => expect(refund({ ...loose, categoryId: undefined }).success).toBe(false));

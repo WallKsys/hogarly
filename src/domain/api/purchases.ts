@@ -94,7 +94,7 @@ export const purchases = {
       split: split.optional(),
       currencyCode: currencyCode.optional(),
     }).refine((v) => (v.refundOf
-      ? v.categoryId === undefined && v.split === undefined && v.currencyCode === undefined
+      ? v.categoryId === undefined && v.split === undefined
       : v.categoryId !== undefined && v.split !== undefined)),
     output: z.strictObject({
       purchaseId: z.guid(),

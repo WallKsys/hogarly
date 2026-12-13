@@ -472,6 +472,16 @@ describe('corregir la moneda', () => {
     })));
   });
 
+  test('en cuotas pide confirmación aunque solo otra cuota sea compartida', async () => {
+    await edit([cuota(1, { scope: 'personal', shares: [{ memberId: 'ana', amountMinor: 3333 }] }), cuota(2), cuota(3)]);
+    await choose(es.expenses.scopeAll);
+    await pickCurrency(DOLLAR);
+    await type('20,50');
+    await press(es.expenses.save);
+    expect(await screen.findByText(es.currency.crossed('ARS', 'USD'))).toBeTruthy();
+    expect(updatePurchase).not.toHaveBeenCalled();
+  });
+
   test('en cuotas editando solo una no se puede, y dice por qué', async () => {
     await edit(whole);
     expect(screen.getByText(es.errors.reasons.currency_whole_purchase)).toBeTruthy();

@@ -518,6 +518,27 @@ describe('moneda', () => {
   });
 });
 
+describe('reintegro: lo escrito no cambia de moneda al vincular', () => {
+  const link = async (name: RegExp | string) => {
+    await openRow(es.expenses.original);
+    await fireEvent.press(await screen.findByRole('radio', { name }));
+  };
+  const amount = () => screen.getByLabelText(es.expenses.amount).props.value;
+
+  test('vinculando una compra en otra moneda el monto queda vacío, y al desvincular vuelve', async () => {
+    jest.mocked(fetchLinkable).mockResolvedValue([original({ currencyCode: 'USD' })]);
+    jest.mocked(fetchPurchase).mockResolvedValue([original({ currencyCode: 'USD' })]);
+    await asRefund();
+    await type(es.expenses.amount, '12500');
+    await link(/Verdulería/);
+    await waitFor(() => expect(screen.getByText('USD')).toBeTruthy());
+    expect(amount()).toBe('');
+    expect(screen.getByRole('button', { name: es.expenses.save })).toBeDisabled();
+    await link(es.expenses.noOriginal);
+    expect(amount()).toBe('12500');
+  });
+});
+
 // Van al final: abrir con parámetros deja la ruta en el router y pisa a las pruebas que siguen.
 describe('reintegro desde una compra', () => {
   test('con ?refundOf= abre vinculado y sin elegir el modo', async () => {
@@ -543,8 +564,7 @@ describe('reintegro desde una compra', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: es.expenses.save })).toBeEnabled());
     await save();
     await waitFor(() => expect(createRefund).toHaveBeenCalled());
-    expect(refundSent()).toMatchObject({ refundOf: 'p1', amount: 2050 });
-    expect(refundSent()).not.toHaveProperty('currencyCode');
+    expect(refundSent()).toMatchObject({ refundOf: 'p1', amount: 2050, currencyCode: 'USD' });
   });
 
   test('avisa si con este reintegro se supera lo que costó, pero deja guardar', async () => {

@@ -41,7 +41,8 @@ function RefundFields({ data, title, top, onDone, refundOf }: Props & { data: Fo
   const { household, methods, categories, usage, info, me } = data;
   const { userId } = useSession();
   const [id] = useState(newId);
-  const [amountText, setAmountText] = useState('');
+  // Con la moneda en la que se escribió: al vincular una compra en otra, ese número no vale.
+  const [typed, setTyped] = useState({ text: '', currency: info.currencyCode });
   const [chosen, setChosen] = useState(info.currencyCode);
   const [concept, setConcept] = useState('');
   const [methodId, setMethodId] = useState<string | null>(null);
@@ -75,6 +76,7 @@ function RefundFields({ data, title, top, onDone, refundOf }: Props & { data: Fo
   // Vinculado, la moneda es la de la compra; suelto, se elige como en un gasto.
   const currency = from?.currencyCode ?? chosen;
   const money = (minor: number) => formatMoney(minor, currency);
+  const amountText = typed.currency === currency ? typed.text : '';
   const amountMinor = parseAmount(amountText, currencyExponent(currency) ?? 2);
   const linked = picked !== null;
   const waiting = linked && !original.data;
@@ -94,7 +96,9 @@ function RefundFields({ data, title, top, onDone, refundOf }: Props & { data: Fo
       ...(concept.trim() && { concept: concept.trim() }),
       ...(method.payerId === null && { paidById: paidById ?? from?.paidById ?? me.id }),
       amount: amountMinor,
-      ...(linked ? { refundOf: picked } : { categoryId: category.id, split: shared!, currencyCode: currency }),
+      // Vinculado también viaja: si la compra cambió de moneda en otro celular, se rechaza en vez de guardar otra cosa.
+      currencyCode: currency,
+      ...(linked ? { refundOf: picked } : { categoryId: category.id, split: shared! }),
     });
   }
 
@@ -138,8 +142,9 @@ function RefundFields({ data, title, top, onDone, refundOf }: Props & { data: Fo
       ) : gone ? <Help>{es.expenses.gone}</Help> : null}
       {linked && <Help>{es.expenses.copies}</Help>}
       <CurrencyAmountField
-        label={es.expenses.amount} value={amountText} onChangeText={setAmountText} currency={currency}
-        {...(!linked && { onCurrency: setChosen })}
+        label={es.expenses.amount} value={amountText} onChangeText={(text) => setTyped({ text, currency })} currency={currency}
+        // Elegirla en el selector conserva el número, como en un gasto.
+        {...(!linked && { onCurrency: (code: string) => { setChosen(code); setTyped({ text: amountText, currency: code }); } })}
         error={amountText !== '' && amountMinor === null ? es.expenses.amountInvalid : undefined}
       />
       {exceeds && <Help>{es.expenses.exceeds}</Help>}
