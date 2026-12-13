@@ -1,15 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
-  budgetVariance, categoryAlerts, categoryBreakdown, categoryComparison, currenciesForMode, periodAxisLabels,
-  periodTotals, transfersByPeriod, transfersByPerson, type AnalysisMode,
+  accountsByPayer, budgetVariance, categoryAlerts, categoryBreakdown, categoryComparison, currenciesForMode,
+  pairAccounts, periodAxisLabels, periodTotals, type AnalysisMode,
 } from '@/domain/analysis';
 import { analysisKey, fetchAnalysisExpenses, fetchHouseholdOpen, openHouseholdKey } from '@/features/analysis/api';
 import { useSession } from '@/features/auth/SessionProvider';
+import { balancesKey, fetchBalances, fetchTransfers, transfersKey } from '@/features/balances/api';
 import { useRoster } from '@/features/balances/useRoster';
 import { cyclesKey, fetchCycles, fetchHouseholdInfo, householdInfoKey } from '@/features/expenses/api';
 import { budgetKey, fetchBudget } from '@/features/home/api';
 import { fetchSettlement, settlementKey } from '@/features/household/settlement';
+import { fetchPayments, paymentsKey } from '@/features/payments/api';
 import { es } from '@/i18n/es';
 import { formatDate, formatDayMonth, formatMoney, formatShortMoney } from '@/i18n/format';
 import {
@@ -83,10 +85,14 @@ export function Analysis() {
     windowCycles = list.slice(lo, hi + 1);
   }
   const windowIds = windowCycles.map((c) => c.id);
+  // Las cuentas entre personas miran desde el primer período elegido hasta hoy: lo que vino después
+  // del rango también se cubre con lo que falta. Los que no empezaron no cuentan, como en Saldos.
+  const started = list.filter((c) => info.data && c.startsOn <= info.data.today && c.seq >= (windowCycles[0]?.seq ?? 0));
+  const fetchIds = [...new Set([...windowIds, ...started.map((c) => c.id)])];
 
   const expenses = useQuery({
-    queryKey: analysisKey(userId, windowIds),
-    queryFn: () => fetchAnalysisExpenses(windowIds),
+    queryKey: analysisKey(userId, fetchIds),
+    queryFn: () => fetchAnalysisExpenses(fetchIds),
     enabled: windowIds.length > 0,
   });
 
@@ -94,6 +100,16 @@ export function Analysis() {
   const activeMode: AnalysisMode = hasSettlement ? mode : 'common';
   const activeView: SubView = !hasSettlement && view === 'transfers' ? 'summary' : view;
   const myId = me?.id ?? null;
+
+  // Lo que se debe hoy, con las mismas consultas que Saldos. En un hogar con algo privado, solo lo propio.
+  const inTransfers = activeView === 'transfers';
+  const householdDebts = useQuery({ queryKey: transfersKey(userId), queryFn: fetchTransfers, enabled: inTransfers && open.data === true });
+  const myDebts = useQuery({ queryKey: balancesKey(userId, null), queryFn: () => fetchBalances(null), enabled: inTransfers && open.data === false });
+  const payments = useQuery({ queryKey: paymentsKey(userId), queryFn: fetchPayments, enabled: inTransfers });
+  const debts = open.data === true ? householdDebts.data
+    : open.data === false && myId !== null
+      ? myDebts.data?.map((b) => ({ debtorId: myId, creditorId: b.otherId, owedMinor: b.owedMinor, currencyCode: b.currencyCode }))
+      : undefined;
 
   if (!info.data || !cycles.data) {
     return (
@@ -113,10 +129,18 @@ export function Analysis() {
 
   const selectedCycle = windowCycles.find((c) => c.id === pickedCycleId) ?? windowCycles.at(-1)!;
   const selectedIdx = windowCycles.indexOf(selectedCycle);
-  const allExpenses = expenses.data ?? [];
+  const fetched = expenses.data ?? [];
+  const allExpenses = fetched.filter((e) => windowIds.includes(e.cycleId));
   const periodExpenses = allExpenses.filter((e) => e.cycleId === selectedCycle.id);
 
-  const currencies = currenciesForMode(allExpenses, activeMode, myId, info.data.currencyCode);
+  // En Transferencias cuentan las monedas en las que alguien le debe o le debió a otro.
+  const debtCurrencies = [...new Set([
+    ...allExpenses.filter((e) => e.shares.some((s) => s.memberId !== e.paidById)).map((e) => e.currencyCode),
+    ...(debts ?? []).map((d) => d.currencyCode),
+  ])].sort((a, b) => Number(b === info.data.currencyCode) - Number(a === info.data.currencyCode) || a.localeCompare(b));
+  const currencies = inTransfers
+    ? (debtCurrencies.length > 0 ? debtCurrencies : [info.data.currencyCode])
+    : currenciesForMode(allExpenses, activeMode, myId, info.data.currencyCode);
   const currency = pickedCurrency !== null && currencies.includes(pickedCurrency) ? pickedCurrency : currencies[0]!;
   const money = (minor: number) => formatMoney(minor, currency);
   const shortMoney = (minor: number) => formatShortMoney(minor, currency);
@@ -141,11 +165,14 @@ export function Analysis() {
     ? categoryComparison(windowCycles, allExpenses, activeMode, myId, currency, validFocusedId, es.analysis.otherCategories)
     : null;
 
-  // Hasta saber que es abierto, solo las cuentas propias.
-  const onlyMine = open.data !== true;
-  const allTransfers = hasSettlement && (!onlyMine || myId !== null)
-    ? transfersByPeriod(windowCycles, allExpenses, currency, onlyMine ? myId : null) : [];
-  const personGroups = hasSettlement ? transfersByPerson(allTransfers, myId, nameOf) : [];
+  const accounts = debts === undefined ? [] : pairAccounts(
+    started, new Set(windowIds), fetched.filter((e) => e.currencyCode === currency),
+    debts.filter((d) => d.currencyCode === currency), open.data === true ? null : myId,
+  );
+  const payerGroups = accountsByPayer(accounts, myId, nameOf);
+  const pendingOf = (fromId: string, toId: string) => (payments.data ?? [])
+    .filter((p) => p.status === 'pending' && p.fromId === fromId && p.toId === toId && p.currencyCode === currency)
+    .reduce((sum, p) => sum + p.amountMinor, 0);
 
   const donutSlices = [
     ...breakdown.top.map((cat, i) => ({
@@ -428,46 +455,57 @@ export function Analysis() {
             </>
           )}
 
-          {/* SUB-VISTA 3: TRANSFERENCIAS (agrupadas por persona emisora: logueado primero, luego alfabético) */}
-          {activeView === 'transfers' && (
+          {/* SUB-VISTA 3: TRANSFERENCIAS (agrupadas por quien paga: la persona logueada primero) */}
+          {activeView === 'transfers' && (debts === undefined || !payments.data ? (
+            <QueryStatus query={open.data === undefined ? open : debts === undefined ? (open.data ? householdDebts : myDebts) : payments} />
+          ) : (
             <>
-            {open.data === false && <Help>{es.analysis.transfersOnlyMine}</Help>}
-            {personGroups.length === 0 ? <Empty>{es.analysis.transfersEmpty}</Empty> : (
-              <>
-                <SectionTitle>{es.analysis.transfersByPersonTitle}</SectionTitle>
-                <Help>{es.analysis.transfersByPersonHelp}</Help>
-                {personGroups.map((group) => (
-                  <Card key={group.fromId}>
-                    <PeriodCardHeader
-                      title={group.isMe ? es.analysis.transfersMeSuffix(group.fromName) : group.fromName}
-                      total={money(group.totalMinor)}
-                    />
-                    {group.recipients.map((rec) => {
-                      const pairKey = `${group.fromId}->${rec.toId}`;
-                      return (
-                        <TransferPairRow
-                          key={pairKey}
-                          recipient={rec.toName}
-                          amount={money(rec.totalMinor)}
-                          percent={`${rec.percentOfAll} %`}
-                          ratio={rec.ratio}
-                          expanded={openPair === pairKey}
-                          onToggle={() => setOpenPair((prev) => (prev === pairKey ? null : pairKey))}
-                          periods={rec.byPeriod.map((bp) => ({
-                            key: bp.cycleId,
-                            label: fullPeriod(bp),
-                            amount: money(bp.amountMinor),
-                            percent: `${bp.percentOfPair} %`,
-                          }))}
-                        />
-                      );
-                    })}
-                  </Card>
-                ))}
-              </>
-            )}
+              {open.data === false && <Help>{es.analysis.transfersOnlyMine}</Help>}
+              {payerGroups.length === 0 ? <Empty>{es.analysis.transfersEmpty}</Empty> : (
+                <>
+                  <SectionTitle>{es.analysis.transfersByPersonTitle}</SectionTitle>
+                  <Help>{es.analysis.transfersByPersonHelp}</Help>
+                  {payerGroups.map((group) => (
+                    <Card key={group.fromId}>
+                      <PeriodCardHeader
+                        title={group.fromId === myId ? es.analysis.transfersMeSuffix(nameOf(group.fromId)) : nameOf(group.fromId)}
+                        total={money(group.dueMinor)}
+                      />
+                      {group.recipients.map((account) => {
+                        const pairKey = `${account.fromId}->${account.toId}`;
+                        const pending = pendingOf(account.fromId, account.toId);
+                        return (
+                          <TransferPairRow
+                            key={pairKey}
+                            recipient={nameOf(account.toId)}
+                            amount={es.analysis.transfersDue(money(account.dueMinor))}
+                            notes={[
+                              ...(account.chargedMinor > 0
+                                ? [es.analysis.transfersSummary(money(account.chargedMinor), money(account.settledMinor))] : []),
+                              ...(pending > 0 ? [es.analysis.transfersPending(money(pending))] : []),
+                            ]}
+                            expanded={openPair === pairKey}
+                            onToggle={() => setOpenPair((prev) => (prev === pairKey ? null : pairKey))}
+                            periods={[
+                              ...account.periods.map((p) => ({
+                                key: p.cycleId,
+                                label: fullPeriod(p),
+                                detail: p.chargedMinor > 0
+                                  ? es.analysis.transfersPeriod(money(p.chargedMinor), money(p.dueMinor))
+                                  : es.analysis.transfersPeriodBack(money(-p.chargedMinor)),
+                              })),
+                              ...(account.outsideMinor > 0
+                                ? [{ key: 'outside', label: es.analysis.transfersOutside, detail: es.analysis.transfersDue(money(account.outsideMinor)) }] : []),
+                            ]}
+                          />
+                        );
+                      })}
+                    </Card>
+                  ))}
+                </>
+              )}
             </>
-          )}
+          ))}
         </>
       )}
     </Screen>

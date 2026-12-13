@@ -5,10 +5,13 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { AnalysisExpense } from '@/domain/analysis';
 import { Analysis } from '@/features/analysis/Analysis';
 import { fetchAnalysisExpenses, fetchHouseholdOpen } from '@/features/analysis/api';
+import { fetchBalances, fetchTransfers } from '@/features/balances/api';
 import { fetchCycles, fetchHouseholdInfo } from '@/features/expenses/api';
 import { fetchBudget } from '@/features/home/api';
 import { fetchSettlement } from '@/features/household/settlement';
+import { fetchPayments, type Payment } from '@/features/payments/api';
 import { es } from '@/i18n/es';
+import { formatMoney } from '@/i18n/format';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/features/auth/SessionProvider', () => ({ useSession: () => ({ userId: 'u-ana' }) }));
@@ -18,6 +21,16 @@ jest.mock('@/features/balances/useRoster', () => ({
     members: { data: undefined },
     people: [{ id: 'ana', name: 'Ana' }, { id: 'beto', name: 'Beto' }],
   }),
+}));
+jest.mock('@/features/balances/api', () => ({
+  balancesKey: (u: string | null, m: string | null) => ['balances', u, 'pairs', m],
+  transfersKey: (u: string | null) => ['balances', u, 'transfers'],
+  fetchBalances: jest.fn(),
+  fetchTransfers: jest.fn(),
+}));
+jest.mock('@/features/payments/api', () => ({
+  paymentsKey: (u: string | null) => ['balances', u, 'payments'],
+  fetchPayments: jest.fn(),
 }));
 jest.mock('@/features/analysis/api', () => ({
   analysisKey: (u: string | null, ids: string[]) => ['expenses', 'analysis', u, ...ids],
@@ -67,6 +80,9 @@ beforeEach(() => {
   jest.mocked(fetchBudget).mockResolvedValue({ amountMinor: 100_000, thresholds: [75, 90, 100], currencyCode: 'ARS' });
   jest.mocked(fetchSettlement).mockResolvedValue(true);
   jest.mocked(fetchHouseholdOpen).mockResolvedValue(true);
+  jest.mocked(fetchTransfers).mockResolvedValue([]);
+  jest.mocked(fetchBalances).mockResolvedValue([]);
+  jest.mocked(fetchPayments).mockResolvedValue([]);
 });
 
 test('organiza Análisis en 3 sub-vistas: Resumen, Categorías (torta + alertas vs promedio) y Transferencias', async () => {
@@ -147,6 +163,28 @@ test('con gastos privados en el hogar, Transferencias muestra solo las cuentas d
   await show(<Analysis />);
   await fireEvent.press(await screen.findByText(es.analysis.tabTransfers));
   expect(await screen.findByText(es.analysis.transfersOnlyMine)).toBeTruthy();
-  expect(screen.getByText('→ Ana')).toBeTruthy();
+  expect(await screen.findByText('→ Ana')).toBeTruthy();
   expect(screen.getAllByText(/^→ /)).toHaveLength(1);
+});
+
+test('Transferencias muestra lo que falta hoy, lo que tocaba, lo saldado y lo que espera confirmación', async () => {
+  const owesAna = (cycleId: string, amountMinor: number) => exp({ cycleId, paidById: 'ana', shares: [{ memberId: 'beto', amountMinor }] });
+  jest.mocked(fetchAnalysisExpenses).mockResolvedValue([owesAna('cy1', 20_000), owesAna('cy2', 30_000)]);
+  jest.mocked(fetchTransfers).mockResolvedValue([{ debtorId: 'beto', creditorId: 'ana', owedMinor: 30_000, currencyCode: 'ARS' }]);
+  jest.mocked(fetchPayments).mockResolvedValue([
+    { fromId: 'beto', toId: 'ana', amountMinor: 10_000, currencyCode: 'ARS', status: 'pending' } as Payment,
+    { fromId: 'beto', toId: 'ana', amountMinor: 20_000, currencyCode: 'ARS', status: 'confirmed' } as Payment,
+  ]);
+
+  await show(<Analysis />);
+  await fireEvent.press(await screen.findByText(es.analysis.tabTransfers));
+  const money = (minor: number) => formatMoney(minor, 'ARS');
+  expect(await screen.findByText(es.analysis.transfersDue(money(30_000)))).toBeTruthy();
+  expect(screen.getByText(es.analysis.transfersSummary(money(50_000), money(20_000)))).toBeTruthy();
+  expect(screen.getByText(es.analysis.transfersPending(money(10_000)))).toBeTruthy();
+
+  await fireEvent.press(screen.getByText('→ Ana'));
+  expect(screen.getByText(es.analysis.transfersPeriod(money(20_000), money(0)))).toBeTruthy();
+  expect(screen.getByText(es.analysis.transfersPeriod(money(30_000), money(30_000)))).toBeTruthy();
+  expect(screen.queryByText(es.analysis.transfersOutside)).toBeNull();
 });
