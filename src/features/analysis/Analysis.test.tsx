@@ -7,14 +7,17 @@ import { Analysis } from '@/features/analysis/Analysis';
 import { fetchAnalysisExpenses } from '@/features/analysis/api';
 import { fetchCycles, fetchHouseholdInfo } from '@/features/expenses/api';
 import { fetchBudget } from '@/features/home/api';
-import { fetchCategories } from '@/features/household/categories';
 import { fetchSettlement } from '@/features/household/settlement';
 import { es } from '@/i18n/es';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/features/auth/SessionProvider', () => ({ useSession: () => ({ userId: 'u-ana' }) }));
 jest.mock('@/features/balances/useRoster', () => ({
-  useRoster: () => ({ me: { id: 'ana', name: 'Ana', role: 'admin' }, members: { data: undefined }, people: [] }),
+  useRoster: () => ({
+    me: { id: 'ana', name: 'Ana', role: 'admin' },
+    members: { data: undefined },
+    people: [{ id: 'ana', name: 'Ana' }, { id: 'beto', name: 'Beto' }],
+  }),
 }));
 jest.mock('@/features/analysis/api', () => ({
   analysisKey: (u: string | null, ids: string[]) => ['expenses', 'analysis', u, ...ids],
@@ -30,10 +33,6 @@ jest.mock('@/features/home/api', () => ({
   budgetKey: (u: string | null) => ['budget', u],
   fetchBudget: jest.fn(),
 }));
-jest.mock('@/features/household/categories', () => ({
-  categoriesKey: (u: string | null) => ['categories', u],
-  fetchCategories: jest.fn(),
-}));
 jest.mock('@/features/household/settlement', () => ({
   settlementKey: (u: string | null) => ['settlement', u],
   fetchSettlement: jest.fn(),
@@ -41,7 +40,8 @@ jest.mock('@/features/household/settlement', () => ({
 
 const exp = (over: Partial<AnalysisExpense> = {}): AnalysisExpense => ({
   cycleId: 'cy2', categoryId: 'c1', categoryName: 'Comida', amountMinor: 10_000, currencyCode: 'ARS',
-  scope: 'common', shares: [{ memberId: 'ana', amountMinor: 5_000 }, { memberId: 'beto', amountMinor: 5_000 }],
+  scope: 'common', paidById: 'ana',
+  shares: [{ memberId: 'ana', amountMinor: 5_000 }, { memberId: 'beto', amountMinor: 5_000 }],
   ...over,
 });
 
@@ -62,12 +62,11 @@ beforeEach(() => {
     { id: 'cy1', seq: 1, startsOn: '2026-11-01', endsOn: '2026-11-30' },
     { id: 'cy2', seq: 2, startsOn: '2026-12-01', endsOn: '2026-12-31' },
   ]);
-  jest.mocked(fetchBudget).mockResolvedValue({ amountMinor: 200_000, thresholds: [75, 90, 100], currencyCode: 'ARS' });
-  jest.mocked(fetchCategories).mockResolvedValue([]);
+  jest.mocked(fetchBudget).mockResolvedValue({ amountMinor: 100_000, thresholds: [75, 90, 100], currencyCode: 'ARS' });
   jest.mocked(fetchSettlement).mockResolvedValue(true);
 });
 
-test('muestra 5 categorías y "Más", despliega el resto, y compara períodos contra el tope', async () => {
+test('muestra resumen, torta (5 y Más), barras verticales, apiladas, diferencia con tope y transferencias', async () => {
   jest.mocked(fetchAnalysisExpenses).mockResolvedValue([
     exp({ categoryId: 'c1', categoryName: 'Comida', amountMinor: 50_000 }),
     exp({ categoryId: 'c2', categoryName: 'Casa', amountMinor: 40_000 }),
@@ -76,14 +75,20 @@ test('muestra 5 categorías y "Más", despliega el resto, y compara períodos co
     exp({ categoryId: 'c5', categoryName: 'Salud', amountMinor: 10_000 }),
     exp({ categoryId: 'c6', categoryName: 'Salidas', amountMinor: 6_000 }),
     exp({ categoryId: 'c7', categoryName: 'Ropa', amountMinor: 4_000 }),
-    exp({ cycleId: 'cy1', categoryId: 'c1', categoryName: 'Comida', amountMinor: 90_000 }),
+    exp({ cycleId: 'cy1', categoryId: 'c1', categoryName: 'Comida', amountMinor: 80_000 }),
   ]);
 
   await show(<Analysis />);
-  expect(await screen.findByText('Comida')).toBeTruthy();
+  expect(await screen.findByText(es.analysis.summaryTotal)).toBeTruthy();
+  expect(screen.getByText(es.analysis.summaryAverage)).toBeTruthy();
+  expect(screen.getByText(es.analysis.summaryHighest)).toBeTruthy();
   expect(screen.getByText(es.analysis.more(2))).toBeTruthy();
   expect(screen.queryByText('Salidas')).toBeNull();
-  expect(screen.getByText(/Tope actual:/)).toBeTruthy();
+  // Diferencia contra el tope: cy1 faltaron $200 (-20 %), cy2 se pasó $600 (+60 %)
+  expect(screen.getByText(/Faltaron/)).toBeTruthy();
+  expect(screen.getByText(/Se pasó/)).toBeTruthy();
+  // Transferencias entre personas
+  expect(screen.getAllByText('Beto → Ana').length).toBeGreaterThan(0);
 
   await fireEvent.press(screen.getByText(es.analysis.more(2)));
   expect(await screen.findByText('Salidas')).toBeTruthy();
@@ -108,14 +113,15 @@ test('cambia a "Mis gastos", suma solo personal y parcial de quien consulta y oc
   expect(await screen.findByText('Gym')).toBeTruthy();
   expect(screen.getByText('Cine')).toBeTruthy();
   expect(screen.queryByText('Comida')).toBeNull();
-  expect(screen.queryByText(/Tope actual:/)).toBeNull();
+  expect(screen.queryByText(es.analysis.budgetDiff)).toBeNull();
 });
 
-test('con saldos apagados no muestra el selector Común / Mis gastos', async () => {
+test('con saldos apagados oculta Común / Mis gastos y transferencias', async () => {
   jest.mocked(fetchSettlement).mockResolvedValue(false);
   jest.mocked(fetchAnalysisExpenses).mockResolvedValue([exp()]);
 
   await show(<Analysis />);
   expect(await screen.findByText('Comida')).toBeTruthy();
   expect(screen.queryByText(es.analysis.mine)).toBeNull();
+  expect(screen.queryByText(es.analysis.transfersTitle)).toBeNull();
 });

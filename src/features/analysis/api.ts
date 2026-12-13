@@ -10,6 +10,7 @@ type Row = {
   amount_minor: number;
   currency_code: string;
   scope: Scope;
+  paid_by_member_id: string;
   transaction_shares: { member_id: string; amount_minor: number }[];
 };
 
@@ -23,7 +24,7 @@ export async function fetchAnalysisExpenses(cycleIds: string[]): Promise<Analysi
   const [txs, categories] = await Promise.all([
     supabase
       .from('transactions')
-      .select('cycle_id, category_id, amount_minor, currency_code, scope, transaction_shares(member_id, amount_minor)')
+      .select('cycle_id, category_id, amount_minor, currency_code, scope, paid_by_member_id, transaction_shares(member_id, amount_minor)')
       .in('cycle_id', cycleIds)
       .is('deleted_at', null),
     supabase.from('categories').select('id, name'),
@@ -38,6 +39,7 @@ export async function fetchAnalysisExpenses(cycleIds: string[]): Promise<Analysi
     amountMinor: r.amount_minor,
     currencyCode: r.currency_code,
     scope: r.scope,
+    paidById: r.paid_by_member_id,
     shares: r.transaction_shares.map((s) => ({ memberId: s.member_id, amountMinor: s.amount_minor })),
   }));
 }
