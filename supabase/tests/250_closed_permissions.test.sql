@@ -22,7 +22,7 @@ select set_eq($$
    where grantee = 'authenticated' and table_schema in ('public', 'private')
 $$, array['households', 'household_members', 'household_invitations', 'billing_cycles', 'categories', 'payment_methods',
           'payment_cards', 'card_statements', 'purchases', 'transactions', 'transaction_shares', 'recurring_expenses',
-          'recurring_shares', 'recurring_occurrences', 'settlement_payments', 'budget_configs', 'push_tokens'],
+          'recurring_shares', 'recurring_occurrences', 'settlement_payments', 'budget_configs', 'push_tokens', 'household_currencies'],
   'authenticated lee las tablas de public y ninguna de private');
 
 select is_empty($$
@@ -82,8 +82,8 @@ $$, array[
   'settlement_payments INSERT amount_minor,created_by_member_id,currency_code,from_member_id,household_id,id,note,paid_on,resolved_at,resolved_by_member_id,resolved_by_payer,resolved_on_behalf,status,to_member_id',
   'settlement_payments UPDATE amount_minor,note,paid_on,rejection_note,resolved_at,resolved_by_member_id,resolved_by_payer,resolved_on_behalf,status',
   'recurring_shares INSERT household_id,member_id,recurring_id,weight',
-  'recurring_occurrences INSERT cycle_id,estimated_minor,expected_on,household_id,id,recurring_id',
-  'recurring_occurrences UPDATE estimated_minor,expected_on,status,transaction_id',
+  'recurring_occurrences INSERT currency_code,cycle_id,estimated_minor,expected_on,household_id,id,recurring_id',
+  'recurring_occurrences UPDATE currency_code,estimated_minor,expected_on,status,transaction_id',
   'transactions INSERT amount_minor,card_id,category_id,concept,created_by_member_id,currency_code,cycle_id,household_id,installment_count,installment_number,is_refund,paid_by_member_id,payment_method_id,purchase_id,purchased_on,refund_of_purchase_id,scope,statement_id,visibility',
   'transactions UPDATE amount_minor,category_id,concept,cycle_id,deleted_at,deleted_by_member_id,scope,statement_id,updated_at,updated_by_member_id,visibility'],
   'hogarly_api escribe exactamente estas columnas (lista cerrada de las tareas 2 a 7 y de las compras)');
@@ -186,6 +186,7 @@ $$, array[
   'private.needs_third_party(p_from uuid, p_to uuid) app,api',
   'private.no_future_payment() nadie',
   'private.default_currency() nadie',
+  'private.default_occurrence_currency() nadie',
   'private.default_transaction_currency() nadie',
   'private.has_live_refunds(p_purchase uuid) api',
   'public.preview_invitation() app,api',
