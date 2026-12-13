@@ -47,7 +47,7 @@ export const members = {
    */
   deactivateMember: {
     /** Sin `split`, la parte pasa en proporción. Solo lo manda un administrador. */
-    input: z.strictObject({ id: z.guid(), guardianId: z.guid(), archive: z.boolean(), split: exitSplit.optional() }),
+    input: z.strictObject({ id: z.guid(), guardianId: z.guid(), archive: z.boolean(), split: exitSplit.optional(), allowBalance: z.boolean().optional() }),
     output: z.null(),
   },
   /**
@@ -61,6 +61,7 @@ export const members = {
       successors: z.array(z.guid()).max(50),
       archive: z.boolean(),
       split: exitSplit.optional(),
+      allowBalance: z.boolean().optional(),
     }),
     output: z.null(),
   },

@@ -59,3 +59,25 @@ export function canBeGuardian(guardian: Member, { admin }: { admin: boolean }): 
 export function canEditExpense(me: Member, createdBy: Member, scope: Scope): boolean {
   return me.id === createdBy.id || (me.role === 'admin' && (scope === 'common' || createdBy.userId === null));
 }
+
+export type ExitBalancePolicy = 'clear' | 'needs_warning' | 'blocked';
+
+/**
+ * Regla de salida con saldos o pagos pendientes (diseño 5.1):
+ * - Sin deudas ni pagos pendientes -> 'clear'.
+ * - Si hay un administrador ajeno a esas deudas: solo un administrador ajeno puede sacarlo (con
+ *   aviso); quien sale u otro administrador involucrado queda bloqueado.
+ * - Si no hay ningún administrador ajeno (ej. hogar de dos personas): sale o saca con aviso.
+ */
+export function exitBalancePolicy(input: {
+  callerId: string;
+  leaverId: string;
+  activeAdmins: string[];
+  counterparties: string[];
+}): ExitBalancePolicy {
+  if (input.counterparties.length === 0) return 'clear';
+  const involved = new Set(input.counterparties);
+  const neutralAdmins = input.activeAdmins.filter((id) => id !== input.leaverId && !involved.has(id));
+  if (neutralAdmins.length === 0) return 'needs_warning';
+  return neutralAdmins.includes(input.callerId) ? 'needs_warning' : 'blocked';
+}

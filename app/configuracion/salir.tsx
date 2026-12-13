@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { exitBlockers, type Member } from '@/domain/permissions';
+import { exitBalancePolicy, exitBlockers, type Member } from '@/domain/permissions';
 import { useSession } from '@/features/auth/SessionProvider';
+import { fetchSettlement, settlementKey } from '@/features/household/settlement';
 import { changeMyHousehold } from '@/features/household/useMyHousehold';
 import { leaveHousehold } from '@/features/invitations/api';
-import { fetchMemberResources, type Household } from '@/features/members/api';
+import { fetchMemberExitStatus, fetchMemberResources, type Household } from '@/features/members/api';
 import { useExitSplit } from '@/features/members/ExitSplit';
 import { ResourceList } from '@/features/members/ResourceList';
 import { useMembers } from '@/features/members/useMembers';
@@ -42,10 +43,17 @@ function DeleteHousehold({ household, me }: { household: Household; me: Member }
 }
 
 function Leave({ household, me }: { household: Household; me: Member }) {
+  const { userId } = useSession();
   const others = household.members.filter((m) => m.userId !== null && m.id !== me.id);
   const needsSuccessor = me.role === 'admin' && !others.some((m) => m.role === 'admin');
   const [chosen, setChosen] = useState<string[]>(needsSuccessor && others.length === 1 ? others.map((m) => m.id) : []);
   const resources = useQuery({ queryKey: ['member-resources', me.id], queryFn: () => fetchMemberResources(me.id) });
+  const settlement = useQuery({ queryKey: settlementKey(userId), queryFn: fetchSettlement });
+  const exitStatus = useQuery({
+    queryKey: ['member-exit-status', me.id],
+    queryFn: () => fetchMemberExitStatus(me.id),
+    enabled: settlement.data !== false,
+  });
   const leave = useLeave();
   const editable = me.role === 'admin';
   const share = useExitSplit({
@@ -63,9 +71,27 @@ function Leave({ household, me }: { household: Household; me: Member }) {
     );
   }
   if (!resources.data) return <QueryStatus query={resources} />;
+  const status = settlement.data === false ? null : (exitStatus.data ?? null);
+  const balancePolicy = status
+    ? exitBalancePolicy({
+      callerId: me.id,
+      leaverId: me.id,
+      activeAdmins: household.members.filter((m) => m.role === 'admin').map((m) => m.id),
+      counterparties: status.counterparties,
+    })
+    : 'clear';
+  if (balancePolicy === 'blocked' && status) {
+    return (
+      <>
+        <Help>{es.leave.cannot}</Help>
+        <ErrorText>{status.hasPending ? es.errors.reasons.has_pending_payments : es.errors.reasons.has_balance}</ErrorText>
+      </>
+    );
+  }
   return (
     <>
       <Help>{es.leave.help}</Help>
+      {balancePolicy === 'needs_warning' && <ErrorText>{es.leave.balanceWarning}</ErrorText>}
       {needsSuccessor && others.length === 1 && <Help>{es.leave.willAdminister(others[0]?.name ?? '')}</Help>}
       {needsSuccessor && others.length > 1 && (
         <Group title={es.leave.chooseAdmins}>
@@ -85,7 +111,12 @@ function Leave({ household, me }: { household: Household; me: Member }) {
       <Button
         label={es.leave.leave}
         disabled={leave.isPending || !share.ready || (needsSuccessor && chosen.length === 0)}
-        onPress={() => leave.mutate({ successors: needsSuccessor ? chosen : [], archive: true, split: share.split })}
+        onPress={() => leave.mutate({
+          successors: needsSuccessor ? chosen : [],
+          archive: true,
+          split: share.split,
+          ...(balancePolicy === 'needs_warning' && { allowBalance: true }),
+        })}
       />
     </>
   );

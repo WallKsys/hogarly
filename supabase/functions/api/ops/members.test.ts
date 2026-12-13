@@ -493,3 +493,77 @@ describe('leaveHousehold', () => {
     });
   });
 });
+
+describe('salida con saldos y cuotas futuras', () => {
+  const CAT = m('ca');
+  const VISA = m('da');
+  const C0 = m('c0');
+  const C1 = m('c1');
+
+  const seedTx = async (opts: { id: string; cycleId: string; paidBy: string; amount: number; shares: [string, number][] }) => {
+    await asOwner(async (tx) => {
+      await tx`insert into public.purchases (id, household_id, payment_method_id, purchased_on, first_installment, installment_count, created_by_member_id)
+               values (${opts.id}, ${CASA}, ${VISA}, current_date, 1, 1, ${opts.paidBy})`;
+      const [row] = await tx<{ id: string }[]>`
+        insert into public.transactions (household_id, purchase_id, cycle_id, category_id, payment_method_id, paid_by_member_id,
+          purchased_on, amount_minor, scope, visibility, created_by_member_id)
+        values (${CASA}, ${opts.id}, ${opts.cycleId}, ${CAT}, ${VISA}, ${opts.paidBy}, current_date, ${opts.amount}, 'common', 'open', ${opts.paidBy})
+        returning id`;
+      for (const [memberId, shareAmt] of opts.shares) {
+        await tx`insert into public.transaction_shares (transaction_id, household_id, member_id, amount_minor)
+                 values (${row!.id}, ${CASA}, ${memberId}, ${shareAmt})`;
+      }
+    });
+  };
+
+  test('con deuda hacia Caro y Ana como admin ajena: Beto no sale solo; Ana lo puede sacar solo con allowBalance', async () => {
+    await seedTx({ id: m('a1'), cycleId: C0, paidBy: caro, amount: 10_000, shares: [[caro, 5_000], [beto, 5_000]] });
+    expect(await failure(call(BETO, 'leaveHousehold', { successors: [], archive: true, allowBalance: true })))
+      .toEqual({ key: 'rule', reason: 'has_balance' });
+    expect(await failure(call(ANA, 'deactivateMember', { id: beto, guardianId: ana, archive: true })))
+      .toEqual({ key: 'rule', reason: 'has_balance' });
+    await expect(call(ANA, 'deactivateMember', { id: beto, guardianId: ana, archive: true, allowBalance: true })).resolves.toBeNull();
+  });
+
+  test('con pago pendiente por confirmar: rechaza con has_pending_payments si no hay permiso', async () => {
+    await asOwner((tx) => tx`
+      insert into public.settlement_payments (id, household_id, from_member_id, to_member_id, amount_minor, paid_on, status, created_by_member_id)
+      values (${m('f1')}, ${CASA}, ${beto}, ${caro}, 2_000, current_date, 'pending', ${beto})`);
+    expect(await failure(call(BETO, 'leaveHousehold', { successors: [], archive: true })))
+      .toEqual({ key: 'rule', reason: 'has_pending_payments' });
+  });
+
+  test('sin ningún admin ajeno (deuda con la única admin Ana): Beto puede salir con allowBalance', async () => {
+    await seedTx({ id: m('a2'), cycleId: C0, paidBy: ana, amount: 10_000, shares: [[ana, 5_000], [beto, 5_000]] });
+    expect(await failure(call(BETO, 'leaveHousehold', { successors: [], archive: true })))
+      .toEqual({ key: 'rule', reason: 'has_balance' });
+    await expect(call(BETO, 'leaveHousehold', { successors: [], archive: true, allowBalance: true })).resolves.toBeNull();
+  });
+
+  test('con saldos apagados (settlement_enabled = false), la deuda no frena la salida', async () => {
+    await seedTx({ id: m('a3'), cycleId: C0, paidBy: caro, amount: 10_000, shares: [[caro, 5_000], [beto, 5_000]] });
+    await asOwner((tx) => tx`update public.households set settlement_enabled = false where id = ${CASA}`);
+    await expect(call(BETO, 'leaveHousehold', { successors: [], archive: true })).resolves.toBeNull();
+  });
+
+  test('cuotas futuras al salir: las que pagaba quien sale se borran; en tarjetas de otro su parte pasa al pagador', async () => {
+    // Cuota futura pagada por Beto (en c1, starts_on = current_date + 10)
+    await seedTx({ id: m('a4'), cycleId: C1, paidBy: beto, amount: 10_000, shares: [[ana, 5_000], [beto, 5_000]] });
+    // Cuota futura pagada por Ana donde Beto tenía 4.000
+    await seedTx({ id: m('a5'), cycleId: C1, paidBy: ana, amount: 10_000, shares: [[ana, 6_000], [beto, 4_000]] });
+
+    await asMember(ANA, async (ctx) => {
+      await run(ctx, 'deactivateMember', { id: beto, guardianId: ana, archive: true });
+      await ctx.tx`set local role postgres`;
+      const [betoFuture] = await ctx.tx<{ deleted: boolean }[]>`
+        select deleted_at is not null as deleted from public.transactions where purchase_id = ${m('a4')}`;
+      expect(betoFuture?.deleted).toBe(true);
+
+      const anaFutureShares = await ctx.tx<{ memberId: string; amount: number }[]>`
+        select s.member_id as "memberId", s.amount_minor::int as amount
+          from public.transaction_shares s join public.transactions t on t.id = s.transaction_id
+         where t.purchase_id = ${m('a5')} order by s.member_id`;
+      expect(anaFutureShares).toEqual([{ memberId: ana, amount: 10_000 }]);
+    });
+  });
+});
