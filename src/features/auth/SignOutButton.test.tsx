@@ -1,10 +1,12 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { signOut } from '@/features/auth/api';
 import { SignOutButton } from '@/features/auth/SignOutButton';
+import { unregisterPushToken } from '@/features/notifications/push';
 import { es } from '@/i18n/es';
 import { useOutbox } from '@/offline/OutboxProvider';
 
 jest.mock('@/features/auth/api', () => ({ signOut: jest.fn() }));
+jest.mock('@/features/notifications/push', () => ({ unregisterPushToken: jest.fn() }));
 jest.mock('@/offline/OutboxProvider', () => ({ useOutbox: jest.fn() }));
 
 const wipe = jest.fn();
@@ -15,6 +17,7 @@ const press = async (name: string) => fireEvent.press(await screen.findByRole('b
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(signOut).mockResolvedValue();
+  jest.mocked(unregisterPushToken).mockResolvedValue();
   wipe.mockResolvedValue(undefined);
 });
 
@@ -23,7 +26,11 @@ test('sin pendientes cierra de una y borra lo guardado en el celular', async () 
   await render(<SignOutButton />);
   await press(es.home.signOut);
   await waitFor(() => expect(wipe).toHaveBeenCalledTimes(1));
+  expect(unregisterPushToken).toHaveBeenCalledTimes(1);
   expect(signOut).toHaveBeenCalledTimes(1);
+  expect(jest.mocked(unregisterPushToken).mock.invocationCallOrder[0]).toBeLessThan(
+    jest.mocked(signOut).mock.invocationCallOrder[0]!,
+  );
   expect(screen.queryByText(/sin enviar/)).toBeNull();
 });
 

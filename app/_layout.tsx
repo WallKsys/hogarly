@@ -1,4 +1,4 @@
-import { focusManager, MutationCache, QueryCache, QueryClient, useQueryClient } from '@tanstack/react-query';
+import { focusManager, MutationCache, QueryCache, QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -10,6 +10,8 @@ import { nextRoute, type Invitations } from '@/features/household/nextRoute';
 import { Invited } from '@/features/invitations/Invited';
 import { SearchInvitationsContext, useMyInvitations } from '@/features/invitations/useMyInvitations';
 import { rereadIfNoHousehold, useMyHousehold } from '@/features/household/useMyHousehold';
+import { fetchMyProfile, myProfileKey } from '@/features/members/api';
+import { useNotifications } from '@/features/notifications/useNotifications';
 import { es } from '@/i18n/es';
 import { useHouseholdChanges } from '@/lib/realtime';
 import { OutboxProvider } from '@/offline/OutboxProvider';
@@ -58,6 +60,16 @@ function Routes() {
   const [createMine, setCreateMine] = useState(false);
   const invitations = useMyInvitations(session.userId, withoutHousehold, createMine);
   const route = nextRoute(session.status, membership, invitationState());
+  const profile = useQuery({
+    queryKey: myProfileKey(session.userId),
+    queryFn: () => fetchMyProfile(session.userId ?? ''),
+    enabled: route === 'home' && session.userId !== null,
+  });
+  useNotifications({
+    userId: session.userId,
+    enabled: profile.data?.notifications === true,
+    canNavigate: route === 'home',
+  });
 
   function invitationState(): Invitations {
     if (invitations.data) return invitations.data.length > 0 && !createMine ? 'some' : 'none';

@@ -49,10 +49,10 @@ test('"Acerca de Hogarly" está al lado', async () => {
   expect(screen).toHavePathname('/configuracion/acerca');
 });
 
-test('la lista tiene los doce temas en orden, y cada uno abre sus párrafos', async () => {
+test('la lista tiene los trece temas en orden, y cada uno abre sus párrafos', async () => {
   await renderScreen(Lista, routes);
   expect(guide.map((t) => t.id)).toEqual([
-    'alcance', 'reparto', 'privacidad', 'saldos', 'tarjetas', 'periodos', 'fijos', 'tope', 'monedas', 'reintegros', 'sin-senal', 'miembros',
+    'alcance', 'reparto', 'privacidad', 'saldos', 'tarjetas', 'periodos', 'fijos', 'tope', 'monedas', 'reintegros', 'sin-senal', 'miembros', 'avisos',
   ]);
   const shown = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel as string).filter((l) => l !== es.nav.back);
   expect(shown).toEqual(guide.map((t) => t.title));
@@ -81,8 +81,8 @@ test('la guía dice lo que la app hace hoy', () => {
   expect(textOf('reparto')).toContain('Lo ya cargado no cambia');
   expect(textOf('saldos')).toContain('cuando quien cobra confirma');
   expect(textOf('miembros')).toContain('no salda las deudas');
-  // Todavía no hay avisos en el celular: la guía no los promete.
-  for (const t of guide) expect([t.title, ...t.paragraphs].join(' ')).not.toMatch(/\bavisos\b|notificaci/i);
+  expect(textOf('avisos')).toContain('umbral del tope');
+  expect(textOf('avisos')).toContain('Mi perfil');
 });
 
 test('dónde cae la plata: un cierre corregido no mueve compras, y con tarjeta manda el resumen', () => {

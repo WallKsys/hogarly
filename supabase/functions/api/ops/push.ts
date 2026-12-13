@@ -9,3 +9,8 @@ export async function savePushToken({ tx, now }: Ctx, input: z.output<typeof con
            on conflict (token) do update set platform = excluded.platform, updated_at = excluded.updated_at`;
   return null;
 }
+
+export async function deletePushToken({ tx }: Ctx, input: z.output<typeof contract.deletePushToken.input>): Promise<null> {
+  await tx`delete from public.push_tokens where token = ${input.token}`;
+  return null;
+}

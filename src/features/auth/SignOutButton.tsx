@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { signOut } from '@/features/auth/api';
+import { unregisterPushToken } from '@/features/notifications/push';
 import { es } from '@/i18n/es';
 import { useOutbox } from '@/offline/OutboxProvider';
 import { Button, ErrorText, Help, LinkButton } from '@/ui/controls';
@@ -10,9 +11,10 @@ export function SignOutButton() {
   const [failed, setFailed] = useState(false);
   const [asking, setAsking] = useState(false);
 
-  // Primero se cierra la sesión: si eso falla, lo guardado en el celular se queda.
+  // Primero se borra el token de avisos (sin bloquear) y se cierra la sesión: si cerrar sesión falla, lo guardado se queda.
   async function leave() {
     setAsking(false);
+    await unregisterPushToken();
     try {
       await signOut();
     } catch {

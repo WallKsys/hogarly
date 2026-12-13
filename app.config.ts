@@ -1,4 +1,8 @@
+import { existsSync } from 'node:fs';
 import type { ExpoConfig } from 'expo/config';
+
+const googleServicesFile =
+  process.env.GOOGLE_SERVICES_JSON ?? (existsSync('./google-services.json') ? './google-services.json' : undefined);
 
 const config: ExpoConfig = {
   name: 'Hogarly',
@@ -11,6 +15,7 @@ const config: ExpoConfig = {
   platforms: ['android', 'ios'],
   android: {
     package: 'com.hogarly.app',
+    ...(googleServicesFile ? { googleServicesFile } : {}),
     // La sesión y, desde la fase 3, la cola de gastos viven en los datos de la app: un respaldo
     // en la nube permitiría restaurarlos en otro celular y entrar sin pasar por Google.
     allowBackup: false,
@@ -24,6 +29,7 @@ const config: ExpoConfig = {
     'expo-router',
     'expo-localization',
     '@react-native-community/datetimepicker',
+    ['expo-notifications', { color: '#1d5744' }],
     // La pantalla de inicio es del mismo verde en claro y en oscuro: así no destella en blanco.
     [
       'expo-splash-screen',
