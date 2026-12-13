@@ -1,4 +1,4 @@
-# Hogarly — Ayuda, guía y contacto
+# Hogarly — Ayuda, guía, contacto y tema
 
 Fecha: 2026-12-12. Pendiente de aprobación del dueño.
 
@@ -70,6 +70,17 @@ Todo lo que diga la guía se comprueba contra el código antes de escribirlo. No
 - Si el celular no tiene app de mail, se muestra la dirección para copiarla a mano.
 - La dirección queda a la vista de quien use la app y en el repositorio público (donde ya figura en los commits). El nombre del autor no se muestra.
 
+## 4. Tema claro u oscuro
+
+Hoy la app sigue al teléfono. Se suma la elección, que pisa la del teléfono.
+
+- En Configuración, dentro de "Tu cuenta": **Tema**, con tres pastillas: **Como el celular** (la de entrada), **Claro**, **Oscuro**.
+- Se aplica al tocarla, sin botón Guardar.
+- Se guarda **en el celular**, no en la cuenta ni en el hogar: cada aparato tiene el suyo, anda sin señal y no se borra al cerrar sesión.
+- Alcanza a todo lo que dibuja la app, incluidos el calendario y el teclado. La pantalla de arranque es verde en los dos casos.
+
+El modo claro todavía no se revisó en un celular: al probarlo se recorren todas las pantallas.
+
 ## Dos arreglos que salieron al mirar
 
 - **Alta del hogar:** dice que la moneda "No se puede cambiar después", y desde las monedas sí se puede. Pasa a: "Se sugiere al cargar. Se puede cambiar después."
@@ -79,7 +90,7 @@ Todo lo que diga la guía se comprueba contra el código antes de escribirlo. No
 
 Solo pantallas y textos: actualización de la app, sin APK, sin base y sin `api`. (Queda aparte, sin desplegar, el cambio de `api` para el Efectivo de hogares nuevos.)
 
-Prueba en el celular: abrir cada ⓘ; recorrer los temas con letra grande; "Escribinos" abre el mail con destino y asunto puestos.
+Prueba en el celular: elegir cada tema, cerrar la app y ver que se mantiene; recorrer las pantallas en claro; abrir cada ⓘ; recorrer los temas con letra grande; "Escribinos" abre el mail con destino y asunto puestos.
 
 ## Queda a criterio de quien construye
 
