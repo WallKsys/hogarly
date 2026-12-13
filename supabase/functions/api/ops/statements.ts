@@ -4,6 +4,7 @@ import type { z } from 'zod';
 import type { contract } from '@/domain/api/index.ts';
 import { addDays, sameRule, todayIn, type AnyDateRule, type LocalDate } from '@/domain/dateRule.ts';
 import { DomainError } from '@/domain/errors.ts';
+import { installmentSeq } from '@/domain/purchase.ts';
 import {
   firstDue, redateStatements, statementsToDate, statementsToSeq, type PlacedStatement, type SavedStatement,
 } from '@/domain/statement.ts';
@@ -48,9 +49,10 @@ async function missingTo(tx: Tx, method: { id: string; closing: AnyDateRule | nu
 }
 
 async function missingToSeq(tx: Tx, method: { id: string; closing: AnyDateRule | null; due: AnyDateRule | null }, seq: number) {
-  const { closing, due } = rules(method);
   const known = await edges(tx, method.id);
   if (!known) throw rule('integrity');
+  if (known.first.seq <= seq && seq <= known.last.seq) return [];
+  const { closing, due } = rules(method);
   return statementsToSeq(closing, due, known, seq);
 }
 
@@ -163,11 +165,11 @@ export async function prepareStatements(ctx: Ctx, input: In<'prepareStatements'>
   return null;
 }
 
-type StatementRow = { id: string; methodId: string; seq: number };
+type StatementRow = { id: string; methodId: string; seq: number; closesOn: LocalDate; version: number };
 
 async function statementOf(tx: Tx, householdId: string, id: string): Promise<StatementRow> {
   const [row] = await tx<StatementRow[]>`
-    select s.id, s.payment_method_id as "methodId", c.seq
+    select s.id, s.payment_method_id as "methodId", c.seq, s.closes_on::text as "closesOn", s.version
       from public.card_statements s join public.billing_cycles c on c.id = s.cycle_id
      where s.id = ${id} and s.household_id = ${householdId}`;
   if (!row) throw new DomainError('not_found');
@@ -185,14 +187,42 @@ export async function confirmStatement({ tx }: Ctx, input: In<'confirmStatement'
   return { version: row.version };
 }
 
-/** Mover los consumos al corregir un cierre se agrega en la fase 3b, cuando existen. */
+type AffectedPurchase = { id: string; first: number; shift: number; numbers: number[] };
+
+/**
+ * Asegura que existan los resúmenes y períodos destino de todas las compras entre el cierre viejo
+ * y el nuevo antes de actualizar `closes_on` (el disparador mueve las cuotas ahí).
+ */
+async function ensureTargetStatements(
+  ctx: Ctx, householdId: string, methodId: string, seq: number, oldClosesOn: LocalDate, newClosesOn: LocalDate,
+): Promise<void> {
+  const { tx } = ctx;
+  const earlier = newClosesOn < oldClosesOn;
+  const after = earlier ? newClosesOn : oldClosesOn;
+  const until = earlier ? oldClosesOn : newClosesOn;
+  const affected = await tx<AffectedPurchase[]>`
+    select purchase_id as id, first_installment as first, statement_shift as shift, numbers
+      from private.purchases_between_closings(${methodId}, ${after}::date, ${until}::date)`;
+  for (const p of affected) {
+    if (earlier && p.shift === 1) continue;
+    const firstSeq = earlier ? seq + 1 : seq + p.shift;
+    for (const number of p.numbers) {
+      await ensureStatementForSeq(ctx, householdId, methodId, installmentSeq(firstSeq, p.first, number));
+    }
+  }
+}
+
+/** Corrige cierre y vencimiento, vuelve a fechar estimados y mueve los consumos entre ambas fechas. */
 export async function setStatementDates(ctx: Ctx, input: In<'setStatementDates'>): Promise<Out<'setStatementDates'>> {
   const { tx } = ctx;
   const caller = await me(tx);
-  const statement = await statementOf(tx, caller.householdId, input.id);
-  // El medio primero: al volver a fechar se ordena con quien guarda el medio o crea resúmenes.
-  const method = await methodOf(tx, caller.householdId, statement.methodId, { lock: true });
+  const initial = await statementOf(tx, caller.householdId, input.id);
+  // Orden de bloqueo: hogar y luego medio (mover compras puede crear resúmenes o períodos nuevos).
+  await tx`select 1 from public.households where id = ${caller.householdId} for update`;
+  const method = await methodOf(tx, caller.householdId, initial.methodId, { lock: true });
   mustManage(method.payerId, await membersOf(tx, caller));
+  const statement = await statementOf(tx, caller.householdId, input.id);
+  if (statement.version !== input.version) throw new DomainError('stale');
   const [crossed] = await tx`
     select 1 from public.card_statements s join public.billing_cycles c on c.id = s.cycle_id
      where s.payment_method_id = ${method.id}
@@ -200,6 +230,9 @@ export async function setStatementDates(ctx: Ctx, input: In<'setStatementDates'>
          or (c.seq > ${statement.seq} and s.closes_on <= ${input.closesOn}::date))
      limit 1`;
   if (crossed) throw rule('crossed_statement');
+  if (input.closesOn !== statement.closesOn) {
+    await ensureTargetStatements(ctx, caller.householdId, method.id, statement.seq, statement.closesOn, input.closesOn);
+  }
   const [row] = await tx<{ version: number }[]>`
     update public.card_statements set closes_on = ${input.closesOn}, due_on = ${input.dueOn}, status = 'confirmed'
      where id = ${statement.id} and version = ${input.version} returning version`;

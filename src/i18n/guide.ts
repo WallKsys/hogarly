@@ -106,7 +106,7 @@ export const guide: readonly Topic[] = [
     id: 'sin-senal',
     title: 'Sin señal',
     paragraphs: [
-      'Un gasto cargado sin señal queda guardado en el celular y se envía solo cuando vuelve. Si la base lo rechaza, queda en Sin enviar para reintentar o descartar.',
+      'Un gasto cargado sin señal queda guardado en el celular y se envía solo cuando vuelve. Si alguno no se puede guardar, queda en Sin enviar para reintentar o descartar.',
       'Lo demás necesita conexión: reintegros, pagos, editar, borrar y confirmar fijos. Si cerrás sesión con gastos sin enviar, se pierden.',
       'Para traer lo que cargaron en otros celulares, arrastrá hacia abajo en Inicio, Gastos o Saldos. También se actualiza al volver a la app.',
     ],
@@ -116,7 +116,7 @@ export const guide: readonly Topic[] = [
     title: 'Miembros y salida',
     paragraphs: [
       'Quien administra invita por email y suma a quienes no usan la app, como hijos o abuelos. Por cada una de esas personas responde alguien registrado.',
-      'Cada quien edita y borra lo que cargó. Quien administra, además, lo común y lo que cargó alguien sin usuario.',
+      'Cada quien edita y borra lo que cargó. Quien administra, además, lo común y lo que cargó alguien que no usa la app.',
       'Al salir perdés el acceso en el momento; tu historial queda, y tus medios de pago y tarjetas se archivan. Antes, si respondés por alguien, hay que ponerle otra persona; y si sos la única que administra, elegís quién sigue.',
       'Salir del hogar no salda las deudas: arréglenlas antes. Si sale la única persona registrada, el hogar se borra con todo.',
     ],

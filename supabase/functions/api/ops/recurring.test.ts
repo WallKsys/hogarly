@@ -581,3 +581,79 @@ describe('monedas', () => {
     expect(got).toEqual([['confirmed USD'], ['skipped USD'], ['pending BRL']]);
   });
 });
+
+describe('fijo con reparto propio cuando sale un participante', () => {
+  const occurrenceOf = async (tx: Tx, recurringId: string) =>
+    (await tx<{ id: string }[]>`select id from public.recurring_occurrences where recurring_id = ${recurringId}`)[0]!.id;
+  const sharesOf = (purchaseId: string) => asOwner((tx) => tx<{ memberId: string; amount: number }[]>`
+    select s.member_id as "memberId", s.amount_minor::int as amount
+      from public.transaction_shares s join public.transactions t on t.id = s.transaction_id
+     where t.purchase_id = ${purchaseId} order by s.member_id`);
+
+  test('en partes iguales: se confirma sin editar y reparte entre los activos que quedaron', async () => {
+    const id = crypto.randomUUID();
+    await kept(ANA, (ctx) => save(ctx, {
+      id, estimated: 100_000, dateRule: dayOf(TODAY),
+      split: { scope: 'partial', basis: 'equal', parts: [{ memberId: ANA_M!, value: 1 }, { memberId: BETO_M!, value: 1 }, { memberId: CARO_M!, value: 1 }] },
+    }));
+    await asOwner((tx) => tx`update public.household_members set status = 'inactive', split_weight = 0 where id = ${CARO_M!}`);
+
+    const done = await kept(ANA, async (ctx) =>
+      run(ctx, 'confirmOccurrence', { occurrenceId: await occurrenceOf(ctx.tx, id) }) as Promise<{ purchaseId: string }>);
+    expect(await sharesOf(done.purchaseId)).toEqual([
+      { memberId: ANA_M!, amount: 50_000 },
+      { memberId: BETO_M!, amount: 50_000 },
+    ]);
+  });
+
+  test('en porcentajes: redistribuye la parte de quien salió en proporción a los que quedan', async () => {
+    const id = crypto.randomUUID();
+    await kept(ANA, (ctx) => save(ctx, {
+      id, estimated: 80_000, dateRule: dayOf(TODAY),
+      split: {
+        scope: 'partial', basis: 'percentage',
+        parts: [{ memberId: ANA_M!, value: 5_000 }, { memberId: BETO_M!, value: 3_000 }, { memberId: CARO_M!, value: 2_000 }],
+      },
+    }));
+    await asOwner((tx) => tx`update public.household_members set status = 'inactive', split_weight = 0 where id = ${CARO_M!}`);
+
+    const done = await kept(ANA, async (ctx) =>
+      run(ctx, 'confirmOccurrence', { occurrenceId: await occurrenceOf(ctx.tx, id) }) as Promise<{ purchaseId: string }>);
+    // 50/(50+30) = 62,5 % -> 50.000; 30/(50+30) = 37,5 % -> 30.000
+    expect(await sharesOf(done.purchaseId)).toEqual([
+      { memberId: ANA_M!, amount: 50_000 },
+      { memberId: BETO_M!, amount: 30_000 },
+    ]);
+  });
+
+  test('un fijo automático con reparto propio también se confirma solo si alguien salió', async () => {
+    const id = await owned({ auto: true, rule: dayOf(TODAY), scope: 'partial', basis: 'equal', estimated: 60_000 });
+    await asOwner(async (tx) => {
+      await tx`insert into public.recurring_shares (recurring_id, household_id, member_id, weight)
+               values (${id}, ${HH}, ${ANA_M!}, 1), (${id}, ${HH}, ${CARO_M!}, 1)`;
+      await tx`update public.household_members set status = 'inactive', split_weight = 0 where id = ${CARO_M!}`;
+    });
+
+    await as(ANA, async (ctx) => {
+      expect(await sync(ctx)).toEqual({ created: 1, confirmed: 1 });
+      const occId = await occurrenceOf(ctx.tx, id);
+      const shares = await ctx.tx<{ memberId: string; amount: number }[]>`
+        select s.member_id as "memberId", s.amount_minor::int as amount
+          from public.transaction_shares s join public.transactions t on t.id = s.transaction_id
+         where t.purchase_id = ${occId} order by s.member_id`;
+      expect(shares).toEqual([{ memberId: ANA_M!, amount: 60_000 }]);
+    });
+  });
+
+  test('si no queda ningún participante activo (personal de quien salió), sigue rechazando con split_invalid', async () => {
+    const id = crypto.randomUUID();
+    await kept(ANA, (ctx) => save(ctx, {
+      id, estimated: 10_000, dateRule: dayOf(TODAY),
+      split: { scope: 'personal', memberId: CARO_M! },
+    }));
+    await asOwner((tx) => tx`update public.household_members set status = 'inactive', split_weight = 0 where id = ${CARO_M!}`);
+
+    expect(await failure(as(ANA, async (ctx) => run(ctx, 'confirmOccurrence', { occurrenceId: await occurrenceOf(ctx.tx, id) }))))
+      .toEqual({ key: 'rule', reason: 'split_invalid' });
+  });
+});

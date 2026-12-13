@@ -208,6 +208,7 @@ $$, array[
   'private.household_has_members(p_household uuid) api',
   'private.is_date_rule(r jsonb, allow_manual boolean) api',
   'private.statement_has_transactions(p_statement uuid) api',
+  'private.purchases_between_closings(p_method uuid, p_after date, p_until date) api',
   -- Las usan otras funciones o la carga de datos, nunca la app
   'private.google_email(p_user uuid) nadie',
   'private.household_today(p_household uuid) nadie',
@@ -223,6 +224,7 @@ $$, array[
   'private.no_future_date() nadie',
   'private.guard_member_privacy() nadie',
   'private.guard_member_user() nadie',
+  'private.move_purchases_on_closing() nadie',
   'private.notify_change() nadie'],
   'las funciones y quién las ejecuta son exactamente estas');
 
