@@ -52,10 +52,10 @@ export const occurrencesKey = (userId: string | null, cycleId: string | null) =>
 const COLUMNS = 'id, concept, category_id, payment_method_id, card_id, paid_by_member_id, created_by_member_id, estimated_minor, currency_code, date_rule, '
   + 'auto_confirm, split_basis, scope, visibility, starts_on, ends_on, version, recurring_shares(member_id, weight)';
 
-/** Los fijos que ve quien llama (la RLS decide), con nombres, del más viejo al más nuevo. */
+/** Los fijos que ve quien llama (la RLS decide), con nombres, del más nuevo al más viejo. */
 export async function fetchRecurring(): Promise<Recurring[]> {
   const [found, categories, methods] = await Promise.all([
-    supabase.from('recurring_expenses').select(COLUMNS).order('created_at', { ascending: true }),
+    supabase.from('recurring_expenses').select(COLUMNS).order('created_at', { ascending: false }),
     supabase.from('categories').select('id, name'),
     supabase.from('payment_methods').select('id, name'),
   ]);
@@ -102,18 +102,18 @@ const occurrenceOf = (o: OccurrenceRow): Occurrence => ({
   currencyCode: o.currency_code, status: o.status, transactionId: o.transaction_id,
 });
 
-/** Las ocurrencias de un período, por fecha esperada. */
+/** Las ocurrencias de un período, de la más nueva a la más vieja. */
 export async function fetchOccurrences(cycleId: string): Promise<Occurrence[]> {
   const { data, error } = await supabase.from('recurring_occurrences').select(OCCURRENCE_COLUMNS)
-    .eq('cycle_id', cycleId).order('expected_on', { ascending: true });
+    .eq('cycle_id', cycleId).order('expected_on', { ascending: false });
   if (error) throw error;
   return data.map(occurrenceOf);
 }
 
-/** Las pendientes de todos los períodos: lo que quedó sin confirmar ni saltear no se pierde al cambiar de período. */
+/** Las pendientes de todos los períodos, de la más nueva a la más vieja. */
 export async function fetchPendingOccurrences(): Promise<Occurrence[]> {
   const { data, error } = await supabase.from('recurring_occurrences').select(OCCURRENCE_COLUMNS)
-    .eq('status', 'pending').order('expected_on', { ascending: true });
+    .eq('status', 'pending').order('expected_on', { ascending: false });
   if (error) throw error;
   return data.map(occurrenceOf);
 }

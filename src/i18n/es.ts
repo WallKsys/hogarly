@@ -1,6 +1,15 @@
 export const es = {
   appName: 'Hogarly',
   theme: { title: 'Tema', system: 'Como el celular', light: 'Claro', dark: 'Oscuro' },
+  pagination: {
+    page: (page: number, total: number) => `Página ${page} de ${total}`,
+    previous: 'Página anterior',
+    next: 'Página siguiente',
+    showAll: (count: number) => `Ver todos (${count})`,
+    paginate: 'Ver por páginas',
+    newestFirst: 'Más nuevos primero',
+    oldestFirst: 'Más viejos primero',
+  },
   help: { title: 'Ayuda', how: 'Cómo funciona' },
   about: {
     title: 'Acerca de Hogarly',

@@ -54,7 +54,7 @@ test('fetchOccurrences pide las del período, por fecha esperada', async () => {
   expect(await fetchOccurrences('cy1')).toEqual([{
     id: 'o1', recurringId: 'r1', cycleId: 'cy1', expectedOn: '2026-12-10', estimatedMinor: 100000, status: 'pending', transactionId: null, currencyCode: 'USD',
   }]);
-  expect(made.recurring_occurrences!.calls).toEqual(expect.arrayContaining([['eq', ['cycle_id', 'cy1']], ['order', ['expected_on', { ascending: true }]]]));
+  expect(made.recurring_occurrences!.calls).toEqual(expect.arrayContaining([['eq', ['cycle_id', 'cy1']], ['order', ['expected_on', { ascending: false }]]]));
 });
 
 test('un error de la base se propaga', async () => {
@@ -84,6 +84,6 @@ test('fetchOccurrence devuelve esa ocurrencia o null', async () => {
 test('fetchPendingOccurrences pide las pendientes de todos los períodos, por fecha esperada', async () => {
   const made = serve({ recurring_occurrences: { data: [], error: null } });
   expect(await fetchPendingOccurrences()).toEqual([]);
-  expect(made.recurring_occurrences!.calls).toEqual(expect.arrayContaining([['eq', ['status', 'pending']], ['order', ['expected_on', { ascending: true }]]]));
+  expect(made.recurring_occurrences!.calls).toEqual(expect.arrayContaining([['eq', ['status', 'pending']], ['order', ['expected_on', { ascending: false }]]]));
   expect(made.recurring_occurrences!.calls.some(([, args]) => args[0] === 'cycle_id')).toBe(false);
 });

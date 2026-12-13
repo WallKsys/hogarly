@@ -10,8 +10,11 @@ import { categoriesKey, fetchCategories } from '@/features/household/categories'
 import { es } from '@/i18n/es';
 import { formatDate } from '@/i18n/format';
 import { Empty, SectionTitle } from '@/ui/controls';
+import { applyOrder, Paginator, SortToggle, usePagination, type SortOrder } from '@/ui/Paginator';
 import { PeriodSwitcher } from '@/ui/PeriodSwitcher';
 import { QueryStatus } from '@/ui/QueryStatus';
+
+const PAGE_SIZE = 15;
 
 /** Movimientos de un período, lo más nuevo primero. Arranca en el período de hoy. */
 export function ExpenseList() {
@@ -20,6 +23,7 @@ export function ExpenseList() {
   const info = useQuery({ queryKey: householdInfoKey(userId), queryFn: fetchHouseholdInfo });
   const cycles = useQuery({ queryKey: cyclesKey(userId), queryFn: fetchCycles });
   const [picked, setPicked] = useState<string | null>(null);
+  const [order, setOrder] = useState<SortOrder>('desc');
   // Solo para el ícono: sin ellas la fila se ve igual, con la inicial.
   const categories = useQuery({ queryKey: categoriesKey(userId), queryFn: fetchCategories });
   const list = cycles.data ?? [];
@@ -30,6 +34,8 @@ export function ExpenseList() {
     queryFn: () => fetchExpenses(cycle!.id),
     enabled: cycle !== undefined,
   });
+  const ordered = applyOrder(expenses.data ?? [], order);
+  const paged = usePagination(ordered, PAGE_SIZE, `${cycle?.id ?? ''}:${order}`);
 
   if (!info.data || !cycles.data) return <QueryStatus query={info.data ? cycles : info} />;
   if (!cycle) return <Empty>{es.expenses.empty}</Empty>;
@@ -57,12 +63,25 @@ export function ExpenseList() {
       />
       {!expenses.data ? <QueryStatus query={expenses} />
         : expenses.data.length === 0 ? <Empty>{es.expenses.empty}</Empty>
-        : groupByDay(expenses.data, localToday(info.data, new Date())).map((day) => (
-          <Fragment key={day.title}>
-            <SectionTitle>{day.title}</SectionTitle>
-            {day.items.map(row)}
-          </Fragment>
-        ))}
+        : (
+          <>
+            {expenses.data.length > 1 ? <SortToggle order={order} onChange={setOrder} /> : null}
+            {groupByDay(paged.visible, localToday(info.data, new Date())).map((day) => (
+              <Fragment key={day.title}>
+                <SectionTitle>{day.title}</SectionTitle>
+                {day.items.map(row)}
+              </Fragment>
+            ))}
+            <Paginator
+              page={paged.page}
+              totalPages={paged.totalPages}
+              totalItems={paged.totalItems}
+              showAll={paged.showAll}
+              onPage={paged.setPage}
+              onToggleShowAll={paged.toggleShowAll}
+            />
+          </>
+        )}
     </>
   );
 }
