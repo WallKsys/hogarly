@@ -14,7 +14,7 @@ function query(result: { data: unknown; error: unknown }) {
   const q: Record<string, unknown> = {
     then: (ok: (r: unknown) => unknown, bad: (e: unknown) => unknown) => Promise.resolve(result).then(ok, bad),
   };
-  for (const name of ['select', 'eq', 'gte', 'lte', 'is', 'in', 'order', 'or', 'ilike', 'limit', 'single']) q[name] = (...args: unknown[]) => { calls.push([name, args]); return q; };
+  for (const name of ['select', 'eq', 'gte', 'lte', 'is', 'in', 'order', 'or', 'ilike', 'limit', 'range', 'single']) q[name] = (...args: unknown[]) => { calls.push([name, args]); return q; };
   return { q, calls };
 }
 
@@ -27,7 +27,11 @@ const tx = (over: Record<string, unknown> = {}) => ({
 
 function serve(tables: Record<string, { data: unknown; error: unknown }>) {
   const made: Record<string, ReturnType<typeof query>> = {};
-  jest.mocked(supabase.from).mockImplementation(((table: string) => (made[table] = query(tables[table]!)).q) as never);
+  jest.mocked(supabase.from).mockImplementation(((table: string) => {
+    const next = query(tables[table]!);
+    next.calls.unshift(...(made[table]?.calls ?? []));
+    return (made[table] = next).q;
+  }) as never);
   return made;
 }
 
@@ -175,7 +179,9 @@ describe('searchExpenses', () => {
     const made: Record<string, ReturnType<typeof query>> = {};
     jest.mocked(supabase.from).mockImplementation(((table: string) => {
       const result = table === 'categories' ? { data: [{ id: 'c1', name: 'Verdulería' }], error: null } : tables([tx()])[table as 'transactions']!;
-      return (made[table] = query(result)).q;
+      const next = query(result);
+      next.calls.unshift(...(made[table]?.calls ?? []));
+      return (made[table] = next).q;
     }) as never);
     const list = await searchExpenses({ ...empty, text: ' verd ' });
     expect(list.map((e) => e.id)).toEqual(['t1']);
@@ -200,6 +206,17 @@ describe('searchExpenses', () => {
       ['lte', ['purchased_on', '2026-12-31']],
     ]));
   });
+});
+
+test('en la búsqueda, una compra en cuotas es un solo resultado: la primera', async () => {
+  const cuota = (n: number) => tx({ id: `t${n}`, installment_number: n });
+  const made = serve({
+    transactions: { data: [cuota(1), cuota(2), cuota(3), tx({ id: 'o1', purchase_id: 'p2', installment_number: null, installment_count: 1 })], error: null },
+    purchases: { data: [], error: null }, categories: { data: [], error: null }, payment_methods: { data: [], error: null },
+  });
+  await searchExpenses({ text: '', categoryId: 'c1', methodId: null, from: null, to: null });
+  // La segunda consulta trae solo una fila por compra.
+  expect(made.transactions!.calls.filter(([name]) => name === 'in')).toEqual([['in', ['id', ['t1', 'o1']]]]);
 });
 
 test('createRefund pasa por api con la entrada tal cual', async () => {
