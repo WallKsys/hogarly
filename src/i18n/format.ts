@@ -15,6 +15,17 @@ export function formatDayMonth(date: LocalDate): string {
   return `${day} ${es.months[(month ?? 1) - 1]}`;
 }
 
+/** Para columnas angostas: sin centavos y en miles o millones ("ARS 210 mil"). */
+export function formatShortMoney(minor: number, currencyCode: string): string {
+  const units = Math.abs(minor) / 10 ** (currencyExponent(currencyCode) ?? 2);
+  const sign = minor < 0 ? '-' : '';
+  const short = (n: number) => String(n < 10 ? Math.round(n * 10) / 10 : Math.round(n)).replace('.', ',');
+  if (Math.round(units) < 1000) return `${currencyCode} ${sign}${Math.round(units)}`;
+  // Lo que redondearía a "1000 mil" ya es un millón.
+  if (Math.round(units / 1000) < 1000) return `${currencyCode} ${sign}${short(units / 1000)} mil`;
+  return `${currencyCode} ${sign}${short(units / 1_000_000)} M`;
+}
+
 /** `null` si el reparto cierra. */
 export function splitMessage(basis: SplitBasis, values: number[]): string | null {
   const result = checkSplit(basis, values);

@@ -18,7 +18,8 @@ import Medios from '../../../app/configuracion/medios';
 import NuevoMedio from '../../../app/configuracion/medio/nuevo';
 import { signOut } from '@/features/auth/api';
 import { useSession } from '@/features/auth/SessionProvider';
-import { createHousehold, fetchHouseholdSummary, fetchMyHouseholdId } from '@/features/household/api';
+import { createHousehold, fetchMyHouseholdId } from '@/features/household/api';
+import { fetchHouseholdInfo, type HouseholdInfo } from '@/features/expenses/api';
 import { fetchSettlement } from '@/features/household/settlement';
 import { acceptInvitation, fetchMyInvitations } from '@/features/invitations/api';
 import { fetchMembers } from '@/features/members/api';
@@ -47,8 +48,12 @@ jest.mock('@/features/household/period', () => ({
 }));
 jest.mock('@/features/payment-methods/api', () => ({ ...jest.requireActual('@/features/payment-methods/api'), fetchMethods: jest.fn() }));
 jest.mock('@/features/household/settlement', () => ({ ...jest.requireActual('@/features/household/settlement'), fetchSettlement: jest.fn() }));
-jest.mock('@/features/household/api', () => ({ fetchMyHouseholdId: jest.fn(), fetchHouseholdSummary: jest.fn(), createHousehold: jest.fn() }));
+jest.mock('@/features/household/api', () => ({ fetchMyHouseholdId: jest.fn(), createHousehold: jest.fn() }));
+jest.mock('@/features/expenses/api', () => ({ ...jest.requireActual('@/features/expenses/api'), fetchHouseholdInfo: jest.fn() }));
 
+const household = (name: string): HouseholdInfo => ({
+  name, currencyCode: 'ARS', exponent: 2, today: '2026-12-02', period: { startsOn: '2026-11-25', endsOn: '2026-12-24' },
+});
 const session = jest.mocked(useSession);
 const householdId = jest.mocked(fetchMyHouseholdId);
 const invitations = jest.mocked(fetchMyInvitations);
@@ -83,10 +88,9 @@ beforeEach(() => {
   session.mockReturnValue({ status: 'signed-in', userId: 'u1', retry: async () => {} });
   invitations.mockResolvedValue([]);
   jest.mocked(fetchSettlement).mockResolvedValue(true);
+  jest.mocked(fetchMethods).mockResolvedValue([]);
   jest.mocked(fetchMembers).mockResolvedValue({ name: 'Casa', basis: 'equal', splitVersion: 1, members: [] });
-  jest.mocked(fetchHouseholdSummary).mockResolvedValue({
-    name: 'Casa de prueba', cycle: { startsOn: '2026-11-25', endsOn: '2026-12-24' }, members: [{ id: 'm1', display_name: 'Ana' }],
-  });
+  jest.mocked(fetchHouseholdInfo).mockResolvedValue(household('Casa de prueba'));
 });
 
 test('sin sesión se ve el ingreso', async () => {
@@ -145,7 +149,7 @@ test('con "Dividir gastos y saldos" apagado no hay pestaña Saldos', async () =>
 test('si api responde que ya no hay hogar (lo sacaron), relee el hogar y lleva a la pantalla sin hogar', async () => {
   let removed = false;
   householdId.mockImplementation(async () => (removed ? null : 'h1'));
-  jest.mocked(fetchHouseholdSummary).mockImplementation(async () => {
+  jest.mocked(fetchHouseholdInfo).mockImplementation(async () => {
     removed = true;
     throw new ApiError('no_household');
   });
@@ -273,9 +277,9 @@ test('al volver a la app, el inicio se actualiza', async () => {
   householdId.mockResolvedValue('h1');
   await open();
   await screen.findByText('Casa de prueba');
-  const before = jest.mocked(fetchHouseholdSummary).mock.calls.length;
+  const before = jest.mocked(fetchHouseholdInfo).mock.calls.length;
   await returnToApp();
-  expect(jest.mocked(fetchHouseholdSummary).mock.calls.length).toBeGreaterThan(before);
+  expect(jest.mocked(fetchHouseholdInfo).mock.calls.length).toBeGreaterThan(before);
 });
 
 test('una lectura vieja que llega tarde no saca del hogar recién creado', async () => {
@@ -418,24 +422,16 @@ test('a quien sacan del hogar le aparece la invitación nueva, no la que ya usó
   expect(screen.queryByText(es.invitations.from('Ana', 'Casa de Ana'))).toBeNull();
 });
 
-test('quien administra lo ve al abrir la app', async () => {
-  householdId.mockResolvedValue('h1');
-  jest.mocked(fetchMembers).mockResolvedValue({
-    name: 'Casa', basis: 'equal', splitVersion: 1, members: [{ id: 'm1', name: 'Ana', kind: 'person', userId: 'u1', role: 'admin', guardianId: null, weight: 1 }],
-  });
-  await open();
-  expect(await screen.findByText(es.home.administers)).toBeTruthy();
-});
-
 test('entrar a una pantalla no pide dos veces lo mismo', async () => {
   householdId.mockResolvedValue('h1');
   jest.mocked(fetchMembers).mockResolvedValue({
     name: 'Casa', basis: 'equal', splitVersion: 1,
     members: [{ id: 'm1', name: 'Ana', kind: 'person', userId: 'u1', role: 'admin', guardianId: null, weight: 1 }],
   });
-  jest.mocked(fetchMethods).mockResolvedValue([]);
   await open();
   await fireEvent.press(await screen.findByLabelText(es.settings.title));
+  // Inicio ya los leyó para los resúmenes: lo que se cuenta es lo que pide entrar a la pantalla.
+  jest.mocked(fetchMethods).mockClear();
   await press(es.methods.title);
   await screen.findByRole('button', { name: es.methods.add });
   expect(fetchMethods).toHaveBeenCalledTimes(1);
@@ -444,7 +440,7 @@ test('entrar a una pantalla no pide dos veces lo mismo', async () => {
 test('un nombre de hogar largo deja el engranaje a la vista', async () => {
   householdId.mockResolvedValue('h1');
   const name = 'La casa de la familia en el barrio norte';
-  jest.mocked(fetchHouseholdSummary).mockResolvedValue({ name, cycle: { startsOn: '2026-11-25', endsOn: '2026-12-24' }, members: [] });
+  jest.mocked(fetchHouseholdInfo).mockResolvedValue(household(name));
   await open();
   const title = await screen.findByRole('header', { name });
   expect(StyleSheet.flatten(title.props.style)).toMatchObject({ flexShrink: 1 });

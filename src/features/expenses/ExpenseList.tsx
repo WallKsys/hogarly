@@ -1,29 +1,25 @@
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useSession } from '@/features/auth/SessionProvider';
 import { cyclesKey, expensesKey, fetchCycles, fetchExpenses, fetchHouseholdInfo, householdInfoKey, type Expense } from '@/features/expenses/api';
 import { localToday } from '@/features/expenses/DateChoice';
+import { ExpenseRow } from '@/features/expenses/ExpenseRow';
 import { groupByDay } from '@/features/expenses/groupByDay';
 import { categoriesKey, fetchCategories } from '@/features/household/categories';
 import { es } from '@/i18n/es';
-import { formatDate, formatMoney } from '@/i18n/format';
-import { CategoryMark } from '@/ui/CategoryMark';
-import { Circle, Empty, Group, Row } from '@/ui/controls';
+import { formatDate } from '@/i18n/format';
+import { Empty, Group } from '@/ui/controls';
 import { PeriodSwitcher } from '@/ui/PeriodSwitcher';
 import { QueryStatus } from '@/ui/QueryStatus';
-import { useTheme } from '@/ui/theme';
 
 /** Movimientos de un período, lo más nuevo primero. Arranca en el período de hoy. */
 export function ExpenseList() {
-  const router = useRouter();
   const { userId } = useSession();
   const info = useQuery({ queryKey: householdInfoKey(userId), queryFn: fetchHouseholdInfo });
   const cycles = useQuery({ queryKey: cyclesKey(userId), queryFn: fetchCycles });
   const [picked, setPicked] = useState<string | null>(null);
   // Solo para el ícono: sin ellas la fila se ve igual, con la inicial.
   const categories = useQuery({ queryKey: categoriesKey(userId), queryFn: fetchCategories });
-  const { colors } = useTheme();
   const list = cycles.data ?? [];
   const current = list.find((c) => info.data && c.startsOn <= info.data.today && info.data.today <= c.endsOn) ?? list.at(-1);
   const cycle = list.find((c) => c.id === picked) ?? current;
@@ -43,13 +39,7 @@ export function ExpenseList() {
       e.isRefund ? es.expenses.refund : null,
       e.visibility === 'private' ? es.expenses.private : null,
     ].filter(Boolean).join(' · ');
-    return (
-      <Row
-        key={e.id} label={e.concept ?? e.categoryName} detail={detail} amount={formatMoney(e.amountMinor, e.currencyCode)}
-        leading={<Circle><CategoryMark category={categoryOf(e)} color={colors.accent} /></Circle>}
-        onPress={() => router.push(`/gasto/${e.purchaseId}`)}
-      />
-    );
+    return <ExpenseRow key={e.id} expense={e} category={categoryOf(e)} detail={detail} />;
   };
   return (
     <>
