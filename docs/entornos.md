@@ -368,7 +368,7 @@ Las explicaciones pasan detrás de una "i", suma "Cómo funciona" y "Acerca de H
 | 2 | Tarjeta de crédito nueva, elegir "A mano" | Aparece la "i" junto a la regla y explica cómo se estima | |
 | 3 | Configuración → Cómo funciona, con la letra del celular en grande | Doce temas; cada uno se lee entero | |
 | 4 | Acerca de Hogarly → Escribinos | Se abre la app de mail con el destino, el asunto "[Contacto desde Hogarly]" y la versión abajo | |
-| 5 | Configuración → Tema → Claro, Oscuro y Como el celular | Cambia al tocar, también la barra de botones de Android, el teclado y el calendario | |
+| 5 | Configuración → Tema → Claro, Oscuro y Como el celular | Cambia al tocar, también la barra de botones de Android y el calendario (el teclado puede seguir al del celular) | |
 | 6 | Elegir un tema, cerrar la app y abrirla; después cerrar sesión y entrar | Se mantiene; no se ve primero el otro tema | |
 | 7 | En claro, recorrer Inicio, Gastos, Cargar, Saldos, un detalle y Configuración | Todo se lee | |
 | 8 | Mi perfil | No aparece "Avisos" | |

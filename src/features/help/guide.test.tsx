@@ -84,3 +84,21 @@ test('la guía dice lo que la app hace hoy', () => {
   // Todavía no hay avisos en el celular: la guía no los promete.
   for (const t of guide) expect([t.title, ...t.paragraphs].join(' ')).not.toMatch(/\bavisos\b|notificaci/i);
 });
+
+test('dónde cae la plata: un cierre corregido no mueve compras, y con tarjeta manda el resumen', () => {
+  expect(textOf('tarjetas')).toContain('las compras ya cargadas no cambian de resumen');
+  expect(textOf('periodos')).toContain('Con tarjeta de crédito, en cambio, cuenta en el período de su resumen');
+});
+
+test('quién ve un privado incluye a quien responde por alguien sin la app', () => {
+  expect(textOf('privacidad')).toContain('quien responde por esa persona');
+});
+
+test('dice que los saldos se pueden apagar', () => {
+  expect(textOf('saldos')).toContain('apagar los saldos en Reparto');
+});
+
+test('el color es del bloque de Inicio, y para salir no se puede tener gente a cargo', () => {
+  expect(textOf('tope')).toContain('El bloque de Inicio se pone ámbar');
+  expect(textOf('miembros')).toContain('si respondés por alguien');
+});

@@ -29,7 +29,7 @@ export const guide: readonly Topic[] = [
     title: 'Privacidad',
     paragraphs: [
       'En Mi perfil elegís si tus gastos personales los ve el hogar o solo vos. Lo común lo ven todos.',
-      'Un gasto privado lo ven quien lo cargó, quien lo pagó y a quien le toca. Si le toca a varias personas y una tiene sus gastos en privado, es privado.',
+      'Un gasto privado lo ven quien lo cargó, quien lo pagó y a quien le toca; si alguien de ellos no usa la app, también quien responde por esa persona. Si le toca a varias y una tiene sus gastos en privado, es privado.',
       'Cambiar la opción vale para lo que cargues después. Lo anterior queda como estaba.',
       'Mientras alguien tenga sus gastos en privado, o quede guardado algún gasto privado, no aparece Para saldar todo: cada persona ve sus deudas de a dos.',
     ],
@@ -42,6 +42,7 @@ export const guide: readonly Topic[] = [
       'Todavía no cuentan las cuotas futuras, los fijos sin confirmar ni las compras de un resumen que cae en un período que no empezó.',
       'El saldo baja cuando quien cobra confirma el pago. Si el pago lo carga quien cobra, nace confirmado.',
       'Un pago salda la deuda entre dos personas, no un gasto en particular. Para cargarlo o confirmarlo hace falta señal.',
+      'Quien administra puede apagar los saldos en Reparto: entonces no hay pestaña Saldos ni se cargan pagos.',
     ],
   },
   {
@@ -49,7 +50,7 @@ export const guide: readonly Topic[] = [
     title: 'Tarjetas, cuotas y resúmenes',
     paragraphs: [
       'Una compra entra en el primer resumen que cierra ese día o después. Ese resumen cuenta en un período del hogar, y ahí aparece el gasto.',
-      'Las fechas de cierre y vencimiento son estimadas hasta que las confirmes. Si corregís un cierre, las compras que quedan del otro lado cambian de resumen.',
+      'Las fechas de cierre y vencimiento son estimadas hasta que las confirmes. Corregir un cierre vale para lo que cargues después: las compras ya cargadas no cambian de resumen.',
       'Las cuotas, en los medios que las permiten, van una en cada resumen. Podés cargar el total o el valor de cada una, y empezar por la mitad.',
       'Si el banco pasó una compra al resumen siguiente, abrila y tocá Mover al próximo resumen.',
     ],
@@ -60,7 +61,7 @@ export const guide: readonly Topic[] = [
     paragraphs: [
       'El período es el mes del hogar: empieza el día que hayan elegido, que no tiene que ser el 1. Los totales y el tope se cuentan por período.',
       'Si cambia ese día, el período en curso no se toca: el siguiente se alarga o se acorta para empalmar.',
-      'Un gasto con fecha de un período anterior cambia los totales de ese período.',
+      'Un gasto con fecha de un período anterior cambia los totales de ese período. Con tarjeta de crédito, en cambio, cuenta en el período de su resumen.',
     ],
   },
   {
@@ -78,7 +79,7 @@ export const guide: readonly Topic[] = [
     paragraphs: [
       'Es cuánto quiere gastar el hogar en común en cada período. Lo pone quien administra.',
       'Cuenta lo gastado en común. Lo de algunas personas y lo personal no entra, y los fijos sin confirmar se muestran aparte.',
-      'La barra se pone ámbar desde el 75 % y roja cuando llegás al tope. Es solo una señal: se puede seguir cargando.',
+      'El bloque de Inicio se pone ámbar desde el 75 % del tope y rojo cuando llegás. Es solo una señal: se puede seguir cargando.',
       'Los gastos comunes en otra moneda se muestran al lado, sin sumarlos.',
     ],
   },
@@ -116,7 +117,7 @@ export const guide: readonly Topic[] = [
     paragraphs: [
       'Quien administra invita por email y suma a quienes no usan la app, como hijos o abuelos. Por cada una de esas personas responde alguien registrado.',
       'Cada quien edita y borra lo que cargó. Quien administra, además, lo común y lo que cargó alguien sin usuario.',
-      'Al salir perdés el acceso en el momento; tu historial queda, y tus medios de pago y tarjetas se archivan. Si sos la única persona que administra, antes elegís quién sigue.',
+      'Al salir perdés el acceso en el momento; tu historial queda, y tus medios de pago y tarjetas se archivan. Antes, si respondés por alguien, hay que ponerle otra persona; y si sos la única que administra, elegís quién sigue.',
       'Salir del hogar no salda las deudas: arréglenlas antes. Si sale la única persona registrada, el hogar se borra con todo.',
     ],
   },
