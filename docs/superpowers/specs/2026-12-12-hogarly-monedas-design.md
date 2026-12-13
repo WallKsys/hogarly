@@ -104,3 +104,13 @@ Guarda su moneda desde ahora y suma solo los gastos en esa moneda. Su pantalla l
 ## Lo que queda a quien construye
 
 Columnas y migración, cómo devuelven la moneda las funciones de saldos, la forma del selector, la versión de la caché guardada y cómo partir los archivos.
+
+## Entrega 2: elegir y corregir (aprobado el 2026-12-12)
+
+- **El selector.** El código junto al monto se toca y abre una hoja con buscador (código o nombre, sin acentos): primero la predeterminada, después las ya usadas, después el resto. Las usadas salen de lo que quien mira puede ver, y quedan guardadas para funcionar sin señal.
+- **Dónde se elige:** cargar, reintegro suelto, alta y edición de fijos, confirmar un fijo y editar un gasto. **Dónde no:** reintegro de una compra y pagos.
+- **Lo nuevo** se guarda en la moneda que se vio en pantalla, aunque la predeterminada cambie mientras tanto.
+- **En lo que ya existe**, cambiar de moneda vacía el monto (volver a la anterior lo repone): así un número en pesos no queda guardado como dólares.
+- **Editar un gasto:** en cuotas, solo editando todas; con reintegros no se puede, y la pantalla dice por qué. Si el gasto es compartido, pide confirmación.
+- **Fijos:** lo confirmado o salteado conserva su moneda; lo pendiente sigue al fijo.
+- **Configuración → El hogar → Moneda predeterminada**, para administradores.

@@ -45,7 +45,7 @@ select lives_ok($$delete from public.transaction_shares where transaction_id in
 
 -- Límite del hogar
 select throws_ok($$insert into public.purchases (id, household_id, payment_method_id, purchased_on, created_by_member_id)
-  values (gen_random_uuid(), '20000000-0000-0000-0000-000000000000', 'da000000-0000-0000-0000-000000000000', current_date,
+  values (gen_random_uuid(), '20000000-0000-0000-0000-000000000000', 'da000000-0000-0000-0000-000000000000', private.household_today('20000000-0000-0000-0000-000000000000'),
           '2f000000-0000-0000-0000-000000000000')$$, '42501', null, 'no crea compras en otro hogar');
 
 -- Fecha sin futuro, con la zona del hogar

@@ -111,7 +111,12 @@ async function refreshPending(tx: Tx, input: In<'saveRecurring'>, sameDates: boo
     const expectedOn = sameDates ? o.expectedOn : occurrenceDate(input.dateRule, { seq: 0, startsOn: o.startsOn, endsOn: o.endsOn });
     const outside = expectedOn < input.startsOn || (input.endsOn != null && expectedOn > input.endsOn);
     if (outside) await tx`update public.recurring_occurrences set status = 'skipped' where id = ${o.id}`;
-    else await tx`update public.recurring_occurrences set expected_on = ${expectedOn}, estimated_minor = ${input.estimated} where id = ${o.id}`;
+    else {
+      await tx`
+        update public.recurring_occurrences set expected_on = ${expectedOn}, estimated_minor = ${input.estimated},
+               currency_code = (select r.currency_code from public.recurring_expenses r where r.id = ${input.id})
+         where id = ${o.id}`;
+    }
   }
 }
 

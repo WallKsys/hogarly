@@ -337,14 +337,14 @@ isOneToOne: false
                   ]
                 },"recurring_occurrences": {
                   Row: {
-                    "cycle_id": string,"estimated_minor": number,"expected_on": string,"household_id": string,"id": string,"recurring_id": string,"status": Database["public"]['Enums']["occurrence_status"],"transaction_id": string | null
+                    "currency_code": string,"cycle_id": string,"estimated_minor": number,"expected_on": string,"household_id": string,"id": string,"recurring_id": string,"status": Database["public"]['Enums']["occurrence_status"],"transaction_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "cycle_id": string,"estimated_minor": number,"expected_on": string,"household_id": string,"id"?: string,"recurring_id": string,"status"?: Database["public"]['Enums']["occurrence_status"],"transaction_id"?: string | null
+                    "currency_code": string,"cycle_id": string,"estimated_minor": number,"expected_on": string,"household_id": string,"id"?: string,"recurring_id": string,"status"?: Database["public"]['Enums']["occurrence_status"],"transaction_id"?: string | null
                   }
                   Update: {
-                    "cycle_id"?: string,"estimated_minor"?: number,"expected_on"?: string,"household_id"?: string,"id"?: string,"recurring_id"?: string,"status"?: Database["public"]['Enums']["occurrence_status"],"transaction_id"?: string | null
+                    "currency_code"?: string,"cycle_id"?: string,"estimated_minor"?: number,"expected_on"?: string,"household_id"?: string,"id"?: string,"recurring_id"?: string,"status"?: Database["public"]['Enums']["occurrence_status"],"transaction_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -576,7 +576,15 @@ isOneToOne: false
                 }
           }
           Views: {
-            [_ in never]: never
+            "household_currencies": {
+                  Row: {
+                    "currency_code": string | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
+                  ]
+                }
           }
           Functions: {
             "balance_breakdown":

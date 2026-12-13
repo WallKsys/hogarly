@@ -29,3 +29,8 @@ export function byCurrency<T extends { currencyCode: string }>(items: readonly T
     .sort(([a], [b]) => (a === first ? -1 : b === first ? 1 : a < b ? -1 : 1))
     .map(([currencyCode, grouped]) => ({ currencyCode, items: grouped }));
 }
+
+/** Las monedas admitidas, por código. */
+export function currencyCodes(): string[] {
+  return [...EXPONENTS.keys()].sort();
+}

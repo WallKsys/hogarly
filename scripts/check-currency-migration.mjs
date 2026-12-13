@@ -34,11 +34,11 @@ async function seed(sql) {
     delete from public.transactions where visibility = 'private';
     update public.household_members set visibility = 'open' where household_id = '10000000-0000-0000-0000-000000000000';
     insert into public.settlement_payments (household_id, from_member_id, to_member_id, amount_minor, paid_on, created_by_member_id)
-    values ('10000000-0000-0000-0000-000000000000', '${member('1b')}', '${member('1a')}', 100, current_date, '${member('1b')}');
+    values ('10000000-0000-0000-0000-000000000000', '${member('1b')}', '${member('1a')}', 100, private.household_today('10000000-0000-0000-0000-000000000000'), '${member('1b')}');
     insert into public.recurring_expenses (id, household_id, concept, category_id, payment_method_id, paid_by_member_id, estimated_minor,
       date_rule, scope, visibility, starts_on, created_by_member_id)
     values (gen_random_uuid(), '10000000-0000-0000-0000-000000000000', 'Alquiler', 'ca000000-0000-0000-0000-000000000000',
-      'da000000-0000-0000-0000-000000000000', '${member('1a')}', 500, '{"kind":"day_of_month","day":5}', 'common', 'open', current_date, '${member('1a')}');
+      'da000000-0000-0000-0000-000000000000', '${member('1a')}', 500, '{"kind":"day_of_month","day":5}', 'common', 'open', private.household_today('10000000-0000-0000-0000-000000000000'), '${member('1a')}');
     insert into public.budget_configs (household_id, amount_minor) values ('10000000-0000-0000-0000-000000000000', 100000);
   `);
 }

@@ -84,7 +84,7 @@ test('3. Roommates: el privado no se ve ni se deduce, y un pago pendiente no des
   const hh = await look(5, async (tx) => (await tx`select id from public.households`)[0]!.id as string);
   const [{ id: paymentId }] = await asOwner((tx) => tx`
     insert into public.settlement_payments (household_id, from_member_id, to_member_id, amount_minor, paid_on, created_by_member_id)
-    values (${hh}, ${m6}, ${m5}, 1000, current_date, ${m6}) returning id`) as unknown as [{ id: string }];
+    values (${hh}, ${m6}, ${m5}, 1000, private.household_today(${hh}), ${m6}) returning id`) as unknown as [{ id: string }];
   expect(await balances(6)).toEqual({ [m5]: 1000, [m7]: -2000 });  // pendiente: no descuenta
   expect((await lines(6, m6, m5)).filter((r) => r.status === 'pending')).toEqual([{ kind: 'payment', amount: -1000, status: 'pending', concept: null }]);
 

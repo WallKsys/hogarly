@@ -37,7 +37,7 @@ const internet: Recurring = {
   autoConfirm: true, visibility: 'private', scope: 'partial',
 };
 const pending = (over: Partial<Occurrence> = {}): Occurrence => ({
-  id: 'o1', recurringId: 'r1', cycleId: 'cy1', expectedOn: '2026-12-10', estimatedMinor: 100000, status: 'pending', transactionId: null, ...over,
+  id: 'o1', recurringId: 'r1', cycleId: 'cy1', expectedOn: '2026-12-10', estimatedMinor: 100000, status: 'pending', transactionId: null, currencyCode: 'ARS', ...over,
 });
 
 const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
@@ -91,9 +91,20 @@ describe('Fijos: para confirmar', () => {
 
   test('cada fijo y su pendiente dicen su moneda', async () => {
     jest.mocked(fetchRecurring).mockResolvedValue([{ ...alquiler, currencyCode: 'USD' }]);
+    jest.mocked(fetchOccurrences).mockResolvedValue([pending({ currencyCode: 'USD' })]);
+    jest.mocked(fetchPendingOccurrences).mockResolvedValue([pending({ currencyCode: 'USD' })]);
     await openFijos();
     expect((await screen.findAllByText('USD 1.000,00')).length).toBeGreaterThan(1);
     expect(screen.queryByText(/ARS/)).toBeNull();
+  });
+
+  test('lo confirmado sigue en su moneda aunque el fijo haya cambiado', async () => {
+    jest.mocked(fetchRecurring).mockResolvedValue([{ ...alquiler, currencyCode: 'USD', estimatedMinor: 5000 }]);
+    jest.mocked(fetchOccurrences).mockResolvedValue([pending({ status: 'confirmed', transactionId: 't1' })]);
+    jest.mocked(fetchPendingOccurrences).mockResolvedValue([]);
+    await openFijos();
+    expect(await screen.findByText('ARS 1.000,00')).toBeTruthy();
+    expect(screen.getByText('USD 50,00')).toBeTruthy();
   });
 
   test('cada pendiente trae su importe aparte y sus acciones', async () => {

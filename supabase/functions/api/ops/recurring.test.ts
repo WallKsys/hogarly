@@ -564,4 +564,20 @@ describe('monedas', () => {
       .toMatchObject({ key: 'bad_input' });
     expect(await asOwner(async (tx) => (await tx`select count(*)::int as n from public.transactions`)[0]!.n)).toBe(0);
   });
+
+  test('cambiar la moneda del fijo alcanza a lo pendiente y no a lo confirmado ni a lo salteado', async () => {
+    const currencies = async (tx: Tx, id: string) =>
+      (await tx`select status::text as status, currency_code::text as currency from public.recurring_occurrences where recurring_id = ${id}`)
+        .map((r) => `${r.status} ${r.currency}`);
+    const got = await as(ANA, async (ctx) => {
+      const done = await save(ctx, { currencyCode: 'USD', ...hoy });
+      await run(ctx, 'confirmOccurrence', { occurrenceId: await occurrenceOf(ctx.tx, done.recurringId) });
+      const skipped = await save(ctx, { currencyCode: 'USD', ...hoy });
+      await run(ctx, 'skipOccurrence', { occurrenceId: await occurrenceOf(ctx.tx, skipped.recurringId) });
+      const pending = await save(ctx, { currencyCode: 'USD', ...hoy });
+      for (const fijo of [done, skipped, pending]) await edit(ctx, fijo, { currencyCode: 'BRL', ...hoy });
+      return [await currencies(ctx.tx, done.recurringId), await currencies(ctx.tx, skipped.recurringId), await currencies(ctx.tx, pending.recurringId)];
+    });
+    expect(got).toEqual([['confirmed USD'], ['skipped USD'], ['pending BRL']]);
+  });
 });

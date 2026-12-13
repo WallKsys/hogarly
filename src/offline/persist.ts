@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Query } from '@tanstack/react-query';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 
-export const PERSISTED_KEYS = ['my-household', 'members', 'payment-methods', 'categories', 'category-usage', 'household-info', 'balances', 'settlement'] as const;
+export const PERSISTED_KEYS = ['my-household', 'members', 'payment-methods', 'categories', 'category-usage', 'household-info', 'used-currencies', 'balances', 'settlement'] as const;
 export const CACHE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 /** Si cambia la forma de lo guardado, se sube y lo viejo se ignora. */
 export const CACHE_VERSION = 'v2';

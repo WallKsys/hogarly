@@ -332,9 +332,17 @@ export const es = {
     signOut: 'Cerrar sesión',
     signOutFailed: 'No pudimos cerrar la sesión. Probá de nuevo.',
   },
+  currency: {
+    label: 'Moneda',
+    search: 'Buscar por código o nombre',
+    noMatch: 'No hay ninguna moneda así.',
+    confirm: 'Cambiar la moneda',
+    crossed: (old: string, next: string) => `Si ya se habían saldado en ${old}, va a quedar un saldo a favor en ${old} y una deuda en ${next}.`,
+  },
   settings: {
     account: 'Tu cuenta',
     household: 'El hogar',
+    currency: 'Moneda predeterminada',
     versionOnly: (version: string) => `Versión ${version}`,
     versionApk: (version: string, when: string) => `Versión ${version} · instalada con el APK del ${when}`,
     versionUpdate: (version: string, when: string) => `Versión ${version} · actualizada el ${when}`,

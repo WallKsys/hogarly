@@ -49,10 +49,10 @@ test('fetchRecurring arma cada fijo con nombres, partes y versión', async () =>
 
 test('fetchOccurrences pide las del período, por fecha esperada', async () => {
   const made = serve({ recurring_occurrences: { data: [{
-    id: 'o1', recurring_id: 'r1', cycle_id: 'cy1', expected_on: '2026-12-10', estimated_minor: 100000, status: 'pending', transaction_id: null,
+    id: 'o1', recurring_id: 'r1', cycle_id: 'cy1', expected_on: '2026-12-10', estimated_minor: 100000, status: 'pending', transaction_id: null, currency_code: 'USD',
   }], error: null } });
   expect(await fetchOccurrences('cy1')).toEqual([{
-    id: 'o1', recurringId: 'r1', cycleId: 'cy1', expectedOn: '2026-12-10', estimatedMinor: 100000, status: 'pending', transactionId: null,
+    id: 'o1', recurringId: 'r1', cycleId: 'cy1', expectedOn: '2026-12-10', estimatedMinor: 100000, status: 'pending', transactionId: null, currencyCode: 'USD',
   }]);
   expect(made.recurring_occurrences!.calls).toEqual(expect.arrayContaining([['eq', ['cycle_id', 'cy1']], ['order', ['expected_on', { ascending: true }]]]));
 });
@@ -71,10 +71,10 @@ test('las llamadas van a su operación', async () => {
 });
 
 test('fetchOccurrence devuelve esa ocurrencia o null', async () => {
-  const one = { id: 'o1', recurring_id: 'r1', cycle_id: 'cy1', expected_on: '2026-12-10', estimated_minor: 100000, status: 'confirmed', transaction_id: 't1' };
+  const one = { id: 'o1', recurring_id: 'r1', cycle_id: 'cy1', expected_on: '2026-12-10', estimated_minor: 100000, status: 'confirmed', transaction_id: 't1', currency_code: 'ARS' };
   const made = serve({ recurring_occurrences: { data: [one], error: null } });
   expect(await fetchOccurrence('o1')).toEqual({
-    id: 'o1', recurringId: 'r1', cycleId: 'cy1', expectedOn: '2026-12-10', estimatedMinor: 100000, status: 'confirmed', transactionId: 't1',
+    id: 'o1', recurringId: 'r1', cycleId: 'cy1', expectedOn: '2026-12-10', estimatedMinor: 100000, status: 'confirmed', transactionId: 't1', currencyCode: 'ARS',
   });
   expect(made.recurring_occurrences!.calls).toEqual(expect.arrayContaining([['eq', ['id', 'o1']]]));
   serve({ recurring_occurrences: { data: [], error: null } });

@@ -192,7 +192,7 @@ describe('createPurchase: reenvío y fecha', () => {
     const id = crypto.randomUUID();
     await asOwner(async (tx) => {
       await tx`insert into public.purchases (id, household_id, payment_method_id, purchased_on, created_by_member_id)
-               values (${id}, '20000000-0000-0000-0000-000000000000', ${AJENO}, current_date, '2f000000-0000-0000-0000-000000000000')`;
+               values (${id}, '20000000-0000-0000-0000-000000000000', ${AJENO}, private.household_today('20000000-0000-0000-0000-000000000000'), '2f000000-0000-0000-0000-000000000000')`;
     });
     await as(ANA, async (ctx) => expect(await failure(create(ctx, { id }))).toEqual({ key: 'already_exists' }));
   });
@@ -731,7 +731,7 @@ describe('createRefund: vinculado', () => {
     const other = crypto.randomUUID();
     await asOwner(async (tx) => {
       await tx`insert into public.purchases (id, household_id, payment_method_id, purchased_on, created_by_member_id)
-               values (${other}, '20000000-0000-0000-0000-000000000000', ${AJENO}, current_date, '2f000000-0000-0000-0000-000000000000')`;
+               values (${other}, '20000000-0000-0000-0000-000000000000', ${AJENO}, private.household_today('20000000-0000-0000-0000-000000000000'), '2f000000-0000-0000-0000-000000000000')`;
     });
     await as(ANA, async (ctx) => {
       const back = await refund(ctx, looseRefund());
@@ -878,16 +878,16 @@ describe('monedas', () => {
       categoryId: COMIDA, split: { scope: 'common' }, currencyCode: 'XYZ' })))).toMatchObject({ key: 'bad_input' });
   });
 
-  test('el reintegro vinculado toma la moneda de la compra y no admite otra; el suelto elige', async () => {
+  test('el reintegro vinculado toma la moneda de la compra; si se escribió en otra es stale; el suelto elige', async () => {
     const got = await as(ANA, async (ctx) => {
       const original = await create(ctx, { currencyCode: 'USD' });
-      const own = await linked(ctx, original);
+      const own = await linked(ctx, original, { currencyCode: 'USD' });
       const loose = await run(ctx, 'createRefund', { id: crypto.randomUUID(), purchasedOn: TODAY, methodId: CASH, amount: 100,
         categoryId: COMIDA, split: { scope: 'common' }, currencyCode: 'BRL' }) as Created;
       return [await currencies(ctx.tx, own.purchaseId), await currencies(ctx.tx, loose.purchaseId)];
     });
     expect(got).toEqual([['USD', 'USD'], ['BRL', 'BRL']]);
-    expect(await failure(as(ANA, async (ctx) => linked(ctx, await create(ctx), { currencyCode: 'USD' })))).toMatchObject({ key: 'bad_input' });
+    expect(await failure(as(ANA, async (ctx) => linked(ctx, await create(ctx), { currencyCode: 'USD' })))).toEqual({ key: 'stale' });
   });
 
   test('cambiar moneda y monto con alcance "todas" cambia todas las cuotas y los saldos', async () => {

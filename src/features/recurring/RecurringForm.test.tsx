@@ -126,6 +126,39 @@ describe('la fecha de un fijo', () => {
   });
 });
 
+describe('la moneda del fijo', () => {
+  const pickCurrency = async (option: string) => {
+    await fireEvent.press(await screen.findByRole('button', { name: /^Moneda: / }));
+    await choose(option);
+  };
+  const DOLLAR = 'USD · Dólar estadounidense';
+
+  test('uno nuevo manda la que se ve, y se puede elegir otra', async () => {
+    await renderScreen(Nuevo);
+    await type(es.recurring.name, 'Alquiler');
+    await type(es.recurring.estimated, '10');
+    await pickCurrency(DOLLAR);
+    expect(screen.getByLabelText(es.recurring.estimated).props.value).toBe('10');
+    await press(es.recurring.save);
+    await waitFor(() => expect(saveRecurring).toHaveBeenCalled());
+    expect(sent()).toMatchObject({ currencyCode: 'USD', estimated: 1000 });
+  });
+
+  test('al editar, cambiarla vacía el estimado y volver lo repone', async () => {
+    await renderScreen(Nuevo, { 'fijo/[id]': Detalle }, '/fijo/r1');
+    await press(es.recurring.edit);
+    expect(await screen.findByDisplayValue('1.000,00')).toBeTruthy();
+    await pickCurrency(DOLLAR);
+    expect(screen.getByLabelText(es.recurring.estimated).props.value).toBe('');
+    expect(screen.getByRole('button', { name: es.recurring.save })).toBeDisabled();
+    await pickCurrency('ARS · Peso argentino');
+    expect(screen.getByDisplayValue('1.000,00')).toBeTruthy();
+    await press(es.recurring.save);
+    await waitFor(() => expect(saveRecurring).toHaveBeenCalled());
+    expect(sent()).toMatchObject({ currencyCode: 'ARS', estimated: 100000 });
+  });
+});
+
 describe('el detalle: editar y terminar', () => {
   const open = () => renderScreen(Nuevo, { 'fijo/[id]': Detalle }, '/fijo/r1');
 

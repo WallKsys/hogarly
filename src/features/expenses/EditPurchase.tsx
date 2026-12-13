@@ -8,6 +8,7 @@ import { updatePurchase, type Expense } from '@/features/expenses/api';
 import { scopeChoices, type EditScope } from '@/features/expenses/scopes';
 import { SplitSheetRow } from '@/features/expenses/SplitChoice';
 import { categoriesKey, fetchCategories } from '@/features/household/categories';
+import { CurrencyAmountField } from '@/features/household/CurrencyAmountField';
 import { useCategoryUsage } from '@/features/household/categoryUsage';
 import type { Household } from '@/features/members/api';
 import { useMembers } from '@/features/members/useMembers';
@@ -15,7 +16,7 @@ import { useSession } from '@/features/auth/SessionProvider';
 import { es } from '@/i18n/es';
 import { ApiError, errorText } from '@/lib/api';
 import { CategoryGrid } from '@/ui/CategoryGrid';
-import { AmountField, Button, Chips, ErrorText, Field, Help, LinkButton } from '@/ui/controls';
+import { Button, Chips, ErrorText, Field, Help, LinkButton } from '@/ui/controls';
 import { rowValue, type SplitRow } from '@/ui/SplitEditor';
 import { useOpenedVersion } from '@/ui/useOpenedVersion';
 import { useSave } from '@/ui/useSave';
@@ -30,11 +31,13 @@ const scopeLabel: Record<EditScope, string> = { this: es.expenses.scopeThis, fol
 
 /**
  * Cambia concepto, categoría, monto o reparto de las cuotas que alcanza el alcance elegido. Manda solo
- * lo que cambió. Lo escrito no se pisa si alguien más lo cambia mientras tanto: avisa.
+ * lo que cambió. Lo escrito no se pisa si alguien más lo cambia mientras tanto: avisa. Salvo el monto cuando
+ * cambian la moneda: ese número era de la anterior.
  */
-export function EditPurchase({ expenses, selected, household, onClose }: {
+export function EditPurchase({ expenses, selected, hasRefunds, household, onClose }: {
   expenses: Expense[];
   selected: Expense;
+  hasRefunds: boolean;
   household: Household;
   onClose: () => void;
 }) {
@@ -46,11 +49,18 @@ export function EditPurchase({ expenses, selected, household, onClose }: {
   const choices = scopeChoices(selected.installmentNumber, selected.installmentCount);
   const [scope, setScope] = useState<EditScope>(choices[0]!);
   // Un reintegro se guarda negativo, pero se escribe (y se manda) en positivo.
-  const exponent = currencyExponent(selected.currencyCode) ?? 2;
-  const initialAmount = formatAmount(Math.abs(selected.amountMinor), exponent);
+  const initialAmount = formatAmount(Math.abs(selected.amountMinor), currencyExponent(selected.currencyCode) ?? 2);
   const [concept, setConcept] = useState(selected.concept ?? '');
   const [categoryId, setCategoryId] = useState(selected.categoryId);
   const [amountText, setAmountText] = useState(initialAmount);
+  const [currency, setCurrency] = useState(selected.currencyCode);
+  const [savedCurrency, setSavedCurrency] = useState(selected.currencyCode);
+  if (savedCurrency !== selected.currencyCode) {
+    setSavedCurrency(selected.currencyCode);
+    setCurrency(selected.currencyCode);
+    setAmountText(initialAmount);
+  }
+  const [confirming, setConfirming] = useState(false);
   const [kind, setKind] = useState<'total' | 'perInstallment'>('perInstallment');
   // `null`: no se tocó, y el reparto queda como estaba.
   const [splitScope, setSplitScope] = useState<Scope | null>(null);
@@ -65,9 +75,19 @@ export function EditPurchase({ expenses, selected, household, onClose }: {
   const persons = household.members.filter((m) => m.kind === 'person');
   // Un reintegro vinculado copia categoría y reparto de su compra.
   const copied = selected.refundOfId !== null;
-  const reached = scope === 'this' ? 1 : scope === 'following' ? expenses.filter((e) => e.installmentNumber >= selected.installmentNumber).length : expenses.length;
-  const amountChanged = amountText !== initialAmount;
-  const amountMinor = parseAmount(amountText, exponent);
+  const reachedBy = (next: EditScope) => next === 'this' ? 1
+    : next === 'following' ? expenses.filter((e) => e.installmentNumber >= selected.installmentNumber).length : expenses.length;
+  const reached = reachedBy(scope);
+  const otherCurrency = currency !== selected.currencyCode;
+  // Por qué la moneda no se puede cambiar; un reintegro vinculado, además, usa la de su compra.
+  const locked = copied ? undefined
+    : hasRefunds ? es.errors.reasons.currency_has_refunds
+    : reached < expenses.length ? es.errors.reasons.currency_whole_purchase : undefined;
+  // En otra moneda se manda siempre el monto, aunque el número coincida.
+  const amountChanged = otherCurrency || amountText !== initialAmount;
+  const amountMinor = parseAmount(amountText, currencyExponent(currency) ?? 2);
+  // Compartido: otro puede haber saldado ya su parte en la moneda anterior.
+  const shared = expenses.some((e) => e.shares.some((s) => s.memberId !== e.paidById && s.amountMinor !== 0));
   const rows: SplitRow[] = persons.map((p) => ({
     id: p.id, label: p.name, participates: rowStates[p.id]?.participates ?? true, percentText: rowStates[p.id]?.percentText ?? '',
   }));
@@ -78,6 +98,7 @@ export function EditPurchase({ expenses, selected, household, onClose }: {
   const changes: Input<'updatePurchase'>['changes'] = {
     ...((selected.concept ?? '') !== concept.trim() && { concept: concept.trim() || null }),
     ...(!copied && categoryId !== selected.categoryId && { categoryId }),
+    ...(otherCurrency && { currencyCode: currency }),
     ...(amountChanged && amountMinor !== null && { amount: { kind: reached > 1 ? kind : 'total', minor: amountMinor } }),
     ...(splitScope !== null && splitOk && {
       split: splitScope === 'common' ? { scope: splitScope }
@@ -86,19 +107,38 @@ export function EditPurchase({ expenses, selected, household, onClose }: {
     }),
   };
   const fits = !amountChanged || amountMinor === null || amountFits({ kind: reached > 1 ? kind : 'total', minor: amountMinor }, reached);
-  const valid = Object.keys(changes).length > 0 && (!amountChanged || amountMinor !== null) && fits && (splitScope === null || splitOk);
+  const valid = Object.keys(changes).length > 0 && (!amountChanged || amountMinor !== null) && fits && (splitScope === null || splitOk)
+    && !(otherCurrency && locked !== undefined);
   const stale = save.error instanceof ApiError && save.error.key === 'stale';
+
+  function changeCurrency(code: string) {
+    if (code === currency) return;
+    setAmountText(code === selected.currencyCode ? initialAmount : '');
+    setCurrency(code);
+    setConfirming(false);
+  }
+  function changeScope(next: EditScope) {
+    // Solo en todas las cuotas a la vez: al achicar el alcance se deshace.
+    if (reachedBy(next) < expenses.length) changeCurrency(selected.currencyCode);
+    setScope(next);
+  }
+  const submit = () => save.mutate({
+    purchaseId: selected.purchaseId, version: selected.version, scope, installmentNumber: selected.installmentNumber, changes,
+  });
 
   return (
     <>
       {(opened.changed || stale) && <Help>{es.expenses.changedWhileEditing}</Help>}
       <Help>{es.expenses.editHelp}</Help>
       {choices.length > 1 && (
-        <Chips label={es.expenses.scope} options={choices.map((value) => ({ value, label: scopeLabel[value] }))} value={scope} onChange={setScope} />
+        <Chips label={es.expenses.scope} options={choices.map((value) => ({ value, label: scopeLabel[value] }))} value={scope} onChange={changeScope} />
       )}
-      <AmountField
-        label={es.expenses.amount} value={amountText} onChangeText={setAmountText} currency={selected.currencyCode}
-        error={amountMinor === null ? es.expenses.amountInvalid : undefined}
+      <CurrencyAmountField
+        label={es.expenses.amount} value={amountText} onChangeText={setAmountText} currency={currency}
+        // Aunque se trabe (llegó un reintegro), con otra elegida hay que poder volver.
+        {...(!copied && (locked === undefined || otherCurrency) && { onCurrency: changeCurrency })}
+        {...(locked !== undefined && { locked })}
+        error={amountText !== '' && amountMinor === null ? es.expenses.amountInvalid : undefined}
       />
       <Field label={es.expenses.concept} value={concept} onChangeText={setConcept} maxLength={120} />
       {categories.data && usage && !copied && (
@@ -116,13 +156,21 @@ export function EditPurchase({ expenses, selected, household, onClose }: {
         />
       )}
       <ErrorText>{stale ? undefined : errorText(save.error)}</ErrorText>
-      <Button
-        label={es.expenses.save} disabled={!valid || save.isPending}
-        onPress={() => save.mutate({
-          purchaseId: selected.purchaseId, version: selected.version, scope, installmentNumber: selected.installmentNumber, changes,
-        })}
-      />
-      <LinkButton label={es.expenses.cancel} onPress={onClose} />
+      {confirming && otherCurrency ? (
+        <>
+          <Help>{es.currency.crossed(selected.currencyCode, currency)}</Help>
+          <Button label={es.currency.confirm} disabled={!valid || save.isPending} onPress={submit} />
+          <LinkButton label={es.expenses.cancel} onPress={() => setConfirming(false)} />
+        </>
+      ) : (
+        <>
+          <Button
+            label={es.expenses.save} disabled={!valid || save.isPending}
+            onPress={() => (otherCurrency && shared ? setConfirming(true) : submit())}
+          />
+          <LinkButton label={es.expenses.cancel} onPress={onClose} />
+        </>
+      )}
     </>
   );
 }
