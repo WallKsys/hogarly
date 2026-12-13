@@ -353,39 +353,33 @@ export function PeriodCardHeader({ title, total }: { title: string; total: strin
 }
 
 export function TransferPairRow({
-  recipient, amount, percent, ratio, expanded, onToggle, periods,
+  recipient, amount, notes, expanded, onToggle, periods,
 }: {
   recipient: string;
   amount: string;
-  percent: string;
-  ratio: number;
+  notes: string[];
   expanded: boolean;
   onToggle: () => void;
-  periods: { key: string; label: string; amount: string; percent: string }[];
+  periods: { key: string; label: string; detail: string }[];
 }) {
   const styles = useStyles();
   const { colors } = useTheme();
-  const pct = Math.max(ratio > 0 ? 4 : 0, Math.round(Math.min(1, ratio) * 100));
   return (
     <View style={styles.transferWrap}>
       <Pressable accessibilityRole="button" onPress={onToggle} style={({ pressed }) => [styles.transferMain, pressed && styles.pressed]}>
         <View style={styles.alertHeader}>
           <Text style={styles.rowLabel} numberOfLines={1}>→ {recipient}</Text>
-          <Text style={styles.rowPct}>{percent}</Text>
           <Text style={styles.rowAmt}>{amount}</Text>
           <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
         </View>
-        <View style={styles.alertTrackSingle}>
-          {pct > 0 && <View style={[styles.alertBarMain, { width: `${pct}%`, backgroundColor: colors.accent }]} />}
-        </View>
+        {notes.map((note) => <Text key={note} style={styles.transferNote}>{note}</Text>)}
       </Pressable>
       {expanded && (
         <View style={styles.transferDetail}>
           {periods.map((p) => (
             <View key={p.key} style={styles.transferPeriodRow}>
               <Text style={styles.transferPeriodLabel}>{p.label}</Text>
-              <Text style={styles.rowPct}>{p.percent}</Text>
-              <Text style={styles.transferPeriodAmt}>{p.amount}</Text>
+              <Text style={styles.transferPeriodAmt}>{p.detail}</Text>
             </View>
           ))}
         </View>
@@ -478,7 +472,8 @@ const useStyles = makeStyles((c) => ({
   transferWrap: { paddingVertical: 4 },
   transferMain: { gap: 6, paddingVertical: 4 },
   transferDetail: { marginTop: 6, paddingLeft: 12, borderLeftWidth: 2, borderLeftColor: c.line, gap: 6 },
-  transferPeriodRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  transferPeriodLabel: { flex: 1, fontSize: 13, color: c.muted },
+  transferNote: { fontSize: 13, color: c.muted, fontVariant: ['tabular-nums'] },
+  transferPeriodRow: { gap: 2 },
+  transferPeriodLabel: { fontSize: 13, color: c.muted },
   transferPeriodAmt: { fontSize: 13, fontWeight: '700', color: c.text, fontVariant: ['tabular-nums'] },
 }));

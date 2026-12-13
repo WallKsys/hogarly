@@ -118,22 +118,6 @@ export type CategoryComparison = {
   single: SingleCategoryPeriod[];
 };
 
-export type PeriodTransferItem = {
-  fromId: string;
-  toId: string;
-  amountMinor: number;
-  percentOfPeriod: number;
-  ratio: number;
-};
-
-export type PeriodTransfers = {
-  cycleId: string;
-  startsOn: string;
-  endsOn: string;
-  totalMovedMinor: number;
-  transfers: PeriodTransferItem[];
-};
-
 export type CategoryAlertItem = {
   categoryId: string;
   categoryName: string;
@@ -154,32 +138,6 @@ export type PeriodAxisLabel = {
   yearLabel: string | null;
   yearChange: boolean;
   year: string;
-};
-
-export type PersonTransferRecipient = {
-  toId: string;
-  toName: string;
-  totalMinor: number;
-  percentOfAll: number;
-  ratio: number;
-  /** Desglose período a período, del más reciente al más viejo. */
-  byPeriod: { cycleId: string; startsOn: string; endsOn: string; amountMinor: number; percentOfPair: number }[];
-};
-
-export type PersonTransfersGroup = {
-  fromId: string;
-  fromName: string;
-  isMe: boolean;
-  totalMinor: number;
-  recipients: PersonTransferRecipient[];
-};
-
-export type TransferSummaryItem = {
-  fromId: string;
-  toId: string;
-  amountMinor: number;
-  percentOfTotal: number;
-  ratio: number;
 };
 
 /** Cuánto cuenta un gasto en el modo elegido (los reintegros restan). */
@@ -405,16 +363,41 @@ export function categoryComparison(
   return { categories, stacked, legend, single };
 }
 
+export type PairPeriod = {
+  cycleId: string;
+  startsOn: string;
+  endsOn: string;
+  /** Lo que generaron los gastos del período; negativo si ese período quedó a favor de quien paga. */
+  chargedMinor: number;
+  /** Lo que de eso todavía se debe. */
+  dueMinor: number;
+};
+
+export type PairAccount = {
+  fromId: string;
+  toId: string;
+  /** Lo que se debe hoy, igual que en Saldos. */
+  dueMinor: number;
+  chargedMinor: number;
+  settledMinor: number;
+  /** Parte de `dueMinor` que no sale de los períodos elegidos. */
+  outsideMinor: number;
+  /** De más viejo a más nuevo; solo los períodos con movimiento entre los dos. */
+  periods: PairPeriod[];
+};
+
 /**
- * Cuánto le tocaba pasar a cada quien a otro por período, según los gastos y de a pares (no mira los
- * pagos). Con `onlyMemberId`, solo sus pares: en un hogar con algo privado, los demás no se ven enteros.
+ * Las cuentas de a pares. `balances` es lo que se debe hoy (de la base, como Saldos) y manda sobre
+ * el total. Lo que falta se reparte desde el período más nuevo: así lo pagado, y lo que va para el
+ * otro lado, cubre primero lo más viejo. `started` son los períodos ya empezados, en orden, desde el
+ * primero elegido hasta hoy; `windowIds`, los que se muestran.
  */
-export function transfersByPeriod(
-  cycles: AnalysisCycle[], expenses: AnalysisExpense[], currencyCode: string, onlyMemberId: string | null = null,
-): PeriodTransfers[] {
+export function pairAccounts(
+  started: AnalysisCycle[], windowIds: ReadonlySet<string>, expenses: AnalysisExpense[], balances: readonly Debt[],
+  onlyMemberId: string | null = null,
+): PairAccount[] {
   const debtsByCycle = new Map<string, Debt[]>();
   for (const e of expenses) {
-    if (e.currencyCode !== currencyCode) continue;
     let list = debtsByCycle.get(e.cycleId);
     if (!list) debtsByCycle.set(e.cycleId, (list = []));
     for (const s of e.shares) {
@@ -423,18 +406,56 @@ export function transfersByPeriod(
       }
     }
   }
-  return cycles.map((c) => {
-    const raw = pairTransfers(debtsByCycle.get(c.id) ?? [])
-      .filter((t) => onlyMemberId === null || t.fromId === onlyMemberId || t.toId === onlyMemberId);
-    const totalMovedMinor = raw.reduce((sum, t) => sum + t.amountMinor, 0);
-    const maxAmt = Math.max(0, ...raw.map((t) => t.amountMinor));
-    const transfers: PeriodTransferItem[] = raw.map((t) => ({
-      ...t,
-      percentOfPeriod: totalMovedMinor > 0 ? Math.round((t.amountMinor / totalMovedMinor) * 100) : 0,
-      ratio: maxAmt > 0 ? t.amountMinor / maxAmt : 0,
-    }));
-    return { cycleId: c.id, startsOn: c.startsOn, endsOn: c.endsOn, totalMovedMinor, transfers };
-  });
+
+  // Todo en positivo es "a le debe a b", con a < b.
+  const pairs = new Map<string, { a: string; b: string; balance: number; charges: Map<string, number> }>();
+  const pairOf = (fromId: string, toId: string) => {
+    const [a, b] = fromId < toId ? [fromId, toId] : [toId, fromId];
+    let pair = pairs.get(`${a}>${b}`);
+    if (!pair) pairs.set(`${a}>${b}`, (pair = { a, b, balance: 0, charges: new Map() }));
+    return { pair, sign: fromId === a ? 1 : -1 };
+  };
+  for (const c of started) {
+    for (const t of pairTransfers(debtsByCycle.get(c.id) ?? [])) {
+      const { pair, sign } = pairOf(t.fromId, t.toId);
+      pair.charges.set(c.id, sign * t.amountMinor);
+    }
+  }
+  for (const d of balances) {
+    const { pair, sign } = pairOf(d.debtorId, d.creditorId);
+    pair.balance += sign * d.owedMinor;
+  }
+
+  const accounts: PairAccount[] = [];
+  for (const { a, b, balance, charges } of pairs.values()) {
+    if (onlyMemberId !== null && a !== onlyMemberId && b !== onlyMemberId) continue;
+    const windowSum = started.reduce((sum, c) => sum + (windowIds.has(c.id) ? charges.get(c.id) ?? 0 : 0), 0);
+    const sign = (balance !== 0 ? balance : windowSum) < 0 ? -1 : 1;
+    const dueMinor = Math.abs(balance);
+    let left = dueMinor;
+    let outsideMinor = 0;
+    const periods: PairPeriod[] = [];
+    for (const c of [...started].reverse()) {
+      const chargedMinor = sign * (charges.get(c.id) ?? 0);
+      const take = Math.min(Math.max(chargedMinor, 0), left);
+      left -= take;
+      if (!windowIds.has(c.id)) outsideMinor += take;
+      else if (chargedMinor !== 0) periods.unshift({ cycleId: c.id, startsOn: c.startsOn, endsOn: c.endsOn, chargedMinor, dueMinor: take });
+    }
+    outsideMinor += left;
+    if (periods.length === 0 && dueMinor === 0) continue;
+    const chargedMinor = periods.reduce((sum, p) => sum + p.chargedMinor, 0);
+    accounts.push({
+      fromId: sign > 0 ? a : b,
+      toId: sign > 0 ? b : a,
+      dueMinor,
+      chargedMinor,
+      settledMinor: Math.max(0, chargedMinor - (dueMinor - outsideMinor)),
+      outsideMinor,
+      periods,
+    });
+  }
+  return accounts;
 }
 
 /**
@@ -507,27 +528,6 @@ export function categoryAlerts(
   });
 }
 
-/** Acumulado total de transferencias por par en todo el rango seleccionado. */
-export function transfersSummary(periods: PeriodTransfers[]): TransferSummaryItem[] {
-  const byPair = new Map<string, { fromId: string; toId: string; amountMinor: number }>();
-  for (const p of periods) {
-    for (const t of p.transfers) {
-      const key = `${t.fromId}->${t.toId}`;
-      const prev = byPair.get(key);
-      if (prev) prev.amountMinor += t.amountMinor;
-      else byPair.set(key, { fromId: t.fromId, toId: t.toId, amountMinor: t.amountMinor });
-    }
-  }
-  const list = [...byPair.values()].sort((a, b) => b.amountMinor - a.amountMinor);
-  const total = list.reduce((sum, item) => sum + item.amountMinor, 0);
-  const max = list[0]?.amountMinor ?? 0;
-  return list.map((item) => ({
-    ...item,
-    percentOfTotal: total > 0 ? Math.round((item.amountMinor / total) * 100) : 0,
-    ratio: max > 0 ? item.amountMinor / max : 0,
-  }));
-}
-
 const MONTHS_SHORT = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'] as const;
 
 /** Etiquetas cortas para ejes de períodos: mes y, solo en el primero y al cambiar, el año. */
@@ -546,56 +546,13 @@ export function periodAxisLabels(cycles: { startsOn: string }[]): PeriodAxisLabe
   });
 }
 
-/**
- * Agrupa transferencias por persona emisora: primero siempre la persona logueada, luego el resto
- * en orden alfabético. Dentro de cada persona, los destinatarios también van en orden alfabético,
- * con su desglose período a período (del más reciente al más viejo).
- */
-export function transfersByPerson(
-  periods: PeriodTransfers[], myMemberId: string | null, nameOf: (id: string) => string,
-): PersonTransfersGroup[] {
-  const byFrom = new Map<string, Map<string, { totalMinor: number; byPeriod: { cycleId: string; startsOn: string; endsOn: string; amountMinor: number }[] }>>();
-  let grandTotal = 0;
-
-  for (const p of periods) {
-    for (const t of p.transfers) {
-      grandTotal += t.amountMinor;
-      let recMap = byFrom.get(t.fromId);
-      if (!recMap) byFrom.set(t.fromId, (recMap = new Map()));
-      let rec = recMap.get(t.toId);
-      if (!rec) recMap.set(t.toId, (rec = { totalMinor: 0, byPeriod: [] }));
-      rec.totalMinor += t.amountMinor;
-      rec.byPeriod.push({ cycleId: p.cycleId, startsOn: p.startsOn, endsOn: p.endsOn, amountMinor: t.amountMinor });
-    }
-  }
-
-  const byAlpha = (a: string, b: string) => a.localeCompare(b, 'es', { sensitivity: 'base' });
-  const senders = [...byFrom.entries()].map(([fromId, recMap]) => {
-    const fromName = nameOf(fromId);
-    const rawRecs = [...recMap.entries()].map(([toId, data]) => ({
-      toId,
-      toName: nameOf(toId),
-      totalMinor: data.totalMinor,
-      byPeriod: [...data.byPeriod].reverse(),
-    })).sort((a, b) => byAlpha(a.toName, b.toName));
-    const maxRec = Math.max(0, ...rawRecs.map((r) => r.totalMinor));
-    const totalMinor = rawRecs.reduce((s, r) => s + r.totalMinor, 0);
-    const recipients: PersonTransferRecipient[] = rawRecs.map((r) => ({
-      toId: r.toId,
-      toName: r.toName,
-      totalMinor: r.totalMinor,
-      percentOfAll: grandTotal > 0 ? Math.round((r.totalMinor / grandTotal) * 100) : 0,
-      ratio: maxRec > 0 ? r.totalMinor / maxRec : 0,
-      byPeriod: r.byPeriod.map((bp) => ({
-        ...bp,
-        percentOfPair: r.totalMinor > 0 ? Math.round((bp.amountMinor / r.totalMinor) * 100) : 0,
-      })),
-    }));
-    return { fromId, fromName, isMe: fromId === myMemberId, totalMinor, recipients };
-  });
-
-  return senders.sort((a, b) => {
-    if (a.isMe !== b.isMe) return a.isMe ? -1 : 1;
-    return byAlpha(a.fromName, b.fromName);
-  });
+/** Las cuentas agrupadas por quien paga: primero la persona logueada y después por nombre, igual que a quién. */
+export function accountsByPayer(accounts: PairAccount[], myMemberId: string | null, nameOf: (id: string) => string) {
+  const byAlpha = (a: string, b: string) => nameOf(a).localeCompare(nameOf(b), 'es', { sensitivity: 'base' });
+  return [...new Set(accounts.map((a) => a.fromId))]
+    .sort((a, b) => Number(b === myMemberId) - Number(a === myMemberId) || byAlpha(a, b))
+    .map((fromId) => {
+      const recipients = accounts.filter((a) => a.fromId === fromId).sort((a, b) => byAlpha(a.toId, b.toId));
+      return { fromId, dueMinor: recipients.reduce((sum, a) => sum + a.dueMinor, 0), recipients };
+    });
 }

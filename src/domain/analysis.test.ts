@@ -1,6 +1,6 @@
 import {
-  amountForMode, budgetVariance, categoryAlerts, categoryBreakdown, categoryComparison, currenciesForMode,
-  periodAxisLabels, periodTotals, transfersByPeriod, transfersByPerson, transfersSummary,
+  accountsByPayer, amountForMode, budgetVariance, categoryAlerts, categoryBreakdown, categoryComparison, currenciesForMode,
+  pairAccounts, periodAxisLabels, periodTotals,
   type AnalysisCycle, type AnalysisExpense,
 } from '@/domain/analysis';
 
@@ -94,38 +94,62 @@ test('categoryComparison arma barras apiladas y serie por categoría puntual con
   ]);
 });
 
-test('las transferencias son de a pares: no cruzan a terceros, y lo que va y viene entre dos se resta', () => {
-  const only = (debtor: string, creditor: string, amountMinor: number) =>
-    exp({ paidById: creditor, amountMinor, shares: [{ memberId: debtor, amountMinor }] });
-  const chain = [only('ana', 'beto', 10_000), only('beto', 'caro', 10_000)];
-  const pairs = (list: ReturnType<typeof exp>[], mine?: string) => transfersByPeriod(cycles.slice(0, 1), list, 'ARS', mine ?? null)[0]!
-    .transfers.map((t) => [t.fromId, t.toId, t.amountMinor]);
+// Beto le debe a Ana (o al revés, con `payer: 'beto'`) en el período `cycleId`.
+const owes = (cycleId: string, amountMinor: number, payer: 'ana' | 'beto' = 'ana') =>
+  exp({ cycleId, paidById: payer, shares: [{ memberId: payer === 'ana' ? 'beto' : 'ana', amountMinor }] });
+const debt = (owedMinor: number, debtorId = 'beto', creditorId = 'ana') => ({ debtorId, creditorId, owedMinor });
+const all = new Set(['cy1', 'cy2', 'cy3']);
+const account = (
+  expenses: AnalysisExpense[], balances: ReturnType<typeof debt>[], windowIds: ReadonlySet<string> = all, mine: string | null = null,
+) => pairAccounts(cycles, windowIds, expenses, balances, mine);
 
-  expect(pairs(chain)).toEqual([['ana', 'beto', 10_000], ['beto', 'caro', 10_000]]);
-  expect(pairs([only('ana', 'beto', 10_000), only('beto', 'ana', 10_000)])).toEqual([]);
-  expect(pairs([only('ana', 'beto', 3_000), only('beto', 'ana', 10_000)])).toEqual([['beto', 'ana', 7_000]]);
-  // En un hogar con algo privado, cada quien ve solo sus pares.
-  expect(pairs(chain, 'ana')).toEqual([['ana', 'beto', 10_000]]);
-});
-
-test('transfersByPeriod calcula cuánto le tuvo que pasar cada usuario a otro por período', () => {
-  const expenses = [
-    // En cy1: Ana paga 10.000 (50/50) -> Beto le pasa 5.000 a Ana.
-    exp({ cycleId: 'cy1', paidById: 'ana', amountMinor: 10_000, shares: [{ memberId: 'ana', amountMinor: 5_000 }, { memberId: 'beto', amountMinor: 5_000 }] }),
-    // En cy2: Ana paga 10.000 y Beto paga 10.000 (50/50) -> a mano, sin transferencias.
-    exp({ cycleId: 'cy2', paidById: 'ana', amountMinor: 10_000, shares: [{ memberId: 'ana', amountMinor: 5_000 }, { memberId: 'beto', amountMinor: 5_000 }] }),
-    exp({ cycleId: 'cy2', paidById: 'beto', amountMinor: 10_000, shares: [{ memberId: 'ana', amountMinor: 5_000 }, { memberId: 'beto', amountMinor: 5_000 }] }),
-  ];
-  const got = transfersByPeriod(cycles.slice(0, 2), expenses, 'ARS');
-  expect(got[0]).toMatchObject({
-    cycleId: 'cy1',
-    totalMovedMinor: 5_000,
-    transfers: [{ fromId: 'beto', toId: 'ana', amountMinor: 5_000, percentOfPeriod: 100, ratio: 1 }],
+describe('pairAccounts: lo que falta entre dos personas', () => {
+  test('lo pagado cubre primero lo más viejo', () => {
+    expect(account([owes('cy1', 200), owes('cy2', 300)], [debt(300)])).toEqual([{
+      fromId: 'beto', toId: 'ana', dueMinor: 300, chargedMinor: 500, settledMinor: 200, outsideMinor: 0,
+      periods: [
+        { cycleId: 'cy1', startsOn: '2026-10-01', endsOn: '2026-10-31', chargedMinor: 200, dueMinor: 0 },
+        { cycleId: 'cy2', startsOn: '2026-11-01', endsOn: '2026-11-30', chargedMinor: 300, dueMinor: 300 },
+      ],
+    }]);
   });
-  expect(got[1]).toMatchObject({ cycleId: 'cy2', totalMovedMinor: 0, transfers: [] });
-  expect(transfersSummary(got)).toEqual([
-    { fromId: 'beto', toId: 'ana', amountMinor: 5_000, percentOfTotal: 100, ratio: 1 },
-  ]);
+
+  test('lo que va para el otro lado también cubre lo más viejo, y ese período queda a favor', () => {
+    const [got] = account([owes('cy1', 500), owes('cy2', 100, 'beto')], [debt(400)]);
+    expect(got).toMatchObject({ dueMinor: 400, chargedMinor: 400, settledMinor: 0, outsideMinor: 0 });
+    expect(got!.periods.map((p) => [p.chargedMinor, p.dueMinor])).toEqual([[500, 400], [-100, 0]]);
+  });
+
+  test('lo que viene de antes o de después de los períodos elegidos va aparte', () => {
+    const [before] = account([owes('cy1', 100), owes('cy3', 300)], [debt(400)], new Set(['cy3']));
+    expect(before).toMatchObject({ dueMinor: 400, chargedMinor: 300, settledMinor: 0, outsideMinor: 100 });
+    // Lo de diciembre, más nuevo que el rango, se lleva primero lo que falta.
+    const [after] = account([owes('cy1', 500), owes('cy3', 300)], [debt(350)], new Set(['cy1']));
+    expect(after).toMatchObject({ dueMinor: 350, chargedMinor: 500, settledMinor: 450, outsideMinor: 300 });
+  });
+
+  test('todo pagado queda con falta cero', () => {
+    const [got] = account([owes('cy1', 200)], []);
+    expect(got).toMatchObject({ fromId: 'beto', toId: 'ana', dueMinor: 0, chargedMinor: 200, settledMinor: 200 });
+  });
+
+  test('si se pagó de más, da vuelta el par y lo que falta no sale de ningún período', () => {
+    const [got] = account([owes('cy1', 500)], [debt(200, 'ana', 'beto')]);
+    expect(got).toMatchObject({ fromId: 'ana', toId: 'beto', dueMinor: 200, chargedMinor: -500, settledMinor: 0, outsideMinor: 200 });
+    expect(got!.periods.map((p) => [p.chargedMinor, p.dueMinor])).toEqual([[-500, 0]]);
+  });
+
+  test('un saldo de la base al revés (negativo) es la deuda inversa', () => {
+    expect(account([], [debt(-50, 'ana', 'beto')])[0]).toMatchObject({ fromId: 'beto', toId: 'ana', dueMinor: 50, outsideMinor: 50 });
+  });
+
+  test('es de a pares, sin cruzar a terceros, y con `onlyMemberId` quedan solo los suyos', () => {
+    const expenses = [owes('cy1', 100), exp({ paidById: 'beto', shares: [{ memberId: 'caro', amountMinor: 100 }] })];
+    const balances = [debt(100), debt(100, 'caro', 'beto')];
+    const pairs = (mine: string | null) => account(expenses, balances, all, mine).map((a) => [a.fromId, a.toId, a.dueMinor]).sort();
+    expect(pairs(null)).toEqual([['beto', 'ana', 100], ['caro', 'beto', 100]]);
+    expect(pairs('ana')).toEqual([['beto', 'ana', 100]]);
+  });
 });
 
 test('categoryAlerts detecta categorías que se dispararon respecto a su promedio y las ordena primero', () => {
@@ -166,35 +190,15 @@ test('periodAxisLabels marca el año al inicio y solo cuando cambia de año', ()
   ]);
 });
 
-test('transfersByPerson ordena primero a la persona logueada y luego alfabéticamente (emisores y destinatarios)', () => {
-  const names: Record<string, string> = { zoe: 'Zoe', ana: 'Ana', beto: 'Beto', caro: 'Caro' };
-  const periods = [
-    {
-      cycleId: 'cy1', startsOn: '2026-11-01', endsOn: '2026-11-30', totalMovedMinor: 30_000,
-      transfers: [
-        { fromId: 'caro', toId: 'zoe', amountMinor: 10_000, percentOfPeriod: 33, ratio: 1 },
-        { fromId: 'zoe', toId: 'beto', amountMinor: 10_000, percentOfPeriod: 33, ratio: 1 },
-        { fromId: 'zoe', toId: 'ana', amountMinor: 5_000, percentOfPeriod: 17, ratio: 0.5 },
-        { fromId: 'ana', toId: 'caro', amountMinor: 5_000, percentOfPeriod: 17, ratio: 0.5 },
-      ],
-    },
-    {
-      cycleId: 'cy2', startsOn: '2026-12-01', endsOn: '2026-12-31', totalMovedMinor: 10_000,
-      transfers: [
-        { fromId: 'zoe', toId: 'ana', amountMinor: 10_000, percentOfPeriod: 100, ratio: 1 },
-      ],
-    },
-  ];
-  // Si la persona logueada es Zoe: Zoe va PRIMERO (con Ana antes que Beto), después Ana, después Caro.
-  const grouped = transfersByPerson(periods, 'zoe', (id) => names[id]!);
-  expect(grouped.map((g) => [g.fromName, g.isMe, g.recipients.map((r) => [r.toName, r.totalMinor])])).toEqual([
-    ['Zoe', true, [['Ana', 15_000], ['Beto', 10_000]]],
-    ['Ana', false, [['Caro', 5_000]]],
-    ['Caro', false, [['Zoe', 10_000]]],
-  ]);
-  // Desglose por período de Zoe -> Ana: más reciente primero (cy2 antes que cy1).
-  expect(grouped[0]!.recipients[0]!.byPeriod.map((p) => [p.cycleId, p.amountMinor])).toEqual([
-    ['cy2', 10_000],
-    ['cy1', 5_000],
+test('accountsByPayer: primero la persona logueada y después por nombre, con lo que falta sumado', () => {
+  const names: Record<string, string> = { zoe: 'Zoe', ana: 'Ana', beto: 'Beto' };
+  const one = (fromId: string, toId: string, dueMinor: number) => ({
+    fromId, toId, dueMinor, chargedMinor: dueMinor, settledMinor: 0, outsideMinor: 0, periods: [],
+  });
+  const got = accountsByPayer(
+    [one('ana', 'zoe', 1), one('zoe', 'beto', 2), one('zoe', 'ana', 3), one('beto', 'ana', 4)], 'zoe', (id) => names[id]!,
+  );
+  expect(got.map((g) => [g.fromId, g.dueMinor, g.recipients.map((r) => r.toId)])).toEqual([
+    ['zoe', 5, ['ana', 'beto']], ['ana', 1, ['zoe']], ['beto', 4, ['ana']],
   ]);
 });
