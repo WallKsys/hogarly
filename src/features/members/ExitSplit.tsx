@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Input } from '@/domain/api';
+import type { Input } from '@/contract';
 import { exitTakesShare, proposeExitSplit } from '@/domain/exitSplit';
 import { checkSplit, formatPercent } from '@/domain/split';
 import type { Household } from '@/features/members/api';

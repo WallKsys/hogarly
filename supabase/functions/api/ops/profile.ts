@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { contract } from '@/domain/api/index.ts';
+import type { contract } from '@/contract/index.ts';
 import { DomainError } from '@/domain/errors.ts';
 import type { Ctx } from '../db.ts';
 

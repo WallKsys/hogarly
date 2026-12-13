@@ -1,4 +1,4 @@
-import type { Input, Output } from '@/domain/api';
+import type { Input, Output } from '@/contract';
 import type { LocalDate } from '@/domain/dateRule';
 import { callApi } from '@/lib/api';
 import { supabase } from '@/lib/supabase';

@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { contract } from '@/domain/api/index.ts';
+import type { contract } from '@/contract/index.ts';
 import { currencyExponent } from '@/domain/currencies.ts';
 import { redateFuture, type Cycle } from '@/domain/cycles.ts';
 import { todayIn, type LocalDate } from '@/domain/dateRule.ts';

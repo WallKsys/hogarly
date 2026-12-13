@@ -1,7 +1,7 @@
 // Pagos entre miembros. Quién puede cada paso y qué marcas quedan lo decide src/domain/payments.ts; acá se lee como
 // quien llama (un pago que no ve, no existe), se mira la versión abierta y se guarda.
 import type { z } from 'zod';
-import type { contract } from '@/domain/api/index.ts';
+import type { contract } from '@/contract/index.ts';
 import { DomainError } from '@/domain/errors.ts';
 import { marks, nextStatus, paymentActions, registration, type PaymentAction, type PaymentStatus } from '@/domain/payments.ts';
 import type { Ctx } from '../db.ts';

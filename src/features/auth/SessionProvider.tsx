@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AuthRetryableFetchError } from '@supabase/supabase-js';
 import { createContext, use, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
+import { sessionStorageKey } from '@/lib/sessionKey';
 import { supabase } from '@/lib/supabase';
 
 /** `offline`: sin red y sin una sesión guardada que leer. */
@@ -12,14 +13,10 @@ export type Session = SessionState & { retry: () => Promise<void> };
 const LOADING: SessionState = { status: 'loading', userId: null };
 const SessionContext = createContext<Session>({ ...LOADING, retry: async () => {} });
 
-/**
- * Quién tenía la sesión guardada en el celular, aunque el token ya haya vencido. Con la misma clave
- * que usa el cliente de Supabase (`sb-<primer tramo del host>-auth-token`).
- */
+/** Quién tenía la sesión guardada en el celular, aunque el token ya haya vencido. */
 async function storedUserId(): Promise<string | null> {
   try {
-    const host = new URL(process.env.EXPO_PUBLIC_SUPABASE_URL ?? '').hostname;
-    const raw = await AsyncStorage.getItem(`sb-${host.split('.')[0]}-auth-token`);
+    const raw = await AsyncStorage.getItem(sessionStorageKey(process.env.EXPO_PUBLIC_SUPABASE_URL ?? ''));
     const id = (JSON.parse(raw ?? 'null') as { user?: { id?: unknown } } | null)?.user?.id;
     return typeof id === 'string' ? id : null;
   } catch {

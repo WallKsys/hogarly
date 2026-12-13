@@ -1,4 +1,4 @@
-import type { Input } from '@/domain/api';
+import type { Input } from '@/contract';
 import { fromWeight } from '@/domain/split';
 import type { Recurring } from '@/features/recurring/api';
 

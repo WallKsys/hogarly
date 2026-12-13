@@ -1,6 +1,6 @@
 // La cola en el celular: una lista por persona, así quien entra después no ve ni envía la de otra.
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { parseStored, type OutboxItem } from '@/domain/outbox';
+import { parseStored, type OutboxItem } from '@/offline/outbox';
 
 const key = (userId: string) => `hogarly-outbox:${userId}`;
 

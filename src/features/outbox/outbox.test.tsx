@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
-import type { Input } from '@/domain/api';
-import { enqueue, markRejected, type OutboxItem } from '@/domain/outbox';
+import type { Input } from '@/contract';
+import { enqueue, markRejected, type OutboxItem } from '@/offline/outbox';
 import { useSession } from '@/features/auth/SessionProvider';
 import { createPurchase, fetchHouseholdInfo } from '@/features/expenses/api';
 import Lista from '../../../app/no-enviados';

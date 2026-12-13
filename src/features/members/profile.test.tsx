@@ -14,8 +14,8 @@ import { renderScreen } from '@/test/renderScreen';
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/features/auth/api', () => ({ signOut: jest.fn() }));
 jest.mock('@/features/auth/deleteAccount', () => ({ deleteMyAccount: jest.fn() }));
-jest.mock('@/offline/OutboxProvider', () => ({
-  ...jest.requireActual('@/offline/OutboxProvider'),
+jest.mock('@/features/outbox/OutboxProvider', () => ({
+  ...jest.requireActual('@/features/outbox/OutboxProvider'),
   useOutbox: () => ({ waiting: 0, rejected: 0, wipe: jest.fn(async () => {}) }),
 }));
 jest.mock('@/features/auth/SessionProvider', () => ({ useSession: jest.fn() }));

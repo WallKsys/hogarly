@@ -2,7 +2,7 @@
 // splitChange.ts; la base vuelve a controlar al confirmar que quede un administrador y que el
 // reparto sume.
 import type { z } from 'zod';
-import type { contract } from '@/domain/api/index.ts';
+import type { contract } from '@/contract/index.ts';
 import { DomainError, type RuleReason } from '@/domain/errors.ts';
 import { exitTakesShare, proposeExitSplit } from '@/domain/exitSplit.ts';
 import { canBeGuardian, canDropRole, exitBalancePolicy, exitBlockers, type Member } from '@/domain/permissions.ts';

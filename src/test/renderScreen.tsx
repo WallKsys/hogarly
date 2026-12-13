@@ -3,7 +3,7 @@ import { act } from '@testing-library/react-native';
 import { router, Stack } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
 import type { ReactElement } from 'react';
-import { OutboxProvider } from '@/offline/OutboxProvider';
+import { OutboxProvider } from '@/features/outbox/OutboxProvider';
 
 /** Muestra una pantalla sola, con su caché. `others` son las rutas a las que puede ir. */
 export async function renderScreen(screen: () => ReactElement | null, others: Record<string, () => ReactElement | null> = {}, url = '/pantalla') {

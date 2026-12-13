@@ -14,7 +14,7 @@ import { fetchMyProfile, myProfileKey } from '@/features/members/api';
 import { useNotifications } from '@/features/notifications/useNotifications';
 import { es } from '@/i18n/es';
 import { useHouseholdChanges } from '@/lib/realtime';
-import { OutboxProvider } from '@/offline/OutboxProvider';
+import { OutboxProvider } from '@/features/outbox/OutboxProvider';
 import { CACHE_MAX_AGE, clearCache, persistOptions } from '@/offline/persist';
 import { Button, Help, Screen, Spinner } from '@/ui/controls';
 import { useTheme } from '@/ui/theme';

@@ -1,8 +1,8 @@
-import type { Input } from '@/domain/api';
+import type { Input } from '@/contract';
 import {
   classify, counts, enqueue, markAttempt, markOffline, markRejected, MAX_ATTEMPTS, nextWaiting, parseStored, remove, retry,
   type OutboxItem,
-} from '@/domain/outbox';
+} from '@/offline/outbox';
 
 const id = (n: number) => `a000000${n}-0000-4000-8000-000000000000`;
 const purchase = (n: number, change: Record<string, unknown> = {}): Input<'createPurchase'> => ({

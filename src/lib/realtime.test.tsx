@@ -198,5 +198,5 @@ test('lo que cambia un saldo (gastos, partes, hogar, miembros y períodos) relee
 });
 
 test('un pago que cambia relee "balances" (saldos, detalle y pagos)', () => {
-  expect(TABLE_QUERIES.settlement_payments).toEqual(['balances']);
+  expect(TABLE_QUERIES.settlement_payments).toEqual(['balances', 'member-exit-status']);
 });

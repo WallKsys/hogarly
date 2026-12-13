@@ -243,7 +243,7 @@ El SQL es completo para tablas, relaciones, índices, RLS, reglas de fecha y sal
 
 ## 10. Operaciones de `api` y consultas de la base
 
-**Operaciones de `api`** [D]. Todas verifican sesión y pertenencia, validan su entrada contra el contrato de `src/domain/api` y escriben en una sola transacción, como quien llama. En las fases 1 y 2 eran funciones SQL; pasan a `api` al comienzo de la fase 3, antes de los gastos (sección 7 del [ajuste](2026-12-03-hogarly-ajuste-d.md)).
+**Operaciones de `api`** [D]. Todas verifican sesión y pertenencia, validan su entrada contra el contrato de `src/contract` y escriben en una sola transacción, como quien llama. En las fases 1 y 2 eran funciones SQL; pasan a `api` al comienzo de la fase 3, antes de los gastos (sección 7 del [ajuste](2026-12-03-hogarly-ajuste-d.md)).
 
 | Área | Operaciones |
 |---|---|

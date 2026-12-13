@@ -170,11 +170,11 @@ El perfil `preview` toma sus valores del entorno `preview` de EAS, no del `.env`
 ```
 app/                Rutas (Expo Router: auth, onboarding, tabs, carga, gasto, fijo, saldos, configuración)
 src/
-  features/         auth, balances, expenses, help, home, household, invitations,
-                    members, outbox, payment-methods, payments, recurring
-  domain/           Reglas puras (fechas, resúmenes, reparto, monedas, tope, cuotas,
-                    reintegros, fijos, saldos, transferencias, pagos, permisos, cola)
-                    y contrato compartido con api (domain/api/)
+  features/         analysis, auth, balances, expenses, help, home, household, invitations,
+                    members, notifications, outbox, payment-methods, payments, recurring
+  domain/           Reglas puras, sin dependencias (fechas, resúmenes, reparto, monedas, tope,
+                    cuotas, reintegros, fijos, saldos, transferencias, pagos, permisos)
+  contract/         Lo que acuerdan la app y la función api (zod)
   offline/          Caché persistida y cola de compras sin señal
   lib/              Cliente de Supabase, cliente de api, Realtime y tipos generados
   ui/               Componentes y tema claro/oscuro
@@ -191,6 +191,8 @@ docs/               Diseño, planes por fase y entornos
 ```
 
 Las pruebas de la app están junto al código que prueban.
+
+Cada capa importa solo de las de abajo: `app` → `features` → (`ui`, `lib`, `offline`, `i18n`) → `contract` → `domain`. La función usa `contract` y `domain`. Lo exige [architecture.test.ts](architecture.test.ts); el porqué está en el [diseño](docs/superpowers/specs/2026-12-13-hogarly-fronteras-design.md).
 
 ## Seguridad y privacidad
 

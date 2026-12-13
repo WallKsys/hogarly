@@ -3,7 +3,7 @@ import type { DateRule } from '@/domain/dateRule';
 import { toWeight, type SplitBasis } from '@/domain/split';
 import { es } from '@/i18n/es';
 import { splitMessage } from '@/i18n/format';
-import type { Input } from '@/domain/api';
+import type { Input } from '@/contract';
 
 export type Draft = {
   /** Lo genera la app al empezar: un reintento manda el mismo y recibe el mismo hogar. */

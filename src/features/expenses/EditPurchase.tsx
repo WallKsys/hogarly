@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { currencyExponent } from '@/domain/currencies';
-import type { Input } from '@/domain/api';
+import type { Input } from '@/contract';
 import type { Scope } from '@/domain/expenseSplit';
 import { amountFits, formatAmount, parseAmount } from '@/domain/purchase';
 import { checkSplit, type SplitBasis } from '@/domain/split';
@@ -16,7 +16,7 @@ import { useMembers } from '@/features/members/useMembers';
 import { useSession } from '@/features/auth/SessionProvider';
 import { es } from '@/i18n/es';
 import { ApiError, errorText } from '@/lib/api';
-import { CategoryGrid } from '@/ui/CategoryGrid';
+import { CategoryGrid } from '@/features/household/CategoryGrid';
 import { Button, Chips, ErrorText, Help, LinkButton } from '@/ui/controls';
 import { rowValue, type SplitRow } from '@/ui/SplitEditor';
 import { useOpenedVersion } from '@/ui/useOpenedVersion';

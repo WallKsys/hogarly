@@ -23,7 +23,7 @@ import { PeriodSwitcher } from '@/ui/PeriodSwitcher';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { SheetRow } from '@/ui/Sheet';
 import { useTheme } from '@/ui/theme';
-import { useRefresh } from '@/ui/useRefresh';
+import { useRefresh } from '@/features/recurring/useRefresh';
 
 type SubView = 'summary' | 'categories' | 'transfers';
 type RangeChoice = '6' | '12' | 'all' | 'custom';

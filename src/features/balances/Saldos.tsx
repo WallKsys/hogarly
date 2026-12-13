@@ -15,7 +15,7 @@ import { formatDate, formatMoney } from '@/i18n/format';
 import { Chips, Empty, Group, Help, InfoRow, Initial, Row, Screen } from '@/ui/controls';
 import { Hero } from '@/ui/Hero';
 import { QueryStatus } from '@/ui/QueryStatus';
-import { useRefresh } from '@/ui/useRefresh';
+import { useRefresh } from '@/features/recurring/useRefresh';
 
 /** Quién le debe a quién, con cada persona; tocar una abre el detalle. Si el hogar es abierto, también cómo saldar todo. */
 export function Saldos() {

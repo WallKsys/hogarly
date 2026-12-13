@@ -2,7 +2,7 @@
 // siempre de su cuenta de Google verificada (private.my_email()), nunca de la entrada. Quien acepta
 // todavía no es miembro: lee y escribe por las políticas angostas de la migración 15.
 import type { z } from 'zod';
-import type { contract } from '@/domain/api/index.ts';
+import type { contract } from '@/contract/index.ts';
 import { todayIn } from '@/domain/dateRule.ts';
 import { DomainError, type RuleReason } from '@/domain/errors.ts';
 import { initialName, invitationStatus, statusDate } from '@/domain/invitations.ts';

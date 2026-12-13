@@ -3,11 +3,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import { AppState } from 'react-native';
-import type { Input } from '@/domain/api';
-import { enqueue, type OutboxItem } from '@/domain/outbox';
+import type { Input } from '@/contract';
+import { enqueue, type OutboxItem } from '@/offline/outbox';
 import { useSession } from '@/features/auth/SessionProvider';
 import { ApiError } from '@/lib/api';
-import { OutboxProvider, useOutbox } from '@/offline/OutboxProvider';
+import { OutboxProvider, useOutbox } from '@/features/outbox/OutboxProvider';
 import { saveOutbox } from '@/offline/storage';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));

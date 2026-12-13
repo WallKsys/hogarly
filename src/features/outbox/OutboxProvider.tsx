@@ -3,7 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, use, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { AppState } from 'react-native';
-import { counts, type OutboxItem } from '@/domain/outbox';
+import { counts, type OutboxItem } from '@/offline/outbox';
 import { useSession } from '@/features/auth/SessionProvider';
 import { createPurchase } from '@/features/expenses/api';
 import { ApiError } from '@/lib/api';
