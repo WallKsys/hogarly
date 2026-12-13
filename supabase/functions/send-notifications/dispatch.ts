@@ -57,7 +57,7 @@ export async function sendViaExpo(messages: ExpoPushMessage[], accessToken?: str
 /**
  * Encola recordatorios para resúmenes en estado `estimated` cuya fecha de cierre ya llegó
  * (en la zona horaria del hogar). Avisa una vez por resumen a admins activos y al titular/asignado
- * del medio si tienen los avisos prendidos.
+ * del medio si tienen los avisos prendidos. Solo de día (9 a 21) en la zona de cada hogar.
  */
 export async function enqueueDueStatements(sql: Db, now = new Date()): Promise<number> {
   const inserted = await sql<{ id: number }[]>`
@@ -78,6 +78,7 @@ export async function enqueueDueStatements(sql: Db, now = new Date()): Promise<n
      where cs.status = 'estimated'
        and pm.archived_at is null
        and cs.closes_on <= (${now}::timestamptz at time zone h.time_zone)::date
+       and extract(hour from (${now}::timestamptz at time zone h.time_zone)) between 9 and 20
        and m.status = 'active'
        and m.user_id is not null
        and m.notifications_enabled = true
@@ -106,12 +107,13 @@ export async function dispatchOutbox(
   const limit = options.limit ?? 100;
   const enqueuedStatements = options.checkStatements ? await enqueueDueStatements(sql, now) : 0;
 
-  const rows = await sql<OutboxRow[]>`
-    select id, user_id, payload
-      from private.notification_outbox
-     where sent_at is null
-     order by id
-     limit ${limit}`;
+  // Primero se toman (quedan marcados) y después se envían: otro despacho a la vez no los repite.
+  const taken = await sql<OutboxRow[]>`
+    update private.notification_outbox set sent_at = ${now}
+     where id in (select id from private.notification_outbox
+                   where sent_at is null order by id limit ${limit} for update skip locked)
+    returning id, user_id, payload`;
+  const rows = [...taken].sort((a, b) => Number(a.id) - Number(b.id));
 
   if (rows.length === 0) {
     return { enqueuedStatements, processed: 0, sent: 0, removedTokens: 0 };
@@ -156,7 +158,11 @@ export async function dispatchOutbox(
   let sent = 0;
 
   if (messages.length > 0) {
-    const tickets = await sendPush(messages);
+    const tickets = await sendPush(messages).catch(async (e: unknown) => {
+      // No salió nada: vuelven a la cola para el próximo despacho.
+      await sql`update private.notification_outbox set sent_at = null where id = any(${rows.map((r) => r.id)}::bigint[])`;
+      throw e;
+    });
     for (let i = 0; i < tickets.length; i++) {
       const ticket = tickets[i];
       const msg = messages[i];
@@ -172,9 +178,6 @@ export async function dispatchOutbox(
   if (deadTokens.size > 0) {
     await sql`delete from public.push_tokens where token = any(${[...deadTokens]}::text[])`;
   }
-
-  const processedIds = rows.map((r) => r.id);
-  await sql`update private.notification_outbox set sent_at = ${now} where id = any(${processedIds}::bigint[])`;
 
   return {
     enqueuedStatements,
