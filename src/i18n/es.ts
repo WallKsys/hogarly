@@ -341,6 +341,11 @@ export const es = {
     otherSpent: (amount: string) => `Además: ${amount} en gastos comunes`,
     barLabel: (spent: number, committed: number) => `Gastado ${spent} % del tope, fijos sin confirmar ${committed} %`,
   },
+  budget: {
+    title: 'Tope',
+    amount: 'Tope por período',
+    help: 'Cuánto quiere gastar el hogar en común en cada período. Lo demás no cuenta.',
+  },
   currency: {
     label: 'Moneda',
     search: 'Buscar por código o nombre',

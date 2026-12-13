@@ -2,9 +2,11 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import Categorias from '../../../app/configuracion/categorias';
 import Configuracion from '../../../app/configuracion';
 import Periodo from '../../../app/configuracion/periodo';
+import Tope from '../../../app/configuracion/tope';
 import { useSession } from '@/features/auth/SessionProvider';
 import { fetchHouseholdInfo } from '@/features/expenses/api';
 import { fetchCategories, saveCategory } from '@/features/household/categories';
+import { fetchBudget, saveBudget } from '@/features/home/api';
 import { fetchPeriodSettings, setPeriodRule } from '@/features/household/period';
 import { fetchMembers } from '@/features/members/api';
 import { es } from '@/i18n/es';
@@ -19,6 +21,7 @@ jest.mock('@/lib/api', () => ({ ...jest.requireActual('@/lib/api'), callApi: jes
 jest.mock('@/features/expenses/api', () => ({ ...jest.requireActual('@/features/expenses/api'), fetchHouseholdInfo: jest.fn() }));
 jest.mock('@/features/members/api', () => ({ ...jest.requireActual('@/features/members/api'), fetchMembers: jest.fn() }));
 jest.mock('@/features/household/period', () => ({ ...jest.requireActual('@/features/household/period'), fetchPeriodSettings: jest.fn(), setPeriodRule: jest.fn() }));
+jest.mock('@/features/home/api', () => ({ ...jest.requireActual('@/features/home/api'), fetchBudget: jest.fn(), saveBudget: jest.fn() }));
 jest.mock('@/features/household/categories', () => ({ ...jest.requireActual('@/features/household/categories'), fetchCategories: jest.fn(), saveCategory: jest.fn() }));
 
 const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
@@ -40,6 +43,8 @@ beforeEach(() => {
     currencyCode: 'ARS', exponent: 2, today: '2026-12-02', period: { startsOn: '2026-11-25', endsOn: '2026-12-24' },
   });
   jest.mocked(callApi).mockResolvedValue(null);
+  jest.mocked(fetchBudget).mockResolvedValue(null);
+  jest.mocked(saveBudget).mockResolvedValue();
 });
 
 const currencyRow = `${es.settings.currency}: ARS`;
@@ -76,6 +81,7 @@ test('un miembro común no ve lo que es de quien administra', async () => {
   expect(screen.queryByRole('button', { name: es.split.title })).toBeNull();
   expect(screen.queryByRole('button', { name: es.invitations.title })).toBeNull();
   expect(screen.queryByRole('button', { name: es.settings.period })).toBeNull();
+  expect(screen.queryByRole('button', { name: es.budget.title })).toBeNull();
   expect(screen.queryByRole('button', { name: new RegExp(`^${es.settings.currency}`) })).toBeNull();
 });
 
@@ -146,4 +152,65 @@ test('un miembro común ve las categorías y no las cambia', async () => {
   await renderScreen(Categorias);
   expect(await screen.findByText('Comida')).toBeTruthy();
   expect(screen.queryByLabelText(es.categories.newName)).toBeNull();
+});
+
+describe('el tope', () => {
+  const field = () => screen.getByLabelText(es.budget.amount);
+  const type = async (text: string) => fireEvent.changeText(await screen.findByLabelText(es.budget.amount), text);
+  const pickCurrency = async (option: string) => {
+    await press(screen.getByRole('button', { name: /^Moneda: / }).props.accessibilityLabel as string);
+    await fireEvent.press(await screen.findByRole('radio', { name: option }));
+  };
+  const set = () => jest.mocked(fetchBudget).mockResolvedValue({ amountMinor: 180000000, currencyCode: 'ARS', thresholds: [50, 100] });
+
+  test('quien administra tiene la fila en Configuración', async () => {
+    await renderScreen(Configuracion, { 'configuracion/tope': Tope });
+    await press(es.budget.title);
+    expect(await screen.findByLabelText(es.budget.amount)).toBeTruthy();
+  });
+
+  test('sin tope: en la moneda del hogar, y guarda con los umbrales de siempre', async () => {
+    await renderScreen(Tope);
+    expect(await screen.findByRole('button', { name: 'Moneda: ARS' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: es.settings.save })).toBeDisabled();
+    await type('1.800.000');
+    await press(es.settings.save);
+    expect(jest.mocked(saveBudget).mock.calls[0]?.[0]).toEqual({ amountMinor: 180000000, currencyCode: 'ARS', thresholds: [75, 90, 100] });
+  });
+
+  test('con tope: lo muestra y conserva sus umbrales', async () => {
+    set();
+    await renderScreen(Tope);
+    expect(await screen.findByDisplayValue('1.800.000,00')).toBeTruthy();
+    expect(screen.getByRole('button', { name: es.settings.save })).toBeDisabled();
+    await type('2.000.000');
+    await press(es.settings.save);
+    expect(jest.mocked(saveBudget).mock.calls[0]?.[0]).toEqual({ amountMinor: 200000000, currencyCode: 'ARS', thresholds: [50, 100] });
+  });
+
+  test('cambiar la moneda vacía el monto y volver lo repone', async () => {
+    set();
+    await renderScreen(Tope);
+    await screen.findByDisplayValue('1.800.000,00');
+    await pickCurrency('USD · Dólar estadounidense');
+    expect(field().props.value).toBe('');
+    expect(screen.getByRole('button', { name: es.settings.save })).toBeDisabled();
+    await pickCurrency('ARS · Peso argentino');
+    expect(field().props.value).toBe('1.800.000,00');
+  });
+
+  test('si no se puede guardar, se ve por qué y lo escrito sigue', async () => {
+    jest.mocked(saveBudget).mockRejectedValue(new ApiError('no_permission'));
+    await renderScreen(Tope);
+    await type('500');
+    await press(es.settings.save);
+    expect(await screen.findByText(es.errors.no_permission)).toBeTruthy();
+    expect(field().props.value).toBe('500');
+  });
+
+  test('quien no administra no puede ponerlo ni entrando directo', async () => {
+    asRole('member');
+    await renderScreen(Tope);
+    expect(await screen.findByText(es.members.unavailable)).toBeTruthy();
+  });
 });
