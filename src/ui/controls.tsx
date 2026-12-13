@@ -115,9 +115,9 @@ export function Brand({ children }: { children: ReactNode }) {
   return <Text accessibilityRole="header" style={styles.brand}>{children}</Text>;
 }
 
-export function Help({ children }: { children: ReactNode }) {
+export function Help({ children, selectable }: { children: ReactNode; selectable?: boolean }) {
   const styles = useStyles();
-  return <Text style={styles.help}>{children}</Text>;
+  return <Text selectable={selectable} style={styles.help}>{children}</Text>;
 }
 
 /** Un rótulo; `info` (una `InfoButton`) va en su misma línea. */

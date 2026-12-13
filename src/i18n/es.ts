@@ -1,6 +1,12 @@
 export const es = {
   appName: 'Hogarly',
   help: { title: 'Ayuda', how: 'Cómo funciona' },
+  about: {
+    title: 'Acerca de Hogarly',
+    ideas: 'Comentarios, errores o ideas para mejorar.',
+    write: 'Escribinos',
+    noMail: (email: string) => `No pudimos abrir tu app de mail. Escribinos a ${email}`,
+  },
   info: {
     about: (title: string) => `Más información sobre ${title}`,
     editPurchase: 'Qué se puede cambiar',

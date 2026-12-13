@@ -43,6 +43,12 @@ test.each(['admin', 'member'] as const)('"Cómo funciona" está en Ayuda, tambi�
   expect(screen).toHavePathname('/configuracion/ayuda');
 });
 
+test('"Acerca de Hogarly" está al lado', async () => {
+  await renderScreen(Configuracion, { ...routes, 'configuracion/acerca': () => null });
+  await press(es.about.title);
+  expect(screen).toHavePathname('/configuracion/acerca');
+});
+
 test('la lista tiene los doce temas en orden, y cada uno abre sus párrafos', async () => {
   await renderScreen(Lista, routes);
   expect(guide.map((t) => t.id)).toEqual([

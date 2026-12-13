@@ -33,6 +33,7 @@ export default function Settings() {
       </Group>
       <Group title={es.help.title}>
         {entry('help-circle-outline', es.help.how, '/configuracion/ayuda')}
+        {entry('information-outline', es.about.title, '/configuracion/acerca')}
       </Group>
       <SignOutButton />
       <AppVersion />
