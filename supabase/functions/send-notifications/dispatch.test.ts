@@ -56,10 +56,19 @@ describe('formatNotification', () => {
 
     expect(formatNotification({
       type: 'common_expense', transactionId: 't4', actorName: 'Ana', label: 'Luz',
-      amountMinor: 15_000_00, currencyCode: 'ARS', spentMinor: 110_000_00, budgetMinor: 100_000_00, pct: 110,
+      amountMinor: 15_000_00, currencyCode: 'ARS', spentMinor: 100_000_00, budgetMinor: 100_000_00, pct: 100,
+    })).toEqual({
+      title: 'Tope del hogar alcanzado',
+      body: 'Con Luz (ARS 15.000) llegaron al 100% del tope (ARS 100.000 de ARS 100.000).',
+      data: { type: 'common_expense', route: '/(tabs)' },
+    });
+
+    expect(formatNotification({
+      type: 'common_expense', transactionId: 't5', actorName: 'Ana', label: 'Luz',
+      amountMinor: 60_000_00, currencyCode: 'ARS', spentMinor: 160_000_00, budgetMinor: 100_000_00, pct: 160,
     })).toEqual({
       title: 'Tope del hogar superado',
-      body: 'Con Luz (ARS 15.000) llegaron al 110% (ARS 110.000 de ARS 100.000).',
+      body: 'Con Luz (ARS 60.000) se pasaron un 60% del tope (ARS 160.000 de ARS 100.000).',
       data: { type: 'common_expense', route: '/(tabs)' },
     });
   });

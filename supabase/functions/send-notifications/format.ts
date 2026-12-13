@@ -91,9 +91,13 @@ export function formatNotification(payload: OutboxPayload): PushContent {
       const spent = formatMoney(payload.spentMinor, payload.currencyCode);
       const budget = formatMoney(payload.budgetMinor, payload.currencyCode);
       if (pct >= 100) {
+        const over = pct - 100;
+        const body = over === 0
+          ? `Con ${payload.label} (${amount}) llegaron al 100% del tope (${spent} de ${budget}).`
+          : `Con ${payload.label} (${amount}) se pasaron un ${over}% del tope (${spent} de ${budget}).`;
         return {
-          title: 'Tope del hogar superado',
-          body: `Con ${payload.label} (${amount}) llegaron al ${pct}% (${spent} de ${budget}).`,
+          title: over === 0 ? 'Tope del hogar alcanzado' : 'Tope del hogar superado',
+          body,
           data: { type: 'common_expense', route },
         };
       }
