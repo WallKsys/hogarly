@@ -21,7 +21,9 @@ begin
   return net.http_post(
     url := v_url,
     headers := jsonb_build_object('Authorization', 'Bearer ' || v_secret, 'Content-Type', 'application/json'),
-    body := jsonb_build_object('checkStatements', true)
+    body := jsonb_build_object('checkStatements', true),
+    -- Con la función en frío y varios avisos, los 5 s por defecto no alcanzan.
+    timeout_milliseconds := 30000
   );
 end $$;
 revoke all on function private.run_scheduled_notices() from public, anon, authenticated;
