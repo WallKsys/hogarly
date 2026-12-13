@@ -40,7 +40,7 @@ function target(file: string, from: string): string | null {
   return from.startsWith('.') ? join(dirname(file), from) : null;
 }
 
-const IMPORTS = /(?:^\s*(?:import|export)\b[^'";]*?from\s*|^\s*import\s*|\b(?:import|require)\(\s*)'([^']+)'/gm;
+const IMPORTS = /(?:^\s*(?:import|export)\b[^'";]*?from\s*|^\s*import\s*|\b(?:import|require)\(\s*)['"]([^'"]+)['"]/gm;
 
 function violations(file: string, source: string): string[] {
   const layer = layerOf(file);
@@ -61,7 +61,7 @@ function violations(file: string, source: string): string[] {
     else if (layer === 'app' && path === 'src/lib/supabase') report(from, 'las pantallas pasan por un módulo');
   }
   // Las pantallas pueden usar `errorText` y `ApiError`, pero no llamar a la función `api`.
-  if (layer === 'app' && /import\s*\{[^}]*\bcallApi\b[^}]*\}\s*from\s*'@\/lib\/api'/.test(source)) {
+  if (layer === 'app' && /import\s*\{[^}]*\bcallApi\b[^}]*\}\s*from\s*['"]@\/lib\/api['"]/.test(source)) {
     report('callApi', 'las pantallas pasan por un módulo');
   }
   return found;
@@ -88,6 +88,8 @@ test.each([
   ['el servidor no usa código de la app', 'supabase/functions/x/y.ts', "import type { A } from '@/features/y';"],
   ['un import de varias líneas cuenta', 'src/ui/x.ts', "import {\n  a,\n  b,\n} from '@/features/y';"],
   ['una carpeta nueva necesita capa', 'src/nueva/x.ts', ''],
+  ['con comillas dobles cuenta igual', 'src/ui/x.ts', 'import a from "@/features/y";'],
+  ['las pantallas no llaman a api, con comillas dobles', 'app/x.tsx', 'import { callApi } from "@/lib/api";'],
 ])('marca la infracción: %s', (_case, file, source) => {
   expect(violations(file, source)).toHaveLength(1);
 });

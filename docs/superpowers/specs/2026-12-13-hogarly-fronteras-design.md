@@ -68,13 +68,15 @@ Un PR. No toca la base ni las funciones.
    - `src/domain/api` pasa a `src/contract` (unos 44 archivos cambian la ruta).
    - `src/domain/outbox.ts` pasa a `src/offline/outbox.ts`: valida contra el contrato y solo lo usa la app.
    - `OutboxProvider` pasa a `src/features/outbox`: conoce sesión y gastos.
-   - `CategoryGrid` pasa a `src/features/household` y `useRefresh` a `src/features/recurring`.
+   - `CategoryGrid` se divide: el dibujo queda en `src/ui` (`CategoryTiles`), porque todo texto nativo
+     vive ahí, y lo que sabe de categorías y permisos pasa a `src/features/household`.
+   - `useRefresh` pasa a `src/features/recurring`.
    - `app/configuracion/perfil.tsx` guarda por una función de `src/features/members`.
 3. **Nombre de la sesión:** `src/lib/supabase.ts` fija `storageKey` con el mismo valor que hoy calcula el
    SDK, y `SessionProvider` usa esa constante. Nadie tiene que volver a entrar.
 4. **Lecturas y Realtime:** una prueba exige que cada clave de consulta esté en `TABLE_QUERIES` o en una
-   lista de excepciones con su motivo. `category-usage`, `used-currencies` y `member-exit-status` entran
-   al mapa con las tablas que leen; `household-summary` sale.
+   lista de excepciones con su motivo. `category-usage`, `used-currencies`, `member-exit-status` y
+   `search-expenses` entran al mapa con las tablas que leen; `household-summary` sale.
 5. El README y el diseño original nombran las rutas nuevas y todos los módulos.
 
 ## Etapa 2: ordenar el servidor
