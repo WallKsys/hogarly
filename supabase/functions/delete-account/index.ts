@@ -43,7 +43,7 @@ Deno.serve(async (req) => {
     const result = await deleteAccount(db(), claims.sub, async (userId) => {
       const { error } = await adminAuth.deleteUser(userId);
       if (error) throw error;
-    });
+    }, { allowBalance: body.allowBalance === true });
     return Response.json({ ok: true, result });
   } catch (e) {
     const { status, error } = toFailure(e);

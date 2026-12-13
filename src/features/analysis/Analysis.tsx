@@ -4,7 +4,7 @@ import {
   budgetVariance, categoryAlerts, categoryBreakdown, categoryComparison, currenciesForMode, periodAxisLabels,
   periodTotals, transfersByPeriod, transfersByPerson, type AnalysisMode,
 } from '@/domain/analysis';
-import { analysisKey, fetchAnalysisExpenses } from '@/features/analysis/api';
+import { analysisKey, fetchAnalysisExpenses, fetchHouseholdOpen, openHouseholdKey } from '@/features/analysis/api';
 import { useSession } from '@/features/auth/SessionProvider';
 import { useRoster } from '@/features/balances/useRoster';
 import { cyclesKey, fetchCycles, fetchHouseholdInfo, householdInfoKey } from '@/features/expenses/api';
@@ -51,6 +51,7 @@ export function Analysis() {
   const cycles = useQuery({ queryKey: cyclesKey(userId), queryFn: fetchCycles });
   const budget = useQuery({ queryKey: budgetKey(userId), queryFn: fetchBudget });
   const settlement = useQuery({ queryKey: settlementKey(userId), queryFn: fetchSettlement });
+  const open = useQuery({ queryKey: openHouseholdKey(userId), queryFn: fetchHouseholdOpen });
 
   const [view, setView] = useState<SubView>('summary');
   const [mode, setMode] = useState<AnalysisMode>('common');
@@ -140,7 +141,10 @@ export function Analysis() {
     ? categoryComparison(windowCycles, allExpenses, activeMode, myId, currency, validFocusedId, es.analysis.otherCategories)
     : null;
 
-  const allTransfers = hasSettlement ? transfersByPeriod(windowCycles, allExpenses, currency) : [];
+  // Hasta saber que es abierto, solo las cuentas propias.
+  const onlyMine = open.data !== true;
+  const allTransfers = hasSettlement && (!onlyMine || myId !== null)
+    ? transfersByPeriod(windowCycles, allExpenses, currency, onlyMine ? myId : null) : [];
   const personGroups = hasSettlement ? transfersByPerson(allTransfers, myId, nameOf) : [];
 
   const donutSlices = [
@@ -426,7 +430,9 @@ export function Analysis() {
 
           {/* SUB-VISTA 3: TRANSFERENCIAS (agrupadas por persona emisora: logueado primero, luego alfabético) */}
           {activeView === 'transfers' && (
-            personGroups.length === 0 ? <Empty>{es.analysis.transfersEmpty}</Empty> : (
+            <>
+            {open.data === false && <Help>{es.analysis.transfersOnlyMine}</Help>}
+            {personGroups.length === 0 ? <Empty>{es.analysis.transfersEmpty}</Empty> : (
               <>
                 <SectionTitle>{es.analysis.transfersByPersonTitle}</SectionTitle>
                 <Help>{es.analysis.transfersByPersonHelp}</Help>
@@ -459,7 +465,8 @@ export function Analysis() {
                   </Card>
                 ))}
               </>
-            )
+            )}
+            </>
           )}
         </>
       )}

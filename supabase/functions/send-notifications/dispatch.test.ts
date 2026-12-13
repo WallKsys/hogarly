@@ -38,7 +38,7 @@ describe('formatNotification', () => {
 
     expect(formatNotification({
       type: 'common_expense', transactionId: 't2', actorName: 'Beto', label: 'Carnicería',
-      amountMinor: 30_000_00, currencyCode: 'ARS', spentMinor: 80_000_00, budgetMinor: 100_000_00, pct: 80,
+      amountMinor: 30_000_00, currencyCode: 'ARS', spentMinor: 80_000_00, budgetMinor: 100_000_00, pct: 80, thresholds: [75, 90, 100],
     })).toEqual({
       title: 'Te estás acercando al tope del mes',
       body: 'Beto cargó Carnicería por ARS 30.000. Ya van por el 80% del tope (ARS 80.000 de ARS 100.000).',
@@ -47,7 +47,7 @@ describe('formatNotification', () => {
 
     expect(formatNotification({
       type: 'common_expense', transactionId: 't3', actorName: 'Beto', label: 'Farmacia',
-      amountMinor: 15_000_00, currencyCode: 'ARS', spentMinor: 95_000_00, budgetMinor: 100_000_00, pct: 95,
+      amountMinor: 15_000_00, currencyCode: 'ARS', spentMinor: 95_000_00, budgetMinor: 100_000_00, pct: 95, thresholds: [75, 90, 100],
     })).toEqual({
       title: 'Cuidado, estás muy cerca del tope',
       body: 'Con Farmacia (ARS 15.000) llegaron al 95% del tope de ARS 100.000.',
@@ -174,6 +174,50 @@ describe('avisos de gastos comunes y tope del hogar', () => {
   });
 });
 
+describe('avisos según la configuración del hogar', () => {
+  async function load(concept: string, minor: number, extra: Record<string, unknown> = {}, methodId?: string) {
+    const [method] = await asOwner((tx) => tx<{ id: string }[]>`
+      select id from public.payment_methods where household_id = ${CASA} and payer_member_id is null limit 1`);
+    const [cat] = await asOwner((tx) => tx<{ id: string }[]>`
+      select id from public.categories where household_id = ${CASA} limit 1`);
+    await call(ANA, 'createPurchase', {
+      id: crypto.randomUUID(), concept, amount: { kind: 'perInstallment' in extra ? 'perInstallment' : 'total', minor }, currencyCode: 'ARS',
+      purchasedOn: todayIn('America/Argentina/Buenos_Aires', new Date()), methodId: methodId ?? method!.id, categoryId: cat!.id,
+      split: { scope: 'common' }, ...extra,
+    });
+  }
+
+  test('quien carga recibe el aviso desde el primer umbral del hogar, no desde un número fijo', async () => {
+    await call(ANA, 'setBudget', { amountMinor: 100_000, currencyCode: 'ARS', thresholds: [40, 60] });
+    await load('Súper', 50_000);
+    const rows = await pendingOutbox();
+    expect(rows.map((r) => r.user_id).sort()).toEqual([ANA, BETO, CARO].sort());
+    expect(rows[0]!.payload).toMatchObject({ pct: 50, thresholds: [40, 60] });
+  });
+
+  test('una compra que arranca en la cuota 3 avisa una sola vez', async () => {
+    const [debit] = await asOwner((tx) => tx<{ id: string }[]>`
+      insert into public.payment_methods (household_id, name, payer_member_id, allows_installments)
+      values (${CASA}, 'Débito', (select id from public.household_members where user_id = ${ANA}), true) returning id`);
+    await load('Heladera', 10_000, { installments: { count: 6, first: 3 } }, debit!.id);
+    const rows = await pendingOutbox();
+    expect(rows.map((r) => r.user_id).sort()).toEqual([BETO, CARO].sort());
+    expect(rows[0]!.payload).toMatchObject({ label: 'Heladera' });
+  });
+
+  test('el título según cuán cerca del tope sale de los umbrales del hogar', () => {
+    const title = (pct: number, thresholds: number[]) => formatNotification({
+      type: 'common_expense', transactionId: 't', actorName: 'Ana', label: 'Súper', amountMinor: 1_000, currencyCode: 'ARS',
+      spentMinor: pct * 10, budgetMinor: 1_000, pct, thresholds,
+    }).title;
+    expect(title(50, [40, 60])).toBe('Te estás acercando al tope del mes');
+    expect(title(65, [40, 60])).toBe('Cuidado, estás muy cerca del tope');
+    expect(title(80, [90])).toBe('Nuevo gasto común');
+    expect(title(95, [90])).toBe('Te estás acercando al tope del mes');
+    expect(title(100, [40, 60])).toBe('Tope del hogar alcanzado');
+  });
+});
+
 describe('avisos de pagos', () => {
   test('encola pago pendiente al receptor y confirmación/rechazo al pagador', async () => {
     const today = todayIn('America/Argentina/Buenos_Aires', new Date());
@@ -219,6 +263,47 @@ describe('avisos de pagos', () => {
 });
 
 describe('resúmenes vencidos y despacho a Expo', () => {
+  async function dueStatement() {
+    const [anaMember] = await asOwner((tx) => tx<{ id: string }[]>`
+      select id from public.household_members where user_id = ${ANA}`);
+    const [cycle] = await asOwner((tx) => tx<{ id: string }[]>`
+      select id from public.billing_cycles where household_id = ${CASA} limit 1`);
+    const [method] = await asOwner((tx) => tx<{ id: string }[]>`
+      insert into public.payment_methods (household_id, name, payer_member_id, closing_rule, due_rule)
+      values (${CASA}, 'Visa', ${anaMember!.id}, '{"kind":"day_of_month","day":10}'::jsonb, '{"kind":"day_of_month","day":20}'::jsonb)
+      returning id`);
+    await asOwner((tx) => tx`
+      insert into public.card_statements (household_id, payment_method_id, cycle_id, closes_on, due_on, status)
+      values (${CASA}, ${method!.id}, ${cycle!.id}, '2026-12-01', '2026-12-10', 'estimated')`);
+  }
+
+  test('el aviso de cierre espera a que sea de día en la zona del hogar', async () => {
+    await dueStatement();
+    // 03:00 y 22:00 en Buenos Aires: de noche no se avisa.
+    expect(await asOwner((tx) => enqueueDueStatements(tx, new Date('2026-12-05T06:00:00Z')))).toBe(0);
+    expect(await asOwner((tx) => enqueueDueStatements(tx, new Date('2026-12-06T01:00:00Z')))).toBe(0);
+    expect(await asOwner((tx) => enqueueDueStatements(tx, new Date('2026-12-05T12:00:00Z')))).toBe(1);
+  });
+
+  test('dos despachos a la vez no mandan dos veces, y lo que falla queda pendiente', async () => {
+    await dueStatement();
+    await asOwner((tx) => tx`insert into public.push_tokens (token, user_id, platform) values ('ExponentPushToken[a]', ${ANA}, 'android')`);
+    const now = new Date('2026-12-05T12:00:00Z');
+    await asOwner((tx) => enqueueDueStatements(tx, now));
+
+    await expect(asOwner((tx) => dispatchOutbox(tx, async () => { throw new Error('sin red'); }, { now }))).rejects.toThrow('sin red');
+    expect((await pendingOutbox()).map((r) => r.sent_at)).toEqual([null]);
+
+    let sends = 0;
+    await asOwner((tx) => dispatchOutbox(tx, async (messages) => {
+      sends += 1;
+      const other = await dispatchOutbox(tx, async () => { sends += 1; return []; }, { now });
+      expect(other.processed).toBe(0);
+      return messages.map(() => ({ status: 'ok' as const, id: 't' }));
+    }, { now }));
+    expect(sends).toBe(1);
+  });
+
   test('encola resúmenes estimados vencidos una vez, despacha y borra tokens DeviceNotRegistered', async () => {
     const [anaMember] = await asOwner((tx) => tx<{ id: string }[]>`
       select id from public.household_members where user_id = ${ANA}`);

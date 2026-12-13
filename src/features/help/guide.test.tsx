@@ -80,8 +80,8 @@ test('la guía dice lo que la app hace hoy', () => {
   expect(textOf('reparto')).toContain('sumar 100');
   expect(textOf('reparto')).toContain('Lo ya cargado no cambia');
   expect(textOf('saldos')).toContain('cuando quien cobra confirma');
-  expect(textOf('miembros')).toContain('no salda las deudas');
-  expect(textOf('avisos')).toContain('umbral del tope');
+  expect(textOf('miembros')).toContain('los saldos tienen que estar en cero');
+  expect(textOf('avisos')).toContain('cada gasto común');
   expect(textOf('avisos')).toContain('Mi perfil');
 });
 

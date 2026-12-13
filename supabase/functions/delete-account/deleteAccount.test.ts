@@ -51,7 +51,8 @@ test('cuando quedan otros registrados: promueve al más antiguo, borra gastos so
   // Token push de Ana (debe borrarse).
   await asOwner((tx) => tx`insert into public.push_tokens (token, user_id, platform) values ('ExponentPushToken[ana]', ${ANA}, 'android')`);
 
-  const res = await asOwner((tx) => deleteAccountInTx(tx, ANA));
+  // Le deben su parte del súper y no hay otra persona que administre: se borra aceptando el aviso.
+  const res = await asOwner((tx) => deleteAccountInTx(tx, ANA, new Date(), { allowBalance: true }));
   expect(res).toEqual({ householdDeleted: false, deletedSoloPurchases: 1 });
 
   // Ana queda inactiva, sin user_id y sin push tokens.
@@ -102,4 +103,47 @@ test('usuario sin hogar activo solo limpia tokens', async () => {
 
   const tokens = await asOwner((tx) => tx`select token from public.push_tokens where user_id = ${orphanId}`);
   expect(tokens).toEqual([]);
+});
+
+describe('con saldos, borrar la cuenta sigue la misma regla que salir', () => {
+  const member = async (userId: string) => (await asOwner((tx) => tx<{ id: string }[]>`
+    select id from public.household_members where household_id = ${CASA} and user_id = ${userId}`))[0]!.id;
+
+  async function owe(debtor: string, creditor: string) {
+    const [cat] = await asOwner((tx) => tx<{ id: string }[]>`select id from public.categories where household_id = ${CASA} limit 1`);
+    const [method] = await asOwner((tx) => tx<{ id: string }[]>`
+      select id from public.payment_methods where household_id = ${CASA} and payer_member_id is null limit 1`);
+    await call(creditor, 'createPurchase', {
+      id: crypto.randomUUID(), concept: 'Préstamo', amount: { kind: 'total', minor: 5_000 }, currencyCode: 'ARS',
+      purchasedOn: todayIn('America/Argentina/Buenos_Aires', new Date()), methodId: method!.id, categoryId: cat!.id,
+      split: { scope: 'personal', memberId: await member(debtor) },
+    });
+  }
+
+  const attempt = async (userId: string, allowBalance?: boolean) => {
+    try {
+      await asOwner((tx) => tx.savepoint((sp) => deleteAccountInTx(sp, userId, new Date(), { allowBalance })));
+      return 'ok';
+    } catch (e) {
+      return (e as { data?: { reason?: string } }).data?.reason ?? String(e);
+    }
+  };
+
+  test('si hay un administrador ajeno a la deuda, no se puede ni con el aviso aceptado', async () => {
+    await owe(CARO, BETO); // Ana administra y no participa.
+    expect(await attempt(CARO)).toBe('has_balance');
+    expect(await attempt(CARO, true)).toBe('has_balance');
+  });
+
+  test('si no hay ninguno, avisa y deja borrar al aceptar', async () => {
+    await owe(BETO, ANA); // La única que administra es la acreedora.
+    expect(await attempt(BETO)).toBe('has_balance');
+    expect(await attempt(BETO, true)).toBe('ok');
+  });
+
+  test('con los saldos apagados en el hogar no se mira', async () => {
+    await owe(CARO, BETO);
+    await asOwner((tx) => tx`update public.households set settlement_enabled = false where id = ${CASA}`);
+    expect(await attempt(CARO)).toBe('ok');
+  });
 });

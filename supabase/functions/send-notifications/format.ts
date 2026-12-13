@@ -12,6 +12,7 @@ export type OutboxPayload =
       spentMinor?: number | null;
       budgetMinor?: number | null;
       pct?: number | null;
+      thresholds?: number[] | null;
       route?: string;
     }
   | {
@@ -101,14 +102,17 @@ export function formatNotification(payload: OutboxPayload): PushContent {
           data: { type: 'common_expense', route },
         };
       }
-      if (pct >= 90) {
+      // Los avisos previos son los umbrales del hogar por debajo de 100: el último es el «muy cerca».
+      const warnings = (payload.thresholds ?? []).filter((t) => t < 100).sort((a, b) => a - b);
+      const reached = warnings.filter((t) => pct >= t).length;
+      if (reached > 1 && reached === warnings.length) {
         return {
           title: 'Cuidado, estás muy cerca del tope',
           body: `Con ${payload.label} (${amount}) llegaron al ${pct}% del tope de ${budget}.`,
           data: { type: 'common_expense', route },
         };
       }
-      if (pct >= 75) {
+      if (reached > 0) {
         return {
           title: 'Te estás acercando al tope del mes',
           body: `${payload.actorName} cargó ${payload.label} por ${amount}. Ya van por el ${pct}% del tope (${spent} de ${budget}).`,

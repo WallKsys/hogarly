@@ -4,6 +4,8 @@ import type postgres from 'postgres';
 import { exitTakesShare, proposeExitSplit } from '@/domain/exitSplit.ts';
 import type { SplitBasis } from '@/domain/split.ts';
 import { planSplitChange } from '@/domain/splitChange.ts';
+import { checkExitBalance } from '../api/ops/members.ts';
+import { setIdentity } from '../api/db.ts';
 
 export type Db = postgres.Sql | postgres.TransactionSql;
 export type DeleteAuthUser = (userId: string) => Promise<void>;
@@ -32,7 +34,11 @@ type MemberRow = {
  *   redistribuye su parte en el reparto, borra los gastos que solo lo involucran a él,
  *   archiva sus medios/tarjetas, reasigna dependientes al admin heredero y queda como ex miembro.
  */
-export async function deleteAccountInTx(tx: Db, userId: string, now = new Date()): Promise<DeleteAccountResult> {
+export async function deleteAccountInTx(
+  tx: postgres.TransactionSql, userId: string, now = new Date(), { allowBalance = false }: { allowBalance?: boolean } = {},
+): Promise<DeleteAccountResult> {
+  // La regla de saldos (y los disparadores de la salida) miran el hogar de quien llama.
+  await setIdentity(tx, { sub: userId, role: 'authenticated' });
   await tx`delete from public.push_tokens where user_id = ${userId}`;
   await tx`delete from private.notification_outbox where user_id = ${userId}`;
 
@@ -69,6 +75,11 @@ export async function deleteAccountInTx(tx: Db, userId: string, now = new Date()
     await tx`delete from public.households where id = ${householdId}`;
     return { householdDeleted: true, deletedSoloPurchases: 0 };
   }
+
+  await checkExitBalance(tx, {
+    householdId, callerId: active.id, leaverId: active.id, allowBalance,
+    activeAdmins: all.filter((m) => m.active && m.role === 'admin').map((m) => m.id),
+  });
 
   // Si era el único admin, el rol pasa al miembro registrado activo más antiguo.
   let heir = otherRegistered.find((m) => m.role === 'admin');
@@ -158,9 +169,9 @@ export async function deleteAccount(
   sql: postgres.Sql,
   userId: string,
   deleteAuthUser: DeleteAuthUser,
-  now = new Date(),
+  options: { allowBalance?: boolean } = {},
 ): Promise<DeleteAccountResult> {
-  const outcome = await sql.begin((tx) => deleteAccountInTx(tx, userId, now));
+  const outcome = await sql.begin((tx) => deleteAccountInTx(tx, userId, new Date(), options));
   await deleteAuthUser(userId);
   return outcome;
 }

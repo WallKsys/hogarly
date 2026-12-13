@@ -173,15 +173,40 @@ export async function searchExpenses(filters: SearchFilters): Promise<Expense[]>
       textFilter = [`concept.ilike.${quoted(pattern)}`, ...(ids.length > 0 ? [`category_id.in.(${ids.join(',')})`] : [])].join(',');
     }
   }
-  return load((q) => {
+  type Query = ReturnType<ReturnType<typeof base>['select']>;
+  const matching = (q: Query) => {
     let next = q.is('deleted_at', null);
     if (textFilter !== '') next = next.or(textFilter);
     if (filters.categoryId !== null) next = next.eq('category_id', filters.categoryId);
     if (filters.methodId !== null) next = next.eq('payment_method_id', filters.methodId);
     if (filters.from !== null) next = next.gte('purchased_on', filters.from);
     if (filters.to !== null) next = next.lte('purchased_on', filters.to);
-    return next.order('purchased_on', { ascending: false }).order('created_at', { ascending: false }).limit(SEARCH_LIMIT);
-  });
+    return next.order('purchased_on', { ascending: false }).order('created_at', { ascending: false })
+      .order('purchase_id').order('installment_number');
+  };
+  const ids = await firstOfEachPurchase((from, to) => matching(base().select('id, purchase_id') as unknown as Query).range(from, to));
+  if (ids.length === 0) return [];
+  return load((q) => matching(q.in('id', ids)));
+}
+
+/**
+ * De cada compra que coincide, su primera cuota (llegan ordenadas), hasta `SEARCH_LIMIT` compras: una en
+ * doce cuotas es un resultado y no doce. Se lee de a partes porque el límite es de compras, no de filas.
+ */
+async function firstOfEachPurchase(
+  page: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>,
+): Promise<string[]> {
+  const chosen = new Map<string, string>();
+  for (let from = 0; ;) {
+    const found = await page(from, from + 499);
+    if (found.error) throw found.error;
+    const rows = (found.data ?? []) as { id: string; purchase_id: string }[];
+    for (const row of rows) {
+      if (!chosen.has(row.purchase_id) && chosen.size < SEARCH_LIMIT) chosen.set(row.purchase_id, row.id);
+    }
+    if (rows.length < 500 || chosen.size >= SEARCH_LIMIT) return [...chosen.values()];
+    from += rows.length;
+  }
 }
 
 export const createRefund = (input: Input<'createRefund'>) => callApi('createRefund', input);
