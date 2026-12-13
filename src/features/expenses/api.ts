@@ -42,6 +42,22 @@ export const expenseKey = (userId: string | null, purchaseId: string | null) => 
 export const refundsKey = (userId: string | null, purchaseId: string | null) => ['refunds', userId, purchaseId] as const;
 export const linkableKey = (userId: string | null, query: string) => ['linkable', userId, query] as const;
 
+export type SearchFilters = {
+  text: string;
+  categoryId: string | null;
+  methodId: string | null;
+  from: LocalDate | null;
+  to: LocalDate | null;
+};
+
+export const SEARCH_LIMIT = 50;
+
+export const searchExpensesKey = (userId: string | null, filters: SearchFilters) =>
+  ['search-expenses', userId, filters.text.trim(), filters.categoryId, filters.methodId, filters.from, filters.to] as const;
+
+export const hasSearchFilter = (filters: SearchFilters): boolean =>
+  filters.text.trim() !== '' || filters.categoryId !== null || filters.methodId !== null || filters.from !== null || filters.to !== null;
+
 const COLUMNS = 'id, purchase_id, concept, category_id, payment_method_id, amount_minor, currency_code, purchased_on, installment_number, '
   + 'installment_count, scope, visibility, paid_by_member_id, created_by_member_id, cycle_id, is_refund, refund_of_purchase_id, transaction_shares(member_id, amount_minor)';
 
@@ -136,6 +152,36 @@ export async function fetchLinkable(text: string): Promise<Expense[]> {
     .order('purchased_on', { ascending: false }).order('created_at', { ascending: false }).limit(LINKABLE * 10));
   const seen = new Set<string>();
   return rows.filter((e) => !seen.has(e.purchaseId) && seen.add(e.purchaseId)).slice(0, LINKABLE);
+}
+
+/**
+ * Busca gastos vivos (cuotas y reintegros que quien llama ve), lo más nuevo primero. El texto busca
+ * en el concepto y, si no se eligió una categoría puntual, también en el nombre de la categoría.
+ */
+export async function searchExpenses(filters: SearchFilters): Promise<Expense[]> {
+  if (!hasSearchFilter(filters)) return [];
+  const query = filters.text.trim();
+  let textFilter = '';
+  if (query !== '') {
+    const pattern = likePattern(query);
+    if (filters.categoryId !== null) {
+      textFilter = `concept.ilike.${quoted(pattern)}`;
+    } else {
+      const categories = await supabase.from('categories').select('id').ilike('name', pattern);
+      if (categories.error) throw categories.error;
+      const ids = (categories.data ?? []).map((c) => c.id);
+      textFilter = [`concept.ilike.${quoted(pattern)}`, ...(ids.length > 0 ? [`category_id.in.(${ids.join(',')})`] : [])].join(',');
+    }
+  }
+  return load((q) => {
+    let next = q.is('deleted_at', null);
+    if (textFilter !== '') next = next.or(textFilter);
+    if (filters.categoryId !== null) next = next.eq('category_id', filters.categoryId);
+    if (filters.methodId !== null) next = next.eq('payment_method_id', filters.methodId);
+    if (filters.from !== null) next = next.gte('purchased_on', filters.from);
+    if (filters.to !== null) next = next.lte('purchased_on', filters.to);
+    return next.order('purchased_on', { ascending: false }).order('created_at', { ascending: false }).limit(SEARCH_LIMIT);
+  });
 }
 
 export const createRefund = (input: Input<'createRefund'>) => callApi('createRefund', input);

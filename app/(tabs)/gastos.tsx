@@ -1,10 +1,14 @@
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
+import { Pressable } from 'react-native';
 import { ExpenseList } from '@/features/expenses/ExpenseList';
 import { OutboxBanner } from '@/features/outbox/OutboxBanner';
 import { RecurringList } from '@/features/recurring/RecurringList';
 import { useSyncRecurring } from '@/features/recurring/useSyncRecurring';
 import { es } from '@/i18n/es';
 import { Screen, Segmented } from '@/ui/controls';
+import { Icon } from '@/ui/Icon';
+import { makeStyles, useTheme } from '@/ui/theme';
 import { useRefresh } from '@/ui/useRefresh';
 
 const VIEWS = [
@@ -13,14 +17,26 @@ const VIEWS = [
 ] as const;
 
 export default function Gastos() {
+  const router = useRouter();
+  const styles = useStyles();
+  const { colors } = useTheme();
   const [view, setView] = useState<'movements' | 'recurring'>('movements');
   useSyncRecurring();
   const refresh = useRefresh();
+  const search = (
+    <Pressable accessibilityRole="button" accessibilityLabel={es.search.action} onPress={() => router.push('/buscar')} style={styles.action}>
+      <Icon name="magnify" size={22} color={colors.accent} />
+    </Pressable>
+  );
   return (
-    <Screen tab title={es.expenses.tab} refresh={refresh}>
+    <Screen tab title={es.expenses.tab} action={search} refresh={refresh}>
       <OutboxBanner />
       <Segmented label={es.recurring.view} options={VIEWS} value={view} onChange={setView} />
       {view === 'movements' ? <ExpenseList /> : <RecurringList />}
     </Screen>
   );
 }
+
+const useStyles = makeStyles(() => ({
+  action: { minHeight: 48, minWidth: 48, justifyContent: 'center', alignItems: 'center' },
+}));

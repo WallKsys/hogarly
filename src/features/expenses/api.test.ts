@@ -2,7 +2,7 @@ import { callApi } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 import {
   createPurchase, createRefund, deletePurchase, expenseKey, expensesKey, fetchExpenses, fetchHouseholdInfo, fetchLinkable, fetchPurchase, fetchRefundsOf,
-  linkableKey, moveToNextStatement, refundsKey, updatePurchase,
+  hasSearchFilter, linkableKey, moveToNextStatement, refundsKey, searchExpenses, searchExpensesKey, updatePurchase,
 } from '@/features/expenses/api';
 
 jest.mock('@/lib/supabase', () => ({ supabase: { from: jest.fn() } }));
@@ -14,7 +14,7 @@ function query(result: { data: unknown; error: unknown }) {
   const q: Record<string, unknown> = {
     then: (ok: (r: unknown) => unknown, bad: (e: unknown) => unknown) => Promise.resolve(result).then(ok, bad),
   };
-  for (const name of ['select', 'eq', 'is', 'in', 'order', 'or', 'ilike', 'limit', 'single']) q[name] = (...args: unknown[]) => { calls.push([name, args]); return q; };
+  for (const name of ['select', 'eq', 'gte', 'lte', 'is', 'in', 'order', 'or', 'ilike', 'limit', 'single']) q[name] = (...args: unknown[]) => { calls.push([name, args]); return q; };
   return { q, calls };
 }
 
@@ -159,6 +159,46 @@ describe('fetchLinkable', () => {
     await fetchLinkable('50%_off, "x"');
     const or = made.transactions!.calls.find(([name]) => name === 'or')![1][0] as string;
     expect(or).toBe('concept.ilike."%50\\\\%\\\\_off, \\"x\\"%"');
+  });
+});
+
+describe('searchExpenses', () => {
+  const empty = { text: '  ', categoryId: null, methodId: null, from: null, to: null };
+
+  test('sin filtros no consulta la base y devuelve vacío', async () => {
+    expect(hasSearchFilter(empty)).toBe(false);
+    expect(await searchExpenses(empty)).toEqual([]);
+    expect(supabase.from).not.toHaveBeenCalled();
+  });
+
+  test('con texto sin categoría elegida busca por concepto o nombre de categoría', async () => {
+    const made: Record<string, ReturnType<typeof query>> = {};
+    jest.mocked(supabase.from).mockImplementation(((table: string) => {
+      const result = table === 'categories' ? { data: [{ id: 'c1', name: 'Verdulería' }], error: null } : tables([tx()])[table as 'transactions']!;
+      return (made[table] = query(result)).q;
+    }) as never);
+    const list = await searchExpenses({ ...empty, text: ' verd ' });
+    expect(list.map((e) => e.id)).toEqual(['t1']);
+    expect(made.transactions!.calls).toEqual(expect.arrayContaining([
+      ['is', ['deleted_at', null]],
+      ['or', ['concept.ilike."%verd%",category_id.in.(c1)']],
+    ]));
+  });
+
+  test('con categoría, medio, fechas y texto aplica todos los filtros (y el texto va solo al concepto)', async () => {
+    const made = serve(tables([tx()]));
+    const filters = { text: 'pizza', categoryId: 'c1', methodId: 'm1', from: '2026-12-01', to: '2026-12-31' };
+    expect(searchExpensesKey('u1', filters)).toEqual(['search-expenses', 'u1', 'pizza', 'c1', 'm1', '2026-12-01', '2026-12-31']);
+    const list = await searchExpenses(filters);
+    expect(list.map((e) => e.id)).toEqual(['t1']);
+    expect(made.transactions!.calls).toEqual(expect.arrayContaining([
+      ['is', ['deleted_at', null]],
+      ['or', ['concept.ilike."%pizza%"']],
+      ['eq', ['category_id', 'c1']],
+      ['eq', ['payment_method_id', 'm1']],
+      ['gte', ['purchased_on', '2026-12-01']],
+      ['lte', ['purchased_on', '2026-12-31']],
+    ]));
   });
 });
 
