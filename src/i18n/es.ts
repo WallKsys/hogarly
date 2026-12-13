@@ -378,7 +378,7 @@ export const es = {
     leftUntil: (date: string) => `te quedan hasta el ${date}`,
     over: 'te pasaste',
     used: (percent: number) => `${percent} % del tope gastado`,
-    overUsed: (percent: number) => `Tope superado · ${percent} % gastado`,
+    overUsed: (percent: number) => (percent > 100 ? `Tope superado por un ${percent - 100} %` : 'Tope superado'),
     willOver: 'con los fijos te pasás',
     spent: 'gastado en este período',
     spentEnded: (date: string) => `gastado en el período que terminó el ${date}`,

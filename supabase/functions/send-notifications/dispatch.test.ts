@@ -17,6 +17,62 @@ const pendingOutbox = () =>
     select id, user_id, dedupe_key, payload, sent_at from private.notification_outbox order by id`);
 
 describe('formatNotification', () => {
+  test('formatea gasto común según el porcentaje del tope', () => {
+    expect(formatNotification({
+      type: 'common_expense', transactionId: 't0', actorName: 'Ana', label: 'Verdulería',
+      amountMinor: 12_000_00, currencyCode: 'ARS', spentMinor: null, budgetMinor: null, pct: null,
+    })).toEqual({
+      title: 'Nuevo gasto común',
+      body: 'Ana cargó Verdulería por ARS 12.000.',
+      data: { type: 'common_expense', route: '/(tabs)' },
+    });
+
+    expect(formatNotification({
+      type: 'common_expense', transactionId: 't1', actorName: 'Ana', label: 'Súper',
+      amountMinor: 50_000_00, currencyCode: 'ARS', spentMinor: 50_000_00, budgetMinor: 100_000_00, pct: 50,
+    })).toEqual({
+      title: 'Nuevo gasto común',
+      body: 'Ana cargó Súper por ARS 50.000. Llevan 50% del tope.',
+      data: { type: 'common_expense', route: '/(tabs)' },
+    });
+
+    expect(formatNotification({
+      type: 'common_expense', transactionId: 't2', actorName: 'Beto', label: 'Carnicería',
+      amountMinor: 30_000_00, currencyCode: 'ARS', spentMinor: 80_000_00, budgetMinor: 100_000_00, pct: 80,
+    })).toEqual({
+      title: 'Te estás acercando al tope del mes',
+      body: 'Beto cargó Carnicería por ARS 30.000. Ya van por el 80% del tope (ARS 80.000 de ARS 100.000).',
+      data: { type: 'common_expense', route: '/(tabs)' },
+    });
+
+    expect(formatNotification({
+      type: 'common_expense', transactionId: 't3', actorName: 'Beto', label: 'Farmacia',
+      amountMinor: 15_000_00, currencyCode: 'ARS', spentMinor: 95_000_00, budgetMinor: 100_000_00, pct: 95,
+    })).toEqual({
+      title: 'Cuidado, estás muy cerca del tope',
+      body: 'Con Farmacia (ARS 15.000) llegaron al 95% del tope de ARS 100.000.',
+      data: { type: 'common_expense', route: '/(tabs)' },
+    });
+
+    expect(formatNotification({
+      type: 'common_expense', transactionId: 't4', actorName: 'Ana', label: 'Luz',
+      amountMinor: 15_000_00, currencyCode: 'ARS', spentMinor: 100_000_00, budgetMinor: 100_000_00, pct: 100,
+    })).toEqual({
+      title: 'Tope del hogar alcanzado',
+      body: 'Con Luz (ARS 15.000) llegaron al 100% del tope (ARS 100.000 de ARS 100.000).',
+      data: { type: 'common_expense', route: '/(tabs)' },
+    });
+
+    expect(formatNotification({
+      type: 'common_expense', transactionId: 't5', actorName: 'Ana', label: 'Luz',
+      amountMinor: 60_000_00, currencyCode: 'ARS', spentMinor: 160_000_00, budgetMinor: 100_000_00, pct: 160,
+    })).toEqual({
+      title: 'Tope del hogar superado',
+      body: 'Con Luz (ARS 60.000) se pasaron un 60% del tope (ARS 160.000 de ARS 100.000).',
+      data: { type: 'common_expense', route: '/(tabs)' },
+    });
+  });
+
   test('formatea tope, pagos y resúmenes en español', () => {
     expect(formatNotification({
       type: 'budget', threshold: 75, cycleId: 'c1', currencyCode: 'ARS', spentMinor: 75_000_00, budgetMinor: 100_000_00,
@@ -44,8 +100,8 @@ describe('formatNotification', () => {
   });
 });
 
-describe('avisos de tope del hogar', () => {
-  test('encola una sola vez al cruzar 75%, saltea umbrales menores en saltos grandes y respeta notifications_enabled', async () => {
+describe('avisos de gastos comunes y tope del hogar', () => {
+  test('avisa a los demás en cada gasto común con el % del tope, y también a quien carga desde 75%', async () => {
     const today = todayIn('America/Argentina/Buenos_Aires', new Date());
     // Apagamos avisos para Caro; Ana y Beto los tienen prendidos.
     await asOwner((tx) => tx`update public.household_members set notifications_enabled = false where user_id = ${CARO}`);
@@ -56,9 +112,10 @@ describe('avisos de tope del hogar', () => {
     const [cat] = await asOwner((tx) => tx<{ id: string }[]>`
       select id from public.categories where household_id = ${CASA} limit 1`);
 
-    // 50%: todavía no alcanza ningún umbral.
-    await call(ANA, 'createPurchase', {
-      id: crypto.randomUUID(),
+    // 50%: Ana carga un gasto común -> avisa solo a Beto (no a Ana ni a Caro que tiene avisos apagados).
+    const firstId = crypto.randomUUID();
+    const first = (await call(ANA, 'createPurchase', {
+      id: firstId,
       concept: 'Súper 1',
       amount: { kind: 'total', minor: 50_000 },
       currencyCode: 'ARS',
@@ -66,10 +123,13 @@ describe('avisos de tope del hogar', () => {
       methodId: method!.id,
       categoryId: cat!.id,
       split: { scope: 'common' },
-    });
-    expect(await pendingOutbox()).toEqual([]);
+    })) as { purchaseId: string; version: number };
+    const after50 = await pendingOutbox();
+    expect(after50.map((r) => ({ user: r.user_id, type: r.payload.type, pct: r.payload.pct, label: r.payload.label }))).toEqual([
+      { user: BETO, type: 'common_expense', pct: 50, label: 'Súper 1' },
+    ]);
 
-    // +30% -> 80%: alcanza 75% para Ana y Beto (Caro no).
+    // +30% -> 80% (>= 75%): avisa tanto a Beto como a Ana (creadora).
     await call(ANA, 'createPurchase', {
       id: crypto.randomUUID(),
       concept: 'Súper 2',
@@ -80,33 +140,37 @@ describe('avisos de tope del hogar', () => {
       categoryId: cat!.id,
       split: { scope: 'common' },
     });
-    const after75 = await pendingOutbox();
-    expect(after75.filter((r) => r.sent_at === null).map((r) => ({ user: r.user_id, threshold: r.payload.threshold }))).toEqual([
-      { user: ANA, threshold: 75 },
-      { user: BETO, threshold: 75 },
+    const after80 = await pendingOutbox();
+    const secondBatch = after80.slice(1).map((r) => ({ user: r.user_id, pct: r.payload.pct, label: r.payload.label }));
+    expect(secondBatch).toEqual([
+      { user: ANA, pct: 80, label: 'Súper 2' },
+      { user: BETO, pct: 80, label: 'Súper 2' },
     ]);
 
-    // +30% -> 110%: salta 90% y 100%; marca 90% ya visto y solo encola 100% pendiente.
+    // Editar un gasto ya cargado no genera otro aviso.
+    await call(ANA, 'updatePurchase', {
+      purchaseId: first.purchaseId,
+      version: first.version,
+      scope: 'this',
+      installmentNumber: 1,
+      changes: { concept: 'Súper 1 editado' },
+    });
+    expect((await pendingOutbox()).length).toBe(after80.length);
+
+    // Un gasto personal no genera aviso.
+    const [anaMember] = await asOwner((tx) => tx<{ id: string }[]>`
+      select id from public.household_members where household_id = ${CASA} and user_id = ${ANA}`);
     await call(ANA, 'createPurchase', {
       id: crypto.randomUUID(),
-      concept: 'Súper 3',
-      amount: { kind: 'total', minor: 30_000 },
+      concept: 'Café propio',
+      amount: { kind: 'total', minor: 5_000 },
       currencyCode: 'ARS',
       purchasedOn: today,
       methodId: method!.id,
       categoryId: cat!.id,
-      split: { scope: 'common' },
+      split: { scope: 'personal', memberId: anaMember!.id },
     });
-    const after110 = await pendingOutbox();
-    const pendingThresholds = after110
-      .filter((r) => r.sent_at === null)
-      .map((r) => ({ user: r.user_id, threshold: r.payload.threshold }));
-    expect(pendingThresholds).toEqual([
-      { user: ANA, threshold: 75 },
-      { user: BETO, threshold: 75 },
-      { user: ANA, threshold: 100 },
-      { user: BETO, threshold: 100 },
-    ]);
+    expect((await pendingOutbox()).length).toBe(after80.length);
   });
 });
 
