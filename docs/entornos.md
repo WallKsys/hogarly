@@ -356,7 +356,7 @@ Probar con importes chicos y borrar después lo cargado. El tope queda puesto: n
 
 ## Pantallas como en el boceto: cómo publicarla y probarla
 
-Cambia cómo se ven Gastos, el detalle con una persona y Cargar/editar, y suma arrastrar hacia abajo para actualizar. No cambia la base ni la función `api`: alcanza con la actualización de la app. Con el visto bueno de quien es dueño del hogar:
+Cambia cómo se ven Gastos, el detalle con una persona y Cargar/editar, y suma arrastrar hacia abajo para actualizar. No cambia la base. Las pantallas llegan con la actualización de la app; además, `api` cambia para que el Efectivo de un hogar **nuevo** reparta según la regla del hogar (`npx supabase functions deploy api --remote --yes`, con su visto bueno). Un hogar ya creado se cambia en Configuración → Medios de pago → Efectivo → "Regla del hogar". Con el visto bueno de quien es dueño del hogar:
 
 1. Comprobar que la actualización le va a llegar al APK instalado: `npx expo-updates fingerprint:generate --platform android` tiene que dar el mismo `hash` que `unzip -p hogarly-rediseno-3.apk assets/fingerprint`. Si no coincide, no seguir.
 2. La actualización, con los tres comandos de [Actualizaciones a distancia](#actualizaciones-a-distancia) (`-m "pantallas como en el boceto"`).

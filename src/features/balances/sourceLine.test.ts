@@ -6,8 +6,10 @@ const line = (amountMinor: number, kind: BalanceLine['kind'] = 'expense'): Balan
   kind, amountMinor, currencyCode: 'ARS', purchaseId: 'p1', paymentId: null, occurredOn: '2026-12-12', concept: 'Heladera',
   installmentNumber: 1, installmentCount: 1, pending: false,
 });
+/** La fecha viaja con espacios que no se cortan; para comparar el texto se leen como comunes. */
+const plain = (r: ReturnType<typeof sourceLine>) => ({ ...r, detail: r.detail.replace(/\u00a0/g, ' ') });
 const see = (l: BalanceLine, total: number, over: { memberId?: string; otherId?: string; meId?: string } = {}) =>
-  sourceLine(l, { memberId: 'ana', otherId: 'beto', meId: 'ana', total, today: '2026-12-12', nameOf: (id) => NAMES[id]!, ...over });
+  plain(sourceLine(l, { memberId: 'ana', otherId: 'beto', meId: 'ana', total, today: '2026-12-12', nameOf: (id) => NAMES[id]!, ...over }));
 
 // `amountMinor` positivo: `memberId` debe. Arriba se ve el total sin signo: lo que le suma va sin signo.
 test('me deben: lo que pagué suma y es su parte', () => {
@@ -49,4 +51,10 @@ test('un pago solo dice el día', () => {
 test('lo de otro año dice el año', () => {
   expect(see({ ...line(-100), occurredOn: '2025-12-03' }, -100).detail).toBe('Su parte · pagaste vos · 3 dic 2025');
   expect(see({ ...line(-100, 'payment'), occurredOn: '2025-12-03' }, 100).detail).toBe('3 dic 2025');
+});
+
+test('el día y el mes no se separan al pasar de renglón', () => {
+  const view = { memberId: 'ana', otherId: 'beto', meId: 'ana', total: -100, today: '2026-12-12', nameOf: (id: string) => NAMES[id]! };
+  expect(sourceLine(line(-100), view).detail).toContain('12\u00a0dic');
+  expect(sourceLine({ ...line(-100), occurredOn: '2025-12-03' }, view).detail).toContain('3\u00a0dic\u00a02025');
 });

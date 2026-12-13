@@ -276,6 +276,29 @@ describe('de dónde sale', () => {
   });
 });
 
+describe('un pago confirmado dentro de "De dónde sale"', () => {
+  const green = [palettes.light.positive, palettes.dark.positive];
+  const confirmed = (amountMinor: number) => line({ kind: 'payment', purchaseId: null, paymentId: 'pay1', concept: null, amountMinor });
+
+  test('lo que me pagaron va con "−" y en verde, como lo demás que resta', async () => {
+    jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: -10000 }), confirmed(3000)]);
+    jest.mocked(fetchPayments).mockResolvedValue([paid({ fromId: 'm-beto', toId: 'm-ana', status: 'confirmed' })]);
+    await open();
+    expect(await screen.findByText(es.payments.who('Beto', 'Ana'))).toBeTruthy();
+    expect(green).toContain((StyleSheet.flatten(screen.getByText('−ARS 30,00').props.style) as { color: string }).color);
+    expect(screen.getByRole('button', { name: es.payments.undo })).toBeTruthy();
+  });
+
+  test('uno que suma al total va sin signo', async () => {
+    jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: 10000 }), confirmed(3000)]);
+    jest.mocked(fetchPayments).mockResolvedValue([paid({ fromId: 'm-beto', toId: 'm-ana', status: 'confirmed' })]);
+    await open();
+    expect(await screen.findByText(es.payments.who('Beto', 'Ana'))).toBeTruthy();
+    expect(screen.getAllByText('ARS 30,00').length).toBeGreaterThan(0);
+    expect(screen.queryByText('−ARS 30,00')).toBeNull();
+  });
+});
+
 // Va al final: navegar deja la ruta abierta para las pruebas que siguen.
 test('tocar un gasto con concepto lo abre', async () => {
   jest.mocked(fetchDetail).mockResolvedValue([line({})]);

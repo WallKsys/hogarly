@@ -54,11 +54,12 @@ export function CurrencySection({ memberId, otherId, meId, people, nameOf, curre
   const waiting = pending.filter((l) => l.kind === 'payment' && Math.sign(l.amountMinor) === -Math.sign(total))
     .reduce((sum, l) => sum + Math.abs(l.amountMinor), 0);
 
-  const card = (p: Payment) => <PaymentCard key={p.id} payment={p} meId={meId} people={people} />;
+  const card = (p: Payment, shownMinor?: number) => <PaymentCard key={p.id} payment={p} meId={meId} people={people} {...(shownMinor !== undefined && { shownMinor })} />;
   const row = (l: BalanceLine, index: number) => {
     // Un pago se ve como tarjeta, con sus botones; si todavía no se leyó, queda el renglón.
     const payment = l.kind === 'payment' ? payments?.find((p) => p.id === l.paymentId) : undefined;
-    if (payment) return card(payment);
+    // El que ya cuenta lleva el signo como los demás renglones; el que espera confirmación, todavía no.
+    if (payment) return card(payment, l.pending ? undefined : sourceLine(l, { memberId, otherId, meId, total, today, nameOf }).shownMinor);
     const concept = l.kind === 'payment' ? es.balances.payment : l.concept ?? es.balances.noConcept;
     const title = l.installmentCount > 1 ? `${concept} ${l.installmentNumber}/${l.installmentCount}` : concept;
     const { shownMinor, detail } = sourceLine(l, { memberId, otherId, meId, total, today, nameOf });
@@ -108,7 +109,7 @@ export function CurrencySection({ memberId, otherId, meId, people, nameOf, curre
       {rejected.length > 0 && (
         <>
           <SectionTitle>{es.payments.rejectedTitle}</SectionTitle>
-          {rejected.map(card)}
+          {rejected.map((p) => card(p))}
         </>
       )}
     </>

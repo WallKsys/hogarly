@@ -316,6 +316,7 @@ export const es = {
     note: 'Nota (opcional)',
     save: 'Guardar',
     line: (from: string, to: string, money: string) => `Pago de ${from} a ${to}: ${money}`,
+    who: (from: string, to: string) => `Pago de ${from} a ${to}`,
     pending: 'Por confirmar',
     confirmed: 'Confirmado',
     rejected: (note: string) => `Rechazado: ${note}`,

@@ -194,7 +194,7 @@ Al comparar la app con el boceto en verde (`.superpowers/brainstorm/17848-179710
 **Detalle con una persona**
 - El bloque: el nombre de la persona, el número y "te debe al período actual" o "le debés al período actual".
 - "De dónde sale": una tarjeta por renglón, con el ícono de la categoría y "Su parte · pagaste vos" o "Tu parte · pagó Beto", más la fecha.
-- Signo: suma al número de arriba, sin signo; resta, con "−" y en verde.
+- Signo: suma al número de arriba, sin signo; resta, con "−" y en verde. Los pagos confirmados, igual.
 
 **Cargar y editar**
 - Arriba, la flecha y el selector "Gasto / Reintegro", sin título repetido. Sin el enlace "Cancelar": la flecha hace lo mismo.
@@ -203,6 +203,8 @@ Al comparar la app con el boceto en verde (`.superpowers/brainstorm/17848-179710
 - "Pagado con": título y tarjeta con el medio elegido, los otros en letra chica y "Cambiar".
 - Fecha, Cuotas, Pagó y Reparto en una sola tarjeta.
 - El botón dice "Guardar gasto" o "Guardar reintegro".
+
+**El Efectivo de un hogar nuevo** reparte según la regla del hogar, como cualquier otro medio (antes preguntaba cada vez). "Preguntar" sigue para quien lo elija en un medio.
 
 **Arrastrar para actualizar** (pedido por el dueño, 2026-12-12; no está en el boceto): en Inicio, Gastos, Saldos y el detalle con una persona, arrastrar hacia abajo vuelve a leer todo y genera los fijos pendientes. La app ya se actualiza sola con los cambios de otros y al volver a ella; esto es para cuando vuelve la señal o un aviso se perdió. Los formularios no lo tienen: releer debajo de lo que se está escribiendo confunde.
 

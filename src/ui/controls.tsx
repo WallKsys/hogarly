@@ -400,8 +400,19 @@ export function BigFigure({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** Sin caja el número ocupa lo que hay: uno largo se achica para que no se corte. */
-const bigSize = (value: string) => (value.length > 12 ? 28 : value.length > 8 ? 36 : 48);
+/** Lo que ocupa la moneda al lado del monto sin caja; del otro lado va un hueco igual, y el número queda al centro. */
+const SIDE = 80;
+
+/**
+ * El tamaño del número sin caja: se achica para que se lea entero, y si ni así entra al centro usa también
+ * el hueco.
+ */
+function bigAmountSize(screenWidth: number, chars: number) {
+  const room = screenWidth - 32 - 8 - (SIDE + 8); // márgenes de la pantalla y del renglón, y la moneda
+  const fit = (width: number) => Math.min(48, Math.floor(width / (Math.max(chars, 1) * 0.6))); // una cifra en negrita mide ~0,6
+  const between = fit(room - (SIDE + 8));
+  return between >= 28 ? { centered: true, fontSize: between } : { centered: false, fontSize: Math.min(28, fit(room)) };
+}
 
 /** El monto, grande, con la moneda al lado. */
 export function AmountField({ label, value, onChangeText, currency, onPressCurrency, error, big = false }: {
@@ -417,16 +428,19 @@ export function AmountField({ label, value, onChangeText, currency, onPressCurre
 }) {
   const styles = useStyles();
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const size = bigAmountSize(width, value.length);
+  const unit = onPressCurrency ? (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${es.currency.label}: ${currency}`} onPress={onPressCurrency} style={[styles.currencyButton, big && styles.currencyPill]}>
+      <Text maxFontSizeMultiplier={1.3} style={styles.currency}>{currency}</Text>
+      <Icon name="chevron-down" size={20} color={colors.muted} />
+    </Pressable>
+  ) : <Text maxFontSizeMultiplier={1.3} style={styles.currency}>{currency}</Text>;
   return (
     <View style={styles.field}>
       {!big && <Label>{label}</Label>}
       <View testID={big ? 'monto-grande' : undefined} style={big ? styles.bigAmount : styles.amountBox}>
-        {onPressCurrency ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={`${es.currency.label}: ${currency}`} onPress={onPressCurrency} style={[styles.currencyButton, big && styles.currencyPill]}>
-            <Text style={styles.currency}>{currency}</Text>
-            <Icon name="chevron-down" size={20} color={colors.muted} />
-          </Pressable>
-        ) : <Text style={styles.currency}>{currency}</Text>}
+        {big ? <View testID="monto-moneda" style={styles.side}>{unit}</View> : unit}
         <TextInput
           accessibilityLabel={label}
           keyboardType="decimal-pad"
@@ -434,9 +448,10 @@ export function AmountField({ label, value, onChangeText, currency, onPressCurre
           placeholder="0"
           placeholderTextColor={colors.muted}
           maxFontSizeMultiplier={1}
-          style={[styles.amount, big && styles.amountCentered, big && { fontSize: bigSize(value) }]}
+          style={[styles.amount, big && styles.amountCentered, big && { fontSize: size.fontSize }]}
           value={value}
         />
+        {big && size.centered && <View testID="monto-hueco" style={styles.side} />}
       </View>
       <ErrorText>{error}</ErrorText>
     </View>
@@ -453,6 +468,7 @@ const useStyles = makeStyles((c) => ({
   currency: { fontSize: 18, fontWeight: '700', color: c.muted },
   currencyButton: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 2 },
   bigAmount: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 },
+  side: { width: SIDE, alignItems: 'flex-start' },
   currencyPill: { backgroundColor: c.soft, borderRadius: 14, paddingHorizontal: 12 },
   amountCentered: { textAlign: 'center', color: c.accent, fontWeight: '700' },
   amount: { flex: 1, minHeight: 72, fontSize: 48, fontVariant: ['tabular-nums'], textAlign: 'right', color: c.text },

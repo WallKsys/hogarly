@@ -110,12 +110,33 @@ test('el monto de Cargar va al centro, sin caja, en el color de la app, y sin r�
   expect(screen.getByText('ARS')).toBeTruthy();
 });
 
-test.each([['1234567,89', 36], ['123456789,12', 36], ['1234567890,12', 28]])(
-  'un monto largo (%s) se achica para que se lea entero', async (value, size) => {
-    await renderScreen(() => <Screen><AmountField big label="Monto" value={value} onChangeText={() => {}} currency="ARS" /></Screen>);
-    expect(styleOf(screen.getByLabelText('Monto')).fontSize).toBe(size);
-  },
-);
+describe('el monto de Cargar, según el ancho del celular', () => {
+  const at = async (width: number, value: string) => {
+    const spy = jest.spyOn(require('react-native/Libraries/Utilities/useWindowDimensions'), 'default')
+      .mockReturnValue({ width, height: 800, scale: 3, fontScale: 1 });
+    await renderScreen(() => <Screen><AmountField big label="Monto" value={value} onChangeText={() => {}} currency="ARS" onPressCurrency={() => {}} /></Screen>);
+    const size = styleOf(screen.getByLabelText('Monto')).fontSize;
+    spy.mockRestore();
+    return size;
+  };
+
+  test('queda al centro: del otro lado hay un hueco del mismo ancho que la moneda', async () => {
+    expect(await at(434, '10')).toBe(48);
+    const side = styleOf(screen.getByTestId('monto-moneda')).width;
+    expect(side).toBeGreaterThan(0);
+    expect(styleOf(screen.getByTestId('monto-hueco')).width).toBe(side);
+  });
+
+  test.each([[434, '123456789,50', 30], [360, '1234567', 34]])('en %i, %s se achica y sigue al centro', async (width, value, size) => {
+    expect(await at(width, value)).toBe(size);
+    expect(screen.getByTestId('monto-hueco')).toBeTruthy();
+  });
+
+  test.each([[434, '1234567890123'], [360, '123456789,50']])('en %i, %s ya no entra al centro y usa el hueco', async (width, value) => {
+    expect(await at(width, value)).toBeLessThanOrEqual(28);
+    expect(screen.queryByTestId('monto-hueco')).toBeNull();
+  });
+});
 
 test('en una tarjeta agrupada la fila no dibuja la suya, y lo que abre su hoja sí', async () => {
   await renderScreen(() => (

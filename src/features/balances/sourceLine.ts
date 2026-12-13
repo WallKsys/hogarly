@@ -9,7 +9,8 @@ export function sourceLine(line: BalanceLine, { memberId, otherId, meId, total, 
   // Arriba el total va sin signo: lo que le suma se muestra sin signo y lo que le resta, con "−".
   const shownMinor = total > 0 ? line.amountMinor : -line.amountMinor;
   // Acá está toda la historia: lo de otro año dice cuál.
-  const date = line.occurredOn.slice(0, 4) === today.slice(0, 4) ? formatDayMonth(line.occurredOn) : formatDate(line.occurredOn);
+  // Con espacios que no se cortan: en un renglón largo, el día y el mes bajan juntos.
+  const date = (line.occurredOn.slice(0, 4) === today.slice(0, 4) ? formatDayMonth(line.occurredOn) : formatDate(line.occurredOn)).replace(/ /g, '\u00a0');
   if (line.kind === 'payment') return { shownMinor, detail: date };
   const refund = line.kind === 'refund';
   // Positivo, `memberId` debe: pagó la otra persona. En un reintegro las partes son negativas y se invierte.
