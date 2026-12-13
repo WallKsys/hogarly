@@ -8,10 +8,16 @@ import { errorText, isNoSignal } from '@/lib/api';
 import { Button, Card, ErrorText, Field, Help, InfoRow, LinkButton } from '@/ui/controls';
 import { useSave } from '@/ui/useSave';
 
-type Props = { payment: Payment; meId: string; people: (PayParty & { name: string })[] };
+type Props = {
+  payment: Payment;
+  meId: string;
+  people: (PayParty & { name: string })[];
+  /** Dentro de "De dónde sale": cuánto, con el signo contra el total de arriba. */
+  shownMinor?: number;
+};
 
 /** Un pago y lo que quien mira puede hacer con él. */
-export function PaymentCard({ payment, meId, people }: Props) {
+export function PaymentCard({ payment, meId, people, shownMinor }: Props) {
   // Lo que se abrió, con su versión: si alguien lo cambia mientras tanto, se rechaza en vez de pisarlo.
   const [open, setOpen] = useState<{ kind: 'edit' | 'reject' | 'cancel'; payment: Payment } | null>(null);
   const [note, setNote] = useState('');
@@ -37,7 +43,14 @@ export function PaymentCard({ payment, meId, people }: Props) {
   }
   return (
     <Card>
-      <InfoRow label={es.payments.line(nameOf(payment.fromId), nameOf(payment.toId), formatMoney(payment.amountMinor, payment.currencyCode))} detail={detail} />
+      {shownMinor === undefined
+        ? <InfoRow label={es.payments.line(nameOf(payment.fromId), nameOf(payment.toId), formatMoney(payment.amountMinor, payment.currencyCode))} detail={detail} />
+        : (
+          <InfoRow
+            label={es.payments.who(nameOf(payment.fromId), nameOf(payment.toId))} detail={detail}
+            amount={`${shownMinor < 0 ? '−' : ''}${formatMoney(payment.amountMinor, payment.currencyCode)}`} positive={shownMinor < 0}
+          />
+        )}
       {open?.kind === 'reject' && actions.includes('reject') ? (
         <>
           <Field label={es.payments.rejectNote} value={note} onChangeText={setNote} maxLength={200} />

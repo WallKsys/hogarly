@@ -42,9 +42,14 @@ export function useDateChoice(info: HouseholdInfo, now: Date = new Date(), initi
   };
 }
 
+/** Si la fecha cae en un período anterior, que se sepa antes de guardar. */
+export function PeriodNote({ state: { date, ok, startsOn } }: { state: ReturnType<typeof useDateChoice> }) {
+  return ok && date < startsOn ? <Help>{es.expenses.pastPeriod}</Help> : null;
+}
+
 /** `periodNote`: avisar si la fecha cae en un período anterior (vale para gastos, no para pagos). */
 export function DateFields({ state, periodNote = true }: { state: ReturnType<typeof useDateChoice>; periodNote?: boolean }) {
-  const { date, today, ok, error, startsOn, setChoice, pick } = state;
+  const { date, today, error, setChoice, pick } = state;
   const [calendar, setCalendar] = useState(false);
   const chosen: Choice = date === today ? 'today' : date === addDays(today, -1) ? 'yesterday' : 'other';
   const shown = chosen === 'today' ? es.expenses.today : chosen === 'yesterday' ? es.expenses.yesterday : formatDate(date);
@@ -73,7 +78,7 @@ export function DateFields({ state, periodNote = true }: { state: ReturnType<typ
           onDismiss={() => setCalendar(false)}
         />
       )}
-      {periodNote && ok && date < startsOn && <Help>{es.expenses.pastPeriod}</Help>}
+      {periodNote && <PeriodNote state={state} />}
     </>
   );
 }

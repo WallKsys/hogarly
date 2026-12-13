@@ -2,9 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import { byCurrency } from '@/domain/currencies';
 import { showsRejected } from '@/domain/payments';
 import { useSession } from '@/features/auth/SessionProvider';
-import { detailKey, fetchDetail, type BalanceLine } from '@/features/balances/api';
+import { detailKey, fetchDetail, fetchPurchaseCategories, type BalanceLine } from '@/features/balances/api';
 import { CurrencySection } from '@/features/balances/CurrencySection';
 import { fetchHouseholdInfo, householdInfoKey } from '@/features/expenses/api';
+import { categoriesKey, fetchCategories } from '@/features/household/categories';
 import { useRoster } from '@/features/balances/useRoster';
 import type { Payment } from '@/features/payments/api';
 import { usePayments } from '@/features/payments/usePayments';
@@ -13,6 +14,7 @@ import { formatMoney } from '@/i18n/format';
 import { Help, Screen } from '@/ui/controls';
 import { Hero } from '@/ui/Hero';
 import { QueryStatus } from '@/ui/QueryStatus';
+import { useRefresh } from '@/ui/useRefresh';
 
 /** Lo que `memberId` y `otherId` se deben, renglón por renglón y sin mezclar monedas. Los pagos sin confirmar van aparte y no suman. */
 export function PairDetail({ memberId, otherId }: { memberId: string; otherId: string }) {
@@ -21,10 +23,16 @@ export function PairDetail({ memberId, otherId }: { memberId: string; otherId: s
   const info = useQuery({ queryKey: householdInfoKey(userId), queryFn: fetchHouseholdInfo });
   const lines = useQuery({ queryKey: detailKey(userId, memberId, otherId), queryFn: () => fetchDetail(memberId, otherId) });
   const payments = usePayments();
+  const refresh = useRefresh();
+  // Solo para el ícono de cada renglón: sin ellas se ve la inicial.
+  const categories = useQuery({ queryKey: categoriesKey(userId), queryFn: fetchCategories });
+  const purchaseIds = [...new Set((lines.data ?? []).flatMap((l) => (l.purchaseId === null ? [] : [l.purchaseId])))].sort();
+  const bought = useQuery({ queryKey: ['balances', userId, 'categories', purchaseIds], queryFn: () => fetchPurchaseCategories(purchaseIds), enabled: lines.data !== undefined });
+  const categoryOf = (l: BalanceLine) => categories.data?.find((c) => c.id === bought.data?.[l.purchaseId ?? '']);
 
   if (!members.data || !me || !info.data || !lines.data) {
     return (
-      <Screen back title={es.balances.tab}>
+      <Screen back title={es.balances.tab} refresh={refresh}>
         <QueryStatus query={[members, info, lines].find((q) => !q.data) ?? lines} />
       </Screen>
     );
@@ -57,17 +65,25 @@ export function PairDetail({ memberId, otherId }: { memberId: string; otherId: s
   const several = sections.length > 1;
   const only = sections[0]!;
 
+  // Mirando lo propio, el título es la persona y debajo del número va quién debe; a cargo de otro, la frase entera.
+  const mine = memberId === me.id;
   const hero = several
-    ? <Hero back title={es.balances.pairTitle(memberId === me.id ? null : subject, other)} />
-    : <Hero back title={only.heading} {...(only.total !== 0 && { figure: formatMoney(Math.abs(only.total), only.currencyCode) })} />;
+    ? <Hero back title={es.balances.pairTitle(mine ? null : subject, other)} />
+    : (
+      <Hero
+        back title={mine ? other : only.heading}
+        {...(only.total !== 0 && { figure: formatMoney(Math.abs(only.total), only.currencyCode) })}
+        {...(mine && { caption: only.total === 0 ? es.balances.evenNow : only.total > 0 ? es.balances.youOweNow : es.balances.owesYouNow })}
+      />
+    );
 
   return (
-    <Screen back hero={hero}>
+    <Screen back hero={hero} refresh={refresh}>
       {lines.isError && <Help>{es.offline.title}</Help>}
       {sections.map((s) => (
         <CurrencySection
           key={s.currencyCode} {...s} titled={several} memberId={memberId} otherId={otherId} meId={me.id} people={people} nameOf={nameOf}
-          payments={payments.data}
+          payments={payments.data} categoryOf={categoryOf} today={info.data.today}
         />
       ))}
     </Screen>

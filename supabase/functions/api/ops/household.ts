@@ -68,7 +68,7 @@ export async function createHousehold(ctx: Ctx, input: In<'createHousehold'>): P
     await tx`insert into public.categories ${tx(input.categories.map((name) => ({ household_id: id, name })))}`;
   }
   await tx`insert into public.payment_methods (household_id, name, default_split_mode)
-           values (${id}, ${input.cashName}, 'ask_always')`;
+           values (${id}, ${input.cashName}, 'household_rule')`;
   await ensureCycleForDate(ctx, id, todayIn(input.timeZone, ctx.now));
   return { householdId: id };
 }

@@ -1,4 +1,4 @@
-import { balancesKey, detailKey, fetchBalances, fetchDetail, fetchFormerMembers, fetchTransfers, formerKey, transfersKey } from '@/features/balances/api';
+import { balancesKey, detailKey, fetchBalances, fetchDetail, fetchFormerMembers, fetchPurchaseCategories, fetchTransfers, formerKey, transfersKey } from '@/features/balances/api';
 import { supabase } from '@/lib/supabase';
 
 jest.mock('@/lib/supabase', () => ({ supabase: { rpc: jest.fn(), from: jest.fn() } }));
@@ -62,4 +62,25 @@ test('fetchFormerMembers trae a quienes ya no están, con su responsable', async
   expect(await fetchFormerMembers()).toEqual([{ id: 'x', name: 'Dani', guardianId: 'ana' }, { id: 'y', name: 'Ex miembro', guardianId: null }]);
   expect(supabase.from).toHaveBeenCalledWith('household_members');
   expect(eq).toHaveBeenCalledWith('status', 'inactive');
+});
+
+test('las categorías de las compras que se ven, o nada si no hay ninguna', async () => {
+  const inList = jest.fn().mockResolvedValue({ data: [{ purchase_id: 'p1', category_id: 'c1' }, { purchase_id: 'p1', category_id: 'c1' }], error: null });
+  const select = jest.fn(() => ({ in: inList }));
+  jest.mocked(supabase.from).mockReturnValue({ select } as never);
+  expect(await fetchPurchaseCategories(['p1'])).toEqual({ p1: 'c1' });
+  expect(inList).toHaveBeenCalledWith('purchase_id', ['p1']);
+  jest.mocked(supabase.from).mockClear();
+  expect(await fetchPurchaseCategories([])).toEqual({});
+  expect(supabase.from).not.toHaveBeenCalled();
+});
+
+test('con mucha historia las categorías se piden por tandas, para no pasarse de largo en la consulta', async () => {
+  const inList = jest.fn(async (_column: string, ids: string[]) => ({ data: ids.map((id) => ({ purchase_id: id, category_id: `c-${id}` })), error: null }));
+  jest.mocked(supabase.from).mockReturnValue({ select: () => ({ in: inList }) } as never);
+  const ids = Array.from({ length: 120 }, (_, i) => `p${i}`);
+  const found = await fetchPurchaseCategories(ids);
+  expect(inList.mock.calls.map((c) => c[1].length)).toEqual([50, 50, 20]);
+  expect(Object.keys(found)).toHaveLength(120);
+  expect(found.p119).toBe('c-p119');
 });

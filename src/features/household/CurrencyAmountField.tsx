@@ -15,6 +15,7 @@ export function CurrencyAmountField({ onCurrency, locked, ...amount }: {
   onCurrency?: (code: string) => void;
   locked?: string;
   error?: string;
+  big?: boolean;
 }) {
   const { userId } = useSession();
   const [open, setOpen] = useState(false);

@@ -3,6 +3,7 @@ import { act } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { StyleSheet } from 'react-native';
 import { es } from '@/i18n/es';
+import { pull, pullControl } from '@/test/pull';
 import { renderScreen } from '@/test/renderScreen';
 import { Button, Field, LinkButton, Row, Screen } from '@/ui/controls';
 import { Hero, HeroLink } from '@/ui/Hero';
@@ -73,4 +74,17 @@ test.each(['light', 'dark'] as const)('una acción secundaria se ve como botón,
 test('la acción sobre el bloque de color también es un botón', async () => {
   await renderScreen(() => <Screen hero={<Hero title="Casa"><HeroLink label="Poner tope" onPress={() => {}} /></Hero>} />);
   expect(styleOf(screen.getByRole('button', { name: 'Poner tope' }))).toMatchObject({ backgroundColor: palettes.light.onHero, borderRadius: 14 });
+});
+
+test('con "refresh", arrastrar hacia abajo lo llama y el indicador lo muestra', async () => {
+  const onRefresh = jest.fn();
+  await renderScreen(() => <Screen tab title="X" refresh={{ refreshing: true, onRefresh }} />);
+  expect(pullControl()?.props.refreshing).toBe(true);
+  await pull();
+  expect(onRefresh).toHaveBeenCalledTimes(1);
+});
+
+test('un formulario no se actualiza arrastrando', async () => {
+  await renderScreen(() => <Screen back title="X" />);
+  expect(pullControl()).toBeUndefined();
 });

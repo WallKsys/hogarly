@@ -57,7 +57,7 @@ describe('createHousehold', () => {
     expect(abuela).toMatchObject({ user_id: null, display_name: 'Abuela', role: 'member', visibility: 'open', weight: 0 });
     expect(abuela!.guardian_member_id).toEqual(expect.any(String));
     expect(seen.categories).toEqual(['Casa', 'Comida', 'Otros']);
-    expect(seen.methods).toEqual([{ name: 'Efectivo', payer_member_id: null, default_split_mode: 'ask_always', allows_installments: false }]);
+    expect(seen.methods).toEqual([{ name: 'Efectivo', payer_member_id: null, default_split_mode: 'household_rule', allows_installments: false }]);
     // El 24 en Buenos Aires, aunque en UTC ya sea el 25: el período que termina ese día.
     expect(seen.cycles).toEqual([{ seq: 0, starts_on: '2026-11-25', ends_on: '2026-12-24' }]);
   });

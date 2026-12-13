@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import Carga from '../../../app/carga/index';
 import type { Member } from '@/domain/permissions';
 import { useSession } from '@/features/auth/SessionProvider';
@@ -50,7 +50,10 @@ const reciente = original({ id: 'r', purchaseId: 'p3', concept: 'Heladera', cate
 const type = async (label: string, text: string) => fireEvent.changeText(await screen.findByLabelText(label), text);
 const choose = async (name: string | RegExp) => fireEvent.press(await screen.findByRole('radio', { name }));
 const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
-const save = async () => fireEvent.press(await screen.findByRole('button', { name: es.expenses.save }));
+/** El botón de guardar dice qué guarda. */
+const SAVE = new RegExp(`^(${es.expenses.saveExpense}|${es.expenses.saveRefund})$`);
+const save = async () => fireEvent.press(await screen.findByRole('button', { name: SAVE }));
+const writeConcept = async (text: string) => { await press(es.expenses.addConcept); await type(es.expenses.concept, text); };
 const sent = () => jest.mocked(createPurchase).mock.calls[0]?.[0];
 
 beforeEach(() => {
@@ -72,7 +75,7 @@ beforeEach(() => {
 test('una compra común en efectivo: monto, concepto y guardar', async () => {
   await renderScreen(Carga);
   await type(es.expenses.amount, '1.250,50');
-  await type(es.expenses.concept, 'Verdulería');
+  await writeConcept('Verdulería');
   await save();
   await waitFor(() => expect(createPurchase).toHaveBeenCalledTimes(1));
   expect(sent()).toMatchObject({
@@ -84,7 +87,7 @@ test('una compra común en efectivo: monto, concepto y guardar', async () => {
 
 test('el botón espera un monto válido', async () => {
   await renderScreen(Carga);
-  const button = await screen.findByRole('button', { name: es.expenses.save });
+  const button = await screen.findByRole('button', { name: SAVE });
   expect(button).toBeDisabled();
   await type(es.expenses.amount, '0');
   expect(button).toBeDisabled();
@@ -110,7 +113,7 @@ test('un total que no alcanza para un centavo por cuota no deja guardar', async 
   await type(es.expenses.amount, '0,05');
   await openRow(es.expenses.installments);
   await type(es.expenses.installments, '12');
-  expect(await screen.findByRole('button', { name: es.expenses.save })).toBeDisabled();
+  expect(await screen.findByRole('button', { name: SAVE })).toBeDisabled();
   expect(await screen.findByText(es.errors.reasons.amount_too_small)).toBeTruthy();
 });
 
@@ -133,7 +136,7 @@ test('un medio que pregunta no deja guardar hasta elegir el reparto', async () =
   await renderScreen(Carga);
   await pick(es.expenses.paidWith, 'Pregunta');
   await type(es.expenses.amount, '10');
-  const button = await screen.findByRole('button', { name: es.expenses.save });
+  const button = await screen.findByRole('button', { name: SAVE });
   expect(button).toBeDisabled();
   await pick(es.expenses.split, es.expenses.common);
   expect(button).toBeEnabled();
@@ -144,7 +147,7 @@ test('algunas personas: porcentajes que no suman 100 no dejan guardar', async ()
   await type(es.expenses.amount, '10');
   await pick(es.expenses.split, es.expenses.partial);
   await choose(es.split.percentage);
-  const button = await screen.findByRole('button', { name: es.expenses.save });
+  const button = await screen.findByRole('button', { name: SAVE });
   expect(button).toBeDisabled();
 });
 
@@ -268,7 +271,7 @@ test('un gasto común de hoy: monto, categoría y Guardar', async () => {
   await type(es.expenses.amount, '10');
   await choose('Casa');
   expect(row(es.expenses.date, es.expenses.today)).toBeTruthy();
-  expect(inFooter(es.expenses.save)).toBe(true);
+  expect(inFooter(es.expenses.saveExpense)).toBe(true);
   await save();
   await waitFor(() => expect(createPurchase).toHaveBeenCalled());
   expect(sent()).toEqual({
@@ -318,7 +321,7 @@ test('las cuotas inválidas se avisan en la fila y Guardar queda apagado', async
   await type(es.expenses.installments, '121');
   await press(es.expenses.done);
   expect(screen.getByText(es.expenses.installmentsInvalid)).toBeTruthy();
-  expect(screen.getByRole('button', { name: es.expenses.save })).toBeDisabled();
+  expect(screen.getByRole('button', { name: SAVE })).toBeDisabled();
 });
 
 test('un medio que pregunta muestra "Elegir" en Reparto', async () => {
@@ -338,6 +341,48 @@ test('algo mal en el reparto se lee en la fila con la hoja cerrada', async () =>
 
 const noSignal = () => new ApiError('unexpected', { noSignal: true });
 const stored = async () => JSON.parse((await AsyncStorage.getItem('hogarly-outbox:u1')) ?? '[]') as { id: string; status: string }[];
+
+test('arriba van la flecha y el selector, sin título repetido ni "Cancelar"', async () => {
+  await renderScreen(Carga);
+  expect(await screen.findByRole('radio', { name: es.expenses.kindExpense })).toBeChecked();
+  expect(screen.getByRole('button', { name: es.nav.back })).toBeTruthy();
+  expect(screen.queryByRole('header', { name: es.expenses.add })).toBeNull();
+  expect(screen.queryByRole('button', { name: es.expenses.cancel })).toBeNull();
+  expect(await screen.findByRole('button', { name: es.expenses.saveExpense })).toBeTruthy();
+  await choose(es.expenses.refund);
+  expect(await screen.findByRole('button', { name: es.expenses.saveRefund })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: es.expenses.cancel })).toBeNull();
+});
+
+test('el concepto se abre con un botón, con el foco puesto, y viaja al guardar', async () => {
+  await renderScreen(Carga);
+  await type(es.expenses.amount, '10');
+  expect(screen.queryByLabelText(es.expenses.concept)).toBeNull();
+  await press(es.expenses.addConcept);
+  expect(screen.getByLabelText(es.expenses.concept).props.autoFocus).toBe(true);
+  await type(es.expenses.concept, 'Pan');
+  await type(es.expenses.concept, '');
+  await type(es.expenses.concept, 'Pan dulce');
+  await save();
+  await waitFor(() => expect(sent()).toMatchObject({ concept: 'Pan dulce' }));
+});
+
+test('"Pagado con" es un título, y la tarjeta dice el medio elegido y los demás', async () => {
+  await renderScreen(Carga);
+  expect(await screen.findByRole('header', { name: es.expenses.paidWith })).toBeTruthy();
+  expect(row(es.expenses.paidWith, 'Efectivo')).toBeTruthy();
+  expect(screen.getByText('Visa · De Beto · Pregunta')).toBeTruthy();
+});
+
+test('fecha, cuotas, pagó y reparto van en una sola tarjeta', async () => {
+  await renderScreen(Carga);
+  await pick(es.expenses.paidWith, 'Visa');
+  const card = within(screen.getByTestId('datos'));
+  for (const label of [es.expenses.date, es.expenses.installments, es.expenses.split]) {
+    expect(card.getByRole('button', { name: new RegExp(`^${label}:`) })).toBeTruthy();
+  }
+  expect(card.getByText(es.expenses.paidByMethod('Ana'))).toBeTruthy();
+});
 
 describe('sin señal', () => {
   test('con señal, guardar muestra "Guardado." con el período donde cuenta', async () => {
@@ -363,7 +408,7 @@ describe('sin señal', () => {
     await type(es.expenses.amount, '10');
     await save();
     expect(await screen.findByText(es.errors.reasons.future_date)).toBeTruthy();
-    expect(screen.getByRole('button', { name: es.expenses.save })).toBeEnabled();
+    expect(screen.getByRole('button', { name: SAVE })).toBeEnabled();
     expect(await stored()).toEqual([]);
   });
 
@@ -427,7 +472,7 @@ describe('reintegro', () => {
 
   test('el botón espera un monto válido', async () => {
     await asRefund();
-    const button = await screen.findByRole('button', { name: es.expenses.save });
+    const button = await screen.findByRole('button', { name: SAVE });
     expect(button).toBeDisabled();
     await type(es.expenses.amount, '10');
     expect(button).toBeEnabled();
@@ -482,7 +527,7 @@ describe('moneda', () => {
     await type(es.expenses.amount, '20,50');
     await pickCurrency('CLP · Peso chileno');
     expect(await screen.findByText(es.expenses.amountInvalid)).toBeTruthy();
-    expect(screen.getByRole('button', { name: es.expenses.save })).toBeDisabled();
+    expect(screen.getByRole('button', { name: SAVE })).toBeDisabled();
   });
 
   test('si la predeterminada cambia con el formulario abierto, no cambia bajo lo escrito', async () => {
@@ -533,7 +578,7 @@ describe('reintegro: lo escrito no cambia de moneda al vincular', () => {
     await link(/Verdulería/);
     await waitFor(() => expect(screen.getByText('USD')).toBeTruthy());
     expect(amount()).toBe('');
-    expect(screen.getByRole('button', { name: es.expenses.save })).toBeDisabled();
+    expect(screen.getByRole('button', { name: SAVE })).toBeDisabled();
     await link(es.expenses.noOriginal);
     expect(amount()).toBe('12500');
   });
@@ -543,11 +588,12 @@ describe('reintegro: lo escrito no cambia de moneda al vincular', () => {
 describe('reintegro desde una compra', () => {
   test('con ?refundOf= abre vinculado y sin elegir el modo', async () => {
     await renderScreen(Carga, {}, '/pantalla?refundOf=p1');
+    expect(await screen.findByRole('header', { name: es.expenses.refund })).toBeTruthy();
     expect(await screen.findByText(es.expenses.copies)).toBeTruthy();
     expect(screen.queryByRole('radio', { name: es.expenses.refund })).toBeNull();
     expect(screen.queryByLabelText(es.expenses.searchOriginal)).toBeNull();
     await type(es.expenses.amount, '40');
-    await waitFor(() => expect(screen.getByRole('button', { name: es.expenses.save })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: SAVE })).toBeEnabled());
     await save();
     await waitFor(() => expect(createRefund).toHaveBeenCalled());
     expect(refundSent()).toMatchObject({ refundOf: 'p1', amount: 4000 });
@@ -561,7 +607,7 @@ describe('reintegro desde una compra', () => {
     expect(screen.getByText('USD')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Moneda: / })).toBeNull();
     await type(es.expenses.amount, '20,50');
-    await waitFor(() => expect(screen.getByRole('button', { name: es.expenses.save })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: SAVE })).toBeEnabled());
     await save();
     await waitFor(() => expect(createRefund).toHaveBeenCalled());
     expect(refundSent()).toMatchObject({ refundOf: 'p1', amount: 2050, currencyCode: 'USD' });
@@ -572,14 +618,14 @@ describe('reintegro desde una compra', () => {
     await renderScreen(Carga, {}, '/pantalla?refundOf=p1');
     await type(es.expenses.amount, '41');
     expect(await screen.findByText(es.expenses.exceeds)).toBeTruthy();
-    expect(await screen.findByRole('button', { name: es.expenses.save })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: SAVE })).toBeEnabled();
   });
 
 
   test('sin superar, no avisa', async () => {
     await renderScreen(Carga, {}, '/pantalla?refundOf=p1');
     await type(es.expenses.amount, '99');
-    await screen.findByRole('button', { name: es.expenses.save });
+    await screen.findByRole('button', { name: SAVE });
     expect(screen.queryByText(es.expenses.exceeds)).toBeNull();
   });
 });
@@ -599,7 +645,7 @@ describe('reintegro: elegir la compra de la lista', () => {
     expect(screen.getByRole('button', { name: `${es.expenses.original}: Verdulería` })).toBeTruthy();
     expect(screen.queryByRole('button', { name: new RegExp(`^${es.expenses.split}:`) })).toBeNull();
     expect(screen.queryByRole('radio', { name: es.expenses.partial })).toBeNull();
-    await waitFor(() => expect(screen.getByRole('button', { name: es.expenses.save })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: SAVE })).toBeEnabled());
     await save();
     await waitFor(() => expect(createRefund).toHaveBeenCalledTimes(1));
     expect(refundSent()).toMatchObject({ methodId: 'suyo', amount: 4000, refundOf: 'p1' });

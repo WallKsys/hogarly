@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { Children, createContext, use, type ReactElement, type ReactNode } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, RefreshControl, ScrollView, Text, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { es } from '@/i18n/es';
 import type { Tone } from '@/ui/Hero';
@@ -22,18 +22,28 @@ type ScreenProps = {
   tone?: Tone;
   /** Lo que queda fijo abajo, a la vista con el teclado abierto. */
   footer?: ReactNode;
+  /** Arrastrar hacia abajo vuelve a leer (`useRefresh`). Los formularios no: releer mientras se escribe confunde. */
+  refresh?: { refreshing: boolean; onRefresh: () => void };
   children?: ReactNode;
 };
 
 /** Para lo que dentro de una tarjeta necesita verse como un campo. */
 export const useInCard = () => use(Container) === 'card';
 
+/** Para lo que dentro de un `Group` es un renglón más. */
+export const useInGroup = () => use(Container) === 'group';
+
+/** Lo que se dibuja aparte (una hoja) no está en la tarjeta de quien lo abrió. */
+export function OutsideCards({ children }: { children: ReactNode }) {
+  return <Container value={null}>{children}</Container>;
+}
+
 /** Con la letra grande las filas pasan a dos renglones; con la normal, el importe se queda al lado. */
 const useLargeFont = () => useWindowDimensions().fontScale > 1.3;
 
 const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
-export function Screen({ title, back = false, tab = false, hero, tone = 'ok', footer, children }: ScreenProps) {
+export function Screen({ title, back = false, tab = false, hero, tone = 'ok', footer, refresh, children }: ScreenProps) {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -41,7 +51,15 @@ export function Screen({ title, back = false, tab = false, hero, tone = 'ok', fo
   return (
     <SafeAreaView testID="pantalla" style={[styles.safe, hero ? styles.safeHero : null, hero && tone === 'warn' ? styles.safeWarn : null, hero && tone === 'over' ? styles.safeOver : null]} {...(hero || tab ? { edges: ['top', 'left', 'right'] as const } : {})}>
       <KeyboardAvoidingView behavior="padding" style={styles.fill}>
-        <ScrollView style={styles.scroll} contentContainerStyle={hero ? styles.withHero : styles.screen} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          testID="desplazable" style={styles.scroll} contentContainerStyle={hero ? styles.withHero : styles.screen} keyboardShouldPersistTaps="handled"
+          {...(refresh && { refreshControl: (
+            <RefreshControl
+              refreshing={refresh.refreshing} onRefresh={refresh.onRefresh}
+              colors={[colors.accent]} tintColor={colors.accent} progressBackgroundColor={colors.card}
+            />
+          ) })}
+        >
           {hero}
           {hero ? <View style={styles.sheet}>{children}</View> : (
             <>
@@ -258,7 +276,7 @@ export function Empty({ children }: { children: ReactNode }) {
 }
 
 type FieldProps = { label: string; error?: string } & Pick<
-  TextInputProps, 'value' | 'onChangeText' | 'maxLength' | 'autoCapitalize' | 'keyboardType'
+  TextInputProps, 'value' | 'onChangeText' | 'maxLength' | 'autoCapitalize' | 'keyboardType' | 'autoFocus'
 >;
 
 export function Field({ label, error, ...input }: FieldProps) {
@@ -382,8 +400,22 @@ export function BigFigure({ label, value }: { label: string; value: string }) {
   );
 }
 
+/** Lo que ocupa la moneda al lado del monto sin caja; del otro lado va un hueco igual, y el número queda al centro. */
+const SIDE = 80;
+
+/**
+ * El tamaño del número sin caja: se achica para que se lea entero, y si ni así entra al centro usa también
+ * el hueco.
+ */
+function bigAmountSize(screenWidth: number, chars: number) {
+  const room = screenWidth - 32 - 8 - (SIDE + 8); // márgenes de la pantalla y del renglón, y la moneda
+  const fit = (width: number) => Math.min(48, Math.floor(width / (Math.max(chars, 1) * 0.6))); // una cifra en negrita mide ~0,6
+  const between = fit(room - (SIDE + 8));
+  return between >= 28 ? { centered: true, fontSize: between } : { centered: false, fontSize: Math.min(28, fit(room)) };
+}
+
 /** El monto, grande, con la moneda al lado. */
-export function AmountField({ label, value, onChangeText, currency, onPressCurrency, error }: {
+export function AmountField({ label, value, onChangeText, currency, onPressCurrency, error, big = false }: {
   label: string;
   value: string;
   onChangeText: (value: string) => void;
@@ -391,19 +423,24 @@ export function AmountField({ label, value, onChangeText, currency, onPressCurre
   /** Con ella la moneda se puede elegir: el código es un botón. */
   onPressCurrency?: () => void;
   error?: string;
+  /** Cargar un gasto: al centro, sin caja ni rótulo a la vista. */
+  big?: boolean;
 }) {
   const styles = useStyles();
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const size = bigAmountSize(width, value.length);
+  const unit = onPressCurrency ? (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${es.currency.label}: ${currency}`} onPress={onPressCurrency} style={[styles.currencyButton, big && styles.currencyPill]}>
+      <Text maxFontSizeMultiplier={1.3} style={styles.currency}>{currency}</Text>
+      <Icon name="chevron-down" size={20} color={colors.muted} />
+    </Pressable>
+  ) : <Text maxFontSizeMultiplier={1.3} style={styles.currency}>{currency}</Text>;
   return (
     <View style={styles.field}>
-      <Label>{label}</Label>
-      <View style={styles.amountBox}>
-        {onPressCurrency ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={`${es.currency.label}: ${currency}`} onPress={onPressCurrency} style={styles.currencyButton}>
-            <Text style={styles.currency}>{currency}</Text>
-            <Icon name="chevron-down" size={20} color={colors.muted} />
-          </Pressable>
-        ) : <Text style={styles.currency}>{currency}</Text>}
+      {!big && <Label>{label}</Label>}
+      <View testID={big ? 'monto-grande' : undefined} style={big ? styles.bigAmount : styles.amountBox}>
+        {big ? <View testID="monto-moneda" style={styles.side}>{unit}</View> : unit}
         <TextInput
           accessibilityLabel={label}
           keyboardType="decimal-pad"
@@ -411,9 +448,10 @@ export function AmountField({ label, value, onChangeText, currency, onPressCurre
           placeholder="0"
           placeholderTextColor={colors.muted}
           maxFontSizeMultiplier={1}
-          style={styles.amount}
+          style={[styles.amount, big && styles.amountCentered, big && { fontSize: size.fontSize }]}
           value={value}
         />
+        {big && size.centered && <View testID="monto-hueco" style={styles.side} />}
       </View>
       <ErrorText>{error}</ErrorText>
     </View>
@@ -429,6 +467,10 @@ const useStyles = makeStyles((c) => ({
   amountBox: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 18, borderWidth: 1, borderColor: c.line, backgroundColor: c.card, paddingHorizontal: 14 },
   currency: { fontSize: 18, fontWeight: '700', color: c.muted },
   currencyButton: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 2 },
+  bigAmount: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 },
+  side: { width: SIDE, alignItems: 'flex-start' },
+  currencyPill: { backgroundColor: c.soft, borderRadius: 14, paddingHorizontal: 12 },
+  amountCentered: { textAlign: 'center', color: c.accent, fontWeight: '700' },
   amount: { flex: 1, minHeight: 72, fontSize: 48, fontVariant: ['tabular-nums'], textAlign: 'right', color: c.text },
   safe: { flex: 1, backgroundColor: c.bg },
   safeHero: { backgroundColor: c.hero },

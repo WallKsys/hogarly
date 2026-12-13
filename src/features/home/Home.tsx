@@ -24,9 +24,10 @@ import { useSyncRecurring } from '@/features/recurring/useSyncRecurring';
 import { es } from '@/i18n/es';
 import { formatDayMonth, formatMoney, formatShortMoney } from '@/i18n/format';
 import { Columns } from '@/ui/Columns';
-import { Empty, Group, Initial, LinkButton, Row, Screen, SectionTitle } from '@/ui/controls';
+import { Empty, Initial, LinkButton, Row, Screen, SectionTitle } from '@/ui/controls';
 import { Hero, HeroAction } from '@/ui/Hero';
 import { QueryStatus } from '@/ui/QueryStatus';
+import { useRefresh } from '@/ui/useRefresh';
 
 /** El resumen del período: el tope, lo que espera algo mío, el saldo, lo que viene y lo último. */
 export function Home() {
@@ -35,6 +36,7 @@ export function Home() {
   const { me, members, people } = useRoster();
   const { pairs, info } = useBalances(null);
   useSyncRecurring();
+  const refresh = useRefresh();
 
   const today = info.data ? localToday(info.data, new Date()) : null;
   const cycles = useQuery({ queryKey: cyclesKey(userId), queryFn: fetchCycles });
@@ -109,6 +111,7 @@ export function Home() {
   return (
     <Screen
       tab
+      refresh={refresh}
       {...(summary && { tone: summary.tone })}
       hero={summary
         ? (
@@ -155,11 +158,9 @@ export function Home() {
           <SectionTitle>{es.home.latest}</SectionTitle>
           {spent.length === 0 ? <Empty>{es.expenses.empty}</Empty> : (
             <>
-              <Group>
-                {(spent as Expense[]).slice(0, 5).map((e) => (
-                  <ExpenseRow key={e.id} expense={e} category={categoryOf(e)} detail={`${nameOf(e.paidById)} · ${dayOf(e.purchasedOn)}`} />
-                ))}
-              </Group>
+              {(spent as Expense[]).slice(0, 5).map((e) => (
+                <ExpenseRow key={e.id} expense={e} category={categoryOf(e)} detail={`${nameOf(e.paidById)} · ${dayOf(e.purchasedOn)}`} />
+              ))}
               <LinkButton label={es.home.seeAll} onPress={() => router.push('/gastos')} />
             </>
           )}

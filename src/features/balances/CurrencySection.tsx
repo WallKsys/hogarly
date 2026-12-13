@@ -3,12 +3,16 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { registration, type PayParty } from '@/domain/payments';
 import type { BalanceLine } from '@/features/balances/api';
+import { sourceLine } from '@/features/balances/sourceLine';
 import type { Payment } from '@/features/payments/api';
 import { PaymentCard } from '@/features/payments/PaymentCard';
 import { PaymentForm } from '@/features/payments/PaymentForm';
 import { es } from '@/i18n/es';
-import { formatDate, formatMoney } from '@/i18n/format';
-import { BigFigure, Button, Card, Empty, Group, Help, InfoRow, Row, SectionTitle } from '@/ui/controls';
+import { formatMoney } from '@/i18n/format';
+import { CategoryMark } from '@/ui/CategoryMark';
+import { BigFigure, Button, Card, Circle, Empty, Help, InfoRow, Row, SectionTitle } from '@/ui/controls';
+import { Icon } from '@/ui/Icon';
+import { useTheme } from '@/ui/theme';
 
 type Props = {
   memberId: string;
@@ -24,13 +28,17 @@ type Props = {
   lines: BalanceLine[];
   rejected: Payment[];
   payments: Payment[] | undefined;
+  /** La categoría de un renglón, si se ve y ya se leyó. */
+  categoryOf: (line: BalanceLine) => { name: string; icon?: string | null } | undefined;
+  today: string;
   /** Con varias monedas cada sección se presenta; con una, la frase y el número van en el bloque. */
   titled: boolean;
 };
 
 /** Lo que se deben en una moneda: cuánto, cómo pagarlo y de dónde sale. */
-export function CurrencySection({ memberId, otherId, meId, people, nameOf, currencyCode, heading, total, lines, rejected, payments, titled }: Props) {
+export function CurrencySection({ memberId, otherId, meId, people, nameOf, currencyCode, heading, total, lines, rejected, payments, categoryOf, titled, today }: Props) {
   const router = useRouter();
+  const { colors } = useTheme();
   const [paying, setPaying] = useState(false);
   const [saved, setSaved] = useState<string>();
   const money = (minor: number) => formatMoney(Math.abs(minor), currencyCode);
@@ -46,22 +54,30 @@ export function CurrencySection({ memberId, otherId, meId, people, nameOf, curre
   const waiting = pending.filter((l) => l.kind === 'payment' && Math.sign(l.amountMinor) === -Math.sign(total))
     .reduce((sum, l) => sum + Math.abs(l.amountMinor), 0);
 
-  const card = (p: Payment) => <PaymentCard key={p.id} payment={p} meId={meId} people={people} />;
+  const card = (p: Payment, shownMinor?: number) => <PaymentCard key={p.id} payment={p} meId={meId} people={people} {...(shownMinor !== undefined && { shownMinor })} />;
   const row = (l: BalanceLine, index: number) => {
     // Un pago se ve como tarjeta, con sus botones; si todavía no se leyó, queda el renglón.
     const payment = l.kind === 'payment' ? payments?.find((p) => p.id === l.paymentId) : undefined;
-    if (payment) return card(payment);
-    const title = l.kind === 'payment' ? es.balances.payment : l.concept ?? es.balances.noConcept;
-    const amount = `${l.amountMinor < 0 ? '−' : ''}${money(l.amountMinor)}`;
-    const detail = [
-      formatDate(l.occurredOn),
-      l.installmentCount > 1 ? es.balances.installment(l.installmentNumber, l.installmentCount) : null,
-      l.kind === 'refund' ? es.balances.refund : null,
-    ].filter(Boolean).join(' · ');
+    // El que ya cuenta lleva el signo como los demás renglones; el que espera confirmación, todavía no.
+    if (payment) return card(payment, l.pending ? undefined : sourceLine(l, { memberId, otherId, meId, total, today, nameOf }).shownMinor);
+    const concept = l.kind === 'payment' ? es.balances.payment : l.concept ?? es.balances.noConcept;
+    const title = l.installmentCount > 1 ? `${concept} ${l.installmentNumber}/${l.installmentCount}` : concept;
+    const { shownMinor, detail } = sourceLine(l, { memberId, otherId, meId, total, today, nameOf });
+    const amount = `${shownMinor < 0 ? '−' : ''}${money(shownMinor)}`;
+    // Un gasto que no se ve no dice de qué es.
+    const category = categoryOf(l) ?? { name: concept };
+    const leading = (
+      <Circle>
+        {l.kind === 'payment' ? <Icon name="cash" size={24} color={colors.accent} />
+          : l.concept === null ? <Icon name="lock-outline" size={24} color={colors.muted} />
+          : <CategoryMark category={category} color={colors.accent} />}
+      </Circle>
+    );
     const key = `${l.purchaseId ?? l.paymentId}-${l.installmentNumber}-${index}`;
+    const shown = { label: title, detail, amount, positive: shownMinor < 0, leading };
     return l.purchaseId !== null && l.concept !== null
-      ? <Row key={key} label={title} detail={detail} amount={amount} onPress={() => router.push({ pathname: '/gasto/[id]', params: { id: l.purchaseId! } })} />
-      : <InfoRow key={key} label={title} detail={detail} amount={amount} />;
+      ? <Row key={key} {...shown} onPress={() => router.push({ pathname: '/gasto/[id]', params: { id: l.purchaseId! } })} />
+      : <InfoRow key={key} {...shown} />;
   };
 
   const content = (
@@ -84,11 +100,16 @@ export function CurrencySection({ memberId, otherId, meId, people, nameOf, curre
           {pending.map(row)}
         </>
       )}
-      {counted.length > 0 && <Group title={es.balances.sources}>{counted.map(row)}</Group>}
+      {counted.length > 0 && (
+        <>
+          <SectionTitle>{es.balances.sources}</SectionTitle>
+          {counted.map(row)}
+        </>
+      )}
       {rejected.length > 0 && (
         <>
           <SectionTitle>{es.payments.rejectedTitle}</SectionTitle>
-          {rejected.map(card)}
+          {rejected.map((p) => card(p))}
         </>
       )}
     </>

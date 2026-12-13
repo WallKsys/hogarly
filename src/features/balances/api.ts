@@ -67,3 +67,21 @@ export async function fetchFormerMembers(): Promise<FormerMember[]> {
   if (error) throw error;
   return data.map((m) => ({ id: m.id, name: m.display_name, guardianId: m.guardian_member_id }));
 }
+
+/**
+ * Cuántas compras entran en una consulta: van en la dirección, que tiene un largo máximo, y cada cuota es
+ * una fila de las mil que la base devuelve como mucho.
+ */
+const PURCHASES_PER_QUERY = 50;
+
+/** La categoría de cada compra, para su ícono; solo llegan las que quien mira puede ver. */
+export async function fetchPurchaseCategories(purchaseIds: string[]): Promise<Record<string, string>> {
+  const batches = Array.from({ length: Math.ceil(purchaseIds.length / PURCHASES_PER_QUERY) }, (_, i) =>
+    purchaseIds.slice(i * PURCHASES_PER_QUERY, (i + 1) * PURCHASES_PER_QUERY));
+  const rows = await Promise.all(batches.map(async (ids) => {
+    const { data, error } = await supabase.from('transactions').select('purchase_id, category_id').in('purchase_id', ids);
+    if (error) throw error;
+    return data;
+  }));
+  return Object.fromEntries(rows.flat().map((t) => [t.purchase_id, t.category_id]));
+}

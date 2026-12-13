@@ -1,17 +1,21 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { fetchPayments, registerPayment } from '@/features/payments/api';
 import { Text } from 'react-native';
-import { fetchDetail, fetchFormerMembers, type BalanceLine } from '@/features/balances/api';
+import { fetchDetail, fetchFormerMembers, fetchPurchaseCategories, type BalanceLine } from '@/features/balances/api';
 import { PairDetail } from '@/features/balances/PairDetail';
 import { useSession } from '@/features/auth/SessionProvider';
 import { fetchHouseholdInfo } from '@/features/expenses/api';
+import { fetchCategories } from '@/features/household/categories';
 import { fetchMembers } from '@/features/members/api';
 import { es } from '@/i18n/es';
 import { renderScreen } from '@/test/renderScreen';
+import { StyleSheet } from 'react-native';
+import { palettes } from '@/ui/theme';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/features/auth/SessionProvider', () => ({ useSession: jest.fn() }));
-jest.mock('@/features/balances/api', () => ({ ...jest.requireActual('@/features/balances/api'), fetchDetail: jest.fn(), fetchFormerMembers: jest.fn() }));
+jest.mock('@/features/balances/api', () => ({ ...jest.requireActual('@/features/balances/api'), fetchDetail: jest.fn(), fetchFormerMembers: jest.fn(), fetchPurchaseCategories: jest.fn() }));
+jest.mock('@/features/household/categories', () => ({ ...jest.requireActual('@/features/household/categories'), fetchCategories: jest.fn() }));
 jest.mock('@/features/expenses/api', () => ({ ...jest.requireActual('@/features/expenses/api'), fetchHouseholdInfo: jest.fn() }));
 jest.mock('@/features/payments/api', () => ({ ...jest.requireActual('@/features/payments/api'), registerPayment: jest.fn(), fetchPayments: jest.fn(async () => []) }));
 jest.mock('@/features/members/api', () => ({ ...jest.requireActual('@/features/members/api'), fetchMembers: jest.fn() }));
@@ -37,11 +41,19 @@ beforeEach(() => {
     members: [member('m-ana', 'Ana', { userId: 'u1' }), member('m-beto', 'Beto', { userId: 'u2' }), member('m-fondo', 'Fondo', { kind: 'fund', guardianId: 'm-ana' })],
   } as never);
   jest.mocked(fetchDetail).mockResolvedValue([]);
+  jest.mocked(fetchCategories).mockResolvedValue([{ id: 'c1', name: 'Comida' }]);
+  jest.mocked(fetchPurchaseCategories).mockResolvedValue({ p1: 'c1' });
   jest.mocked(fetchFormerMembers).mockResolvedValue([]);
   jest.mocked(fetchPayments).mockResolvedValue([]);
 });
 afterEach(async () => { for (let i = 0; i < 50; i++) await Promise.resolve(); });
 
+// Mirando lo propio, el bloque dice la persona, el número y quién debe.
+const mine = async (caption: string, amount?: string, other = 'Beto') => {
+  expect(await screen.findByRole('header', { name: other })).toBeTruthy();
+  expect(await screen.findByText(caption)).toBeTruthy();
+  if (amount) expect(screen.getAllByText(amount).length).toBeGreaterThan(0);
+};
 // El saldo es el título del bloque y, abajo, el número.
 const heading = async (title: string, amount?: string) => {
   expect(await screen.findByRole('header', { name: title })).toBeTruthy();
@@ -55,7 +67,7 @@ test('un gasto, un reintegro y un pago suman el total que se muestra', async () 
     line({ kind: 'payment', purchaseId: null, paymentId: 'pay1', concept: null, amountMinor: -3000 }),
   ]);
   await open();
-  await heading(es.balances.detailOwesTo('Beto'), 'ARS 45,00');
+  await mine(es.balances.youOweNow, 'ARS 45,00');
   expect(screen.getByText(es.balances.payment)).toBeTruthy();
   expect(screen.getByText('−ARS 25,00')).toBeTruthy();
   expect(screen.getByText(new RegExp(es.balances.refund))).toBeTruthy();
@@ -66,13 +78,13 @@ test('un gasto, un reintegro y un pago suman el total que se muestra', async () 
 test('lo que Beto le debe a Ana se lee al revés', async () => {
   jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: -10000 })]);
   await open();
-  await heading(es.balances.detailOwedBy('Beto'), 'ARS 100,00');
+  await mine(es.balances.owesYouNow, 'ARS 100,00');
 });
 
 test('en cero dice que están al día', async () => {
   jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: 500 }), line({ amountMinor: -500, purchaseId: 'p9' })]);
   await open();
-  expect(await screen.findByText(es.balances.detailTotalZero('Beto'))).toBeTruthy();
+  await mine(es.balances.evenNow);
 });
 
 test('un pago pendiente va aparte y no cambia el total', async () => {
@@ -81,14 +93,14 @@ test('un pago pendiente va aparte y no cambia el total', async () => {
     line({ kind: 'payment', purchaseId: null, paymentId: 'pay1', concept: null, amountMinor: -10000, pending: true }),
   ]);
   await open();
-  await heading(es.balances.detailOwesTo('Beto'), 'ARS 100,00');
+  await mine(es.balances.youOweNow, 'ARS 100,00');
   expect(screen.getByText(es.balances.pendingTitle)).toBeTruthy();
 });
 
 test('una cuota dice cuál es', async () => {
   jest.mocked(fetchDetail).mockResolvedValue([line({ installmentNumber: 2, installmentCount: 6 })]);
   await open();
-  expect(await screen.findByText(new RegExp(es.balances.installment(2, 6)))).toBeTruthy();
+  expect(await screen.findByText('Heladera 2/6')).toBeTruthy();
 });
 
 test('sin movimientos lo dice', async () => {
@@ -126,7 +138,7 @@ test('el nombre de un ex miembro sale de la lista de quienes ya no están', asyn
   jest.mocked(fetchMembers).mockResolvedValue({ name: 'Casa', basis: 'equal', splitVersion: 1, members: [member('m-ana', 'Ana', { userId: 'u1' })] } as never);
   jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: 2000 })]);
   await open();
-  await heading(es.balances.detailOwesTo('Beto (ex)'), 'ARS 20,00');
+  await mine(es.balances.youOweNow, 'ARS 20,00', 'Beto (ex)');
 });
 
 describe('monedas', () => {
@@ -228,11 +240,62 @@ describe('monedas', () => {
     jest.mocked(registerPayment).mockResolvedValue({ paymentId: 'x', version: 1, status: 'pending' });
     jest.mocked(fetchDetail).mockResolvedValue([usd(2000)]);
     await open();
-    await heading(es.balances.detailOwesTo('Beto'), 'USD 20,00');
+    await mine(es.balances.youOweNow, 'USD 20,00');
     expect(screen.queryByTestId(/^currency-/)).toBeNull();
     await press(es.payments.register);
     await press(es.payments.save);
     expect(registerPayment).toHaveBeenCalledWith(expect.objectContaining({ amount: 2000, currencyCode: 'USD' }));
+  });
+});
+
+describe('de dónde sale', () => {
+  const color = (text: string) => (StyleSheet.flatten(screen.getByText(text).props.style) as { color: string }).color;
+  const green = [palettes.light.positive, palettes.dark.positive];
+
+  test('cada renglón es una tarjeta con su parte, quién pagó y el día; lo que resta va en verde', async () => {
+    jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: -4200, concept: 'Super' }), line({ amountMinor: 2600, concept: 'Nafta', purchaseId: 'p2' })]);
+    await open();
+    await mine(es.balances.owesYouNow, 'ARS 16,00');
+    expect(screen.getByText('Su parte · pagaste vos · 3 dic')).toBeTruthy();
+    expect(screen.getByText('Tu parte · pagó Beto · 3 dic')).toBeTruthy();
+    expect(green).not.toContain(color('ARS 42,00'));
+    expect(green).toContain(color('−ARS 26,00'));
+    const row = screen.getByRole('button', { name: 'Super' });
+    expect(StyleSheet.flatten(row.props.style)).toMatchObject({ borderRadius: 18 });
+    expect(within(row).getByTestId('circulo')).toBeTruthy();
+    expect(await within(row).findByTestId('icono-food-apple')).toBeTruthy();
+    expect(jest.mocked(fetchPurchaseCategories).mock.calls[0]?.[0]).toEqual(['p1', 'p2']);
+  });
+
+  test('un gasto que no se ve lleva un candado', async () => {
+    jest.mocked(fetchDetail).mockResolvedValue([line({ concept: null, purchaseId: null })]);
+    await open();
+    expect(await screen.findByText(es.balances.noConcept)).toBeTruthy();
+    expect(screen.getByTestId('icono-lock-outline')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: es.balances.noConcept })).toBeNull();
+  });
+});
+
+describe('un pago confirmado dentro de "De dónde sale"', () => {
+  const green = [palettes.light.positive, palettes.dark.positive];
+  const confirmed = (amountMinor: number) => line({ kind: 'payment', purchaseId: null, paymentId: 'pay1', concept: null, amountMinor });
+
+  test('lo que me pagaron va con "−" y en verde, como lo demás que resta', async () => {
+    jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: -10000 }), confirmed(3000)]);
+    jest.mocked(fetchPayments).mockResolvedValue([paid({ fromId: 'm-beto', toId: 'm-ana', status: 'confirmed' })]);
+    await open();
+    expect(await screen.findByText(es.payments.who('Beto', 'Ana'))).toBeTruthy();
+    expect(green).toContain((StyleSheet.flatten(screen.getByText('−ARS 30,00').props.style) as { color: string }).color);
+    expect(screen.getByRole('button', { name: es.payments.undo })).toBeTruthy();
+  });
+
+  test('uno que suma al total va sin signo', async () => {
+    jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: 10000 }), confirmed(3000)]);
+    jest.mocked(fetchPayments).mockResolvedValue([paid({ fromId: 'm-beto', toId: 'm-ana', status: 'confirmed' })]);
+    await open();
+    expect(await screen.findByText(es.payments.who('Beto', 'Ana'))).toBeTruthy();
+    expect(screen.getAllByText('ARS 30,00').length).toBeGreaterThan(0);
+    expect(screen.queryByText('−ARS 30,00')).toBeNull();
   });
 });
 
@@ -251,7 +314,7 @@ test('si debo, ofrece registrar un pago con lo que debo', async () => {
   jest.mocked(registerPayment).mockResolvedValue({ paymentId: 'x', version: 1, status: 'pending' });
   jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: 10000 })]);
   await open();
-  await heading(es.balances.detailOwesTo('Beto'));
+  await mine(es.balances.youOweNow);
   expect(screen.queryByRole('button', { name: es.payments.received })).toBeNull();
   await press(es.payments.register);
   expect(screen.getByLabelText(es.payments.amount).props.value).toBe('100,00');
@@ -265,7 +328,7 @@ test('si me deben, ofrece cargar lo que me pagaron', async () => {
   jest.mocked(registerPayment).mockResolvedValue({ paymentId: 'x', version: 1, status: 'confirmed' });
   jest.mocked(fetchDetail).mockResolvedValue([line({ amountMinor: -10000 })]);
   await open();
-  await heading(es.balances.detailOwedBy('Beto'));
+  await mine(es.balances.owesYouNow);
   expect(screen.queryByRole('button', { name: es.payments.register })).toBeNull();
   await press(es.payments.received);
   await press(es.payments.save);

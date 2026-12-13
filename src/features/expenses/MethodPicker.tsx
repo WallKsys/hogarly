@@ -2,12 +2,14 @@ import { useState } from 'react';
 import type { Member } from '@/domain/permissions';
 import type { Method } from '@/features/payment-methods/api';
 import { es } from '@/i18n/es';
-import { ChoiceList, Label, Row } from '@/ui/controls';
+import { ChoiceList, Label, Row, SectionTitle } from '@/ui/controls';
 import { Sheet } from '@/ui/Sheet';
 
 /** Con qué se paga. La tarjeta adicional se elige en la misma hoja. */
-export function MethodPicker({ label = es.expenses.paidWith, methods, persons, method, card, onChange }: {
+export function MethodPicker({ label = es.expenses.paidWith, titled = false, methods, persons, method, card, onChange }: {
   label?: string;
+  /** En Cargar: el rótulo arriba, y en la tarjeta lo elegido y los demás. */
+  titled?: boolean;
   methods: Method[];
   persons: Member[];
   method: Method;
@@ -20,7 +22,11 @@ export function MethodPicker({ label = es.expenses.paidWith, methods, persons, m
   const chosen = card ? `${method.name} · ${cardName(card)}` : method.name;
   return (
     <>
-      <Row label={label} detail={chosen} name={`${label}: ${chosen}`} action={es.expenses.change} onPress={() => setOpen(true)} />
+      {titled && <SectionTitle>{label}</SectionTitle>}
+      <Row
+        {...(titled ? { label: chosen, detail: methods.filter((m) => m.id !== method.id).map((m) => m.name).join(' · ') } : { label, detail: chosen })}
+        name={`${label}: ${chosen}`} action={es.expenses.change} onPress={() => setOpen(true)}
+      />
       <Sheet title={label} visible={open} onClose={close}>
         <ChoiceList
           label={es.expenses.method}

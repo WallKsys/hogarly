@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import Inicio from '../../../app/(tabs)/index';
 import type { Member } from '@/domain/permissions';
 import { useSession } from '@/features/auth/SessionProvider';
@@ -13,7 +14,9 @@ import { fetchPayments } from '@/features/payments/api';
 import { fetchOccurrences, fetchRecurring, syncRecurring } from '@/features/recurring/api';
 import { es } from '@/i18n/es';
 import { useOutbox } from '@/offline/OutboxProvider';
+import { pull, pullControl } from '@/test/pull';
 import { renderScreen } from '@/test/renderScreen';
+import { palettes } from '@/ui/theme';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/offline/OutboxProvider', () => ({ ...jest.requireActual('@/offline/OutboxProvider'), useOutbox: jest.fn() }));
@@ -264,4 +267,41 @@ test('un medio sin cierre no pide confirmar resúmenes viejos', async () => {
   await settled();
   await waitFor(() => expect(fetchDueStatements).toHaveBeenCalled());
   expect(screen.queryByText(es.home.statement('Visa'))).toBeNull();
+});
+
+test('en los últimos, la cuota va junto al nombre y el reintegro en verde', async () => {
+  jest.mocked(fetchExpenses).mockResolvedValue([
+    expense('1', 100, { concept: 'Heladera', installmentNumber: 3, installmentCount: 6 }), expense('2', -500, { isRefund: true }),
+  ]);
+  await open();
+  expect(await screen.findByText('Heladera 3/6')).toBeTruthy();
+  expect([palettes.light.positive, palettes.dark.positive]).toContain((StyleSheet.flatten(screen.getByText('ARS -5,00').props.style) as { color: string }).color);
+  expect(StyleSheet.flatten(screen.getByRole('button', { name: 'Heladera 3/6' }).props.style)).toMatchObject({ borderRadius: 18 });
+});
+
+describe('arrastrar para actualizar', () => {
+  const refreshing = () => pullControl()!.props.refreshing;
+
+  test('vuelve a pedir los gastos y los fijos, y el indicador se apaga', async () => {
+    jest.mocked(fetchExpenses).mockResolvedValue([expense('1', 100)]);
+    await open();
+    await screen.findByText('Gasto 1');
+    jest.mocked(syncRecurring).mockClear();
+    jest.mocked(fetchExpenses).mockResolvedValue([expense('2', 100)]);
+    await pull();
+    expect(await screen.findByText('Gasto 2')).toBeTruthy();
+    expect(syncRecurring).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(refreshing()).toBe(false));
+  });
+
+  test('sin señal el indicador se apaga igual y queda lo último leído', async () => {
+    jest.mocked(fetchExpenses).mockResolvedValue([expense('1', 100)]);
+    await open();
+    await screen.findByText('Gasto 1');
+    jest.mocked(syncRecurring).mockRejectedValue(new Error('sin señal'));
+    jest.mocked(fetchExpenses).mockRejectedValue(new Error('sin señal'));
+    await pull();
+    await waitFor(() => expect(refreshing()).toBe(false));
+    expect(screen.getByText('Gasto 1')).toBeTruthy();
+  });
 });

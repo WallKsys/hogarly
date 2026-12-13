@@ -354,6 +354,28 @@ Probar con importes chicos y borrar después lo cargado. El tope queda puesto: n
 | 8 | Entrar con quien no administra | Ve el mismo tope y el mismo gastado; no tiene la fila Tope | |
 | 9 | Abrir Inicio sin señal | Se ve lo último leído | |
 
+## Pantallas como en el boceto: cómo publicarla y probarla
+
+Cambia cómo se ven Gastos, el detalle con una persona y Cargar/editar, y suma arrastrar hacia abajo para actualizar. No cambia la base. Las pantallas llegan con la actualización de la app; además, `api` cambia para que el Efectivo de un hogar **nuevo** reparta según la regla del hogar (`npx supabase functions deploy api --remote --yes`, con su visto bueno). Un hogar ya creado se cambia en Configuración → Medios de pago → Efectivo → "Regla del hogar". Con el visto bueno de quien es dueño del hogar:
+
+1. Comprobar que la actualización le va a llegar al APK instalado: `npx expo-updates fingerprint:generate --platform android` tiene que dar el mismo `hash` que `unzip -p hogarly-rediseno-3.apk assets/fingerprint`. Si no coincide, no seguir.
+2. La actualización, con los tres comandos de [Actualizaciones a distancia](#actualizaciones-a-distancia) (`-m "pantallas como en el boceto"`).
+3. En cada celular: abrir, cerrar del todo y volver a abrir.
+
+Probar con importes chicos y borrar después lo cargado.
+
+| # | Caso | Qué tiene que pasar | Resultado |
+|---|---|---|---|
+| 1 | Mirar Gastos y, en Inicio, los últimos movimientos | Cada gasto en su tarjeta; en Gastos dice categoría, quién pagó y el alcance; la cuota va junto al nombre y el reintegro en verde | |
+| 2 | Saldos → tocar a una persona que te debe | El nombre, el número y "te debe al período actual"; lo que suma va sin signo y lo que resta, con "−" y en verde | |
+| 3 | El mismo detalle desde el otro celular | "le debés al período actual", con los signos al revés | |
+| 4 | Cargar un gasto sin concepto, y otro tocando "Agregar concepto" | Monto grande al centro; el botón dice "Guardar gasto"; los dos quedan guardados | |
+| 5 | Desde un gasto, registrar un reintegro | Arriba dice "Reintegro" y el botón "Guardar reintegro" | |
+| 6 | Editar un gasto que tiene concepto | El campo del concepto ya está a la vista; "Cancelar" cierra la edición | |
+| 7 | Con la letra del celular en grande, cargar un monto de diez cifras | El monto se lee entero | |
+| 8 | Arrastrar hacia abajo en Inicio, Gastos, Saldos y el detalle | Gira el indicador y se apaga; en Cargar no pasa nada | |
+| 9 | Modo avión y arrastrar | El indicador se apaga y queda lo último leído | |
+
 ## Rediseño, entrega 3 (el resto): cómo probarla
 
 Llega con `eas update` (ver "Actualizaciones a distancia"): abrir la app, cerrarla del todo y abrirla de nuevo. No pide APK nuevo. Probar en claro y en oscuro.

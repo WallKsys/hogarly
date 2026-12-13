@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useSession } from '@/features/auth/SessionProvider';
+import { useRoster } from '@/features/balances/useRoster';
 import { cyclesKey, expensesKey, fetchCycles, fetchExpenses, fetchHouseholdInfo, householdInfoKey, type Expense } from '@/features/expenses/api';
 import { localToday } from '@/features/expenses/DateChoice';
 import { ExpenseRow } from '@/features/expenses/ExpenseRow';
@@ -8,13 +9,14 @@ import { groupByDay } from '@/features/expenses/groupByDay';
 import { categoriesKey, fetchCategories } from '@/features/household/categories';
 import { es } from '@/i18n/es';
 import { formatDate } from '@/i18n/format';
-import { Empty, Group } from '@/ui/controls';
+import { Empty, SectionTitle } from '@/ui/controls';
 import { PeriodSwitcher } from '@/ui/PeriodSwitcher';
 import { QueryStatus } from '@/ui/QueryStatus';
 
 /** Movimientos de un período, lo más nuevo primero. Arranca en el período de hoy. */
 export function ExpenseList() {
   const { userId } = useSession();
+  const { members, people } = useRoster();
   const info = useQuery({ queryKey: householdInfoKey(userId), queryFn: fetchHouseholdInfo });
   const cycles = useQuery({ queryKey: cyclesKey(userId), queryFn: fetchCycles });
   const [picked, setPicked] = useState<string | null>(null);
@@ -33,9 +35,14 @@ export function ExpenseList() {
   if (!cycle) return <Empty>{es.expenses.empty}</Empty>;
   const index = list.indexOf(cycle);
   const categoryOf = (e: Expense) => categories.data?.find((c) => c.id === e.categoryId) ?? { name: e.categoryName };
+  // Hasta leer los miembros la fila no dice quién, para no llamar "ex miembro" a quien sigue.
+  const payerOf = (e: Expense) => (members.data ? people.find((m) => m.id === e.paidById)?.name ?? es.balances.exMember : null);
   const row = (e: Expense) => {
     const detail = [
-      e.installmentCount > 1 ? `${e.installmentNumber}/${e.installmentCount}` : null,
+      // Sin concepto el nombre ya es la categoría.
+      e.concept === null ? null : e.categoryName,
+      payerOf(e),
+      es.expenses[e.scope],
       e.isRefund ? es.expenses.refund : null,
       e.visibility === 'private' ? es.expenses.private : null,
     ].filter(Boolean).join(' · ');
@@ -50,7 +57,12 @@ export function ExpenseList() {
       />
       {!expenses.data ? <QueryStatus query={expenses} />
         : expenses.data.length === 0 ? <Empty>{es.expenses.empty}</Empty>
-        : groupByDay(expenses.data, localToday(info.data, new Date())).map((day) => <Group key={day.title} title={day.title}>{day.items.map(row)}</Group>)}
+        : groupByDay(expenses.data, localToday(info.data, new Date())).map((day) => (
+          <Fragment key={day.title}>
+            <SectionTitle>{day.title}</SectionTitle>
+            {day.items.map(row)}
+          </Fragment>
+        ))}
     </>
   );
 }

@@ -3,7 +3,8 @@ import { StyleSheet } from 'react-native';
 import { es } from '@/i18n/es';
 import { openRow } from '@/test/form';
 import { renderScreen } from '@/test/renderScreen';
-import { AmountField, Button, ChoiceList, Screen, Segmented } from '@/ui/controls';
+import { AmountField, Button, ChoiceList, Group, Screen, Segmented } from '@/ui/controls';
+import { palettes } from '@/ui/theme';
 import { Sheet, SheetRow } from '@/ui/Sheet';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
@@ -97,4 +98,66 @@ test('una hoja con campos se abre alta, para que el teclado no los tape', async 
 test('el monto grande no crece con la letra del celular, para que se lea entero', async () => {
   await renderScreen(() => <Screen><AmountField label="Monto" value="" onChangeText={() => {}} currency="ARS" /></Screen>);
   expect(screen.getByLabelText('Monto').props.maxFontSizeMultiplier).toBe(1);
+});
+
+test('el monto de Cargar va al centro, sin caja, en el color de la app, y sin rótulo a la vista', async () => {
+  await renderScreen(() => <Screen><AmountField big label="Monto" value="10" onChangeText={() => {}} currency="ARS" /></Screen>);
+  const input = screen.getByLabelText('Monto');
+  expect(styleOf(input)).toMatchObject({ textAlign: 'center', fontSize: 48, fontVariant: ['tabular-nums'] });
+  expect([palettes.light.accent, palettes.dark.accent]).toContain(styleOf(input).color);
+  expect(styleOf(screen.getByTestId('monto-grande')).borderWidth).toBeUndefined();
+  expect(screen.queryByText('Monto')).toBeNull();
+  expect(screen.getByText('ARS')).toBeTruthy();
+});
+
+describe('el monto de Cargar, según el ancho del celular', () => {
+  const at = async (width: number, value: string) => {
+    const spy = jest.spyOn(require('react-native/Libraries/Utilities/useWindowDimensions'), 'default')
+      .mockReturnValue({ width, height: 800, scale: 3, fontScale: 1 });
+    await renderScreen(() => <Screen><AmountField big label="Monto" value={value} onChangeText={() => {}} currency="ARS" onPressCurrency={() => {}} /></Screen>);
+    const size = styleOf(screen.getByLabelText('Monto')).fontSize;
+    spy.mockRestore();
+    return size;
+  };
+
+  test('queda al centro: del otro lado hay un hueco del mismo ancho que la moneda', async () => {
+    expect(await at(434, '10')).toBe(48);
+    const side = styleOf(screen.getByTestId('monto-moneda')).width;
+    expect(side).toBeGreaterThan(0);
+    expect(styleOf(screen.getByTestId('monto-hueco')).width).toBe(side);
+  });
+
+  test.each([[434, '123456789,50', 30], [360, '1234567', 34]])('en %i, %s se achica y sigue al centro', async (width, value, size) => {
+    expect(await at(width, value)).toBe(size);
+    expect(screen.getByTestId('monto-hueco')).toBeTruthy();
+  });
+
+  test.each([[434, '1234567890123'], [360, '123456789,50']])('en %i, %s ya no entra al centro y usa el hueco', async (width, value) => {
+    expect(await at(width, value)).toBeLessThanOrEqual(28);
+    expect(screen.queryByTestId('monto-hueco')).toBeNull();
+  });
+});
+
+test('en una tarjeta agrupada la fila no dibuja la suya, y lo que abre su hoja sí', async () => {
+  await renderScreen(() => (
+    <Screen>
+      <Group>
+        <SheetRow label="Pagó" value="Ana">
+          {() => <SheetRow label="Adentro" value="x">{() => null}</SheetRow>}
+        </SheetRow>
+      </Group>
+    </Screen>
+  ));
+  const outer = screen.getByRole('button', { name: 'Pagó: Ana' });
+  expect(styleOf(outer).backgroundColor).toBeUndefined();
+  expect(styleOf(outer).borderRadius).toBeUndefined();
+  await fireEvent.press(outer);
+  expect(styleOf(screen.getByRole('button', { name: 'Adentro: x' })).borderRadius).toBe(18);
+});
+
+test('sin caja, la moneda sigue siendo un botón y no un texto suelto', async () => {
+  await renderScreen(() => <Screen><AmountField big label="Monto" value="10" onChangeText={() => {}} currency="ARS" onPressCurrency={() => {}} /></Screen>);
+  const style = styleOf(screen.getByRole('button', { name: `${es.currency.label}: ARS` }));
+  expect(style).toMatchObject({ minHeight: 48, borderRadius: 14 });
+  expect([palettes.light.soft, palettes.dark.soft]).toContain(style.backgroundColor);
 });
