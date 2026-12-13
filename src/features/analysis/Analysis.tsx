@@ -302,7 +302,7 @@ export function Analysis() {
                     amount: shortMoney(item.amountMinor),
                     percent: `${item.percentOfTotal} %`,
                     ratio: item.ratio,
-                    highlight: totals.highest !== null && item.cycleId === totals.highest.cycleId && totals.items.length > 1,
+                    highlight: budgetMinor !== null && item.amountMinor >= budgetMinor,
                   }))}
                 />
               </Card>
