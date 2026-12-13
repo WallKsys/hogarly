@@ -43,3 +43,13 @@ export async function fetchAnalysisExpenses(cycleIds: string[]): Promise<Analysi
     shares: r.transaction_shares.map((s) => ({ memberId: s.member_id, amountMinor: s.amount_minor })),
   }));
 }
+
+// Empieza con 'balances': lo que cambia un gasto o un miembro puede volver privado o abierto el hogar.
+export const openHouseholdKey = (userId: string | null) => ['balances', userId, 'open'] as const;
+
+/** Si nadie es privado y no queda ningún gasto privado guardado. */
+export async function fetchHouseholdOpen(): Promise<boolean> {
+  const { data, error } = await supabase.rpc('household_is_open');
+  if (error) throw error;
+  return data === true;
+}

@@ -94,6 +94,20 @@ test('categoryComparison arma barras apiladas y serie por categoría puntual con
   ]);
 });
 
+test('las transferencias son de a pares: no cruzan a terceros, y lo que va y viene entre dos se resta', () => {
+  const only = (debtor: string, creditor: string, amountMinor: number) =>
+    exp({ paidById: creditor, amountMinor, shares: [{ memberId: debtor, amountMinor }] });
+  const chain = [only('ana', 'beto', 10_000), only('beto', 'caro', 10_000)];
+  const pairs = (list: ReturnType<typeof exp>[], mine?: string) => transfersByPeriod(cycles.slice(0, 1), list, 'ARS', mine ?? null)[0]!
+    .transfers.map((t) => [t.fromId, t.toId, t.amountMinor]);
+
+  expect(pairs(chain)).toEqual([['ana', 'beto', 10_000], ['beto', 'caro', 10_000]]);
+  expect(pairs([only('ana', 'beto', 10_000), only('beto', 'ana', 10_000)])).toEqual([]);
+  expect(pairs([only('ana', 'beto', 3_000), only('beto', 'ana', 10_000)])).toEqual([['beto', 'ana', 7_000]]);
+  // En un hogar con algo privado, cada quien ve solo sus pares.
+  expect(pairs(chain, 'ana')).toEqual([['ana', 'beto', 10_000]]);
+});
+
 test('transfersByPeriod calcula cuánto le tuvo que pasar cada usuario a otro por período', () => {
   const expenses = [
     // En cy1: Ana paga 10.000 (50/50) -> Beto le pasa 5.000 a Ana.

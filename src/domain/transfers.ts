@@ -8,6 +8,25 @@ export type Transfer = { fromId: string; toId: string; amountMinor: number };
 
 const byAmountThenId = (a: [string, number], b: [string, number]) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
 
+/**
+ * De a pares, como Saldos: solo se resta lo que va y viene entre las mismas dos personas, sin cruzar
+ * a terceros. De mayor a menor.
+ */
+export function pairTransfers(debts: readonly Debt[]): Transfer[] {
+  const net = new Map<string, { a: string; b: string; owed: number }>();
+  for (const d of debts) {
+    const [a, b] = d.debtorId < d.creditorId ? [d.debtorId, d.creditorId] : [d.creditorId, d.debtorId];
+    const key = `${a}>${b}`;
+    const pair = net.get(key) ?? { a, b, owed: 0 };
+    pair.owed += d.debtorId === a ? d.owedMinor : -d.owedMinor;
+    net.set(key, pair);
+  }
+  return [...net.values()]
+    .filter((p) => p.owed !== 0)
+    .map((p) => (p.owed > 0 ? { fromId: p.a, toId: p.b, amountMinor: p.owed } : { fromId: p.b, toId: p.a, amountMinor: -p.owed }))
+    .sort((x, y) => y.amountMinor - x.amountMinor || x.fromId.localeCompare(y.fromId) || x.toId.localeCompare(y.toId));
+}
+
 export function minimalTransfers(debts: readonly Debt[]): Transfer[] {
   const net = new Map<string, number>();
   for (const d of debts) {

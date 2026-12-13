@@ -21,7 +21,7 @@ select set_eq($$
   select p.proname::text from pg_proc p
    where p.pronamespace = 'public'::regnamespace
      and has_function_privilege('authenticated', p.oid, 'execute')
-$$, array['balance_breakdown', 'household_transfers', 'member_exit_status', 'my_balances', 'preview_invitation'],
+$$, array['balance_breakdown', 'household_is_open', 'household_transfers', 'member_exit_status', 'my_balances', 'preview_invitation'],
   'de public, la app ejecuta solo estas funciones');
 
 select * from finish();

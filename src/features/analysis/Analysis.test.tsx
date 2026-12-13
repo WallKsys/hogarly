@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { AnalysisExpense } from '@/domain/analysis';
 import { Analysis } from '@/features/analysis/Analysis';
-import { fetchAnalysisExpenses } from '@/features/analysis/api';
+import { fetchAnalysisExpenses, fetchHouseholdOpen } from '@/features/analysis/api';
 import { fetchCycles, fetchHouseholdInfo } from '@/features/expenses/api';
 import { fetchBudget } from '@/features/home/api';
 import { fetchSettlement } from '@/features/household/settlement';
@@ -22,6 +22,8 @@ jest.mock('@/features/balances/useRoster', () => ({
 jest.mock('@/features/analysis/api', () => ({
   analysisKey: (u: string | null, ids: string[]) => ['expenses', 'analysis', u, ...ids],
   fetchAnalysisExpenses: jest.fn(),
+  openHouseholdKey: (u: string | null) => ['balances', u, 'open'],
+  fetchHouseholdOpen: jest.fn(),
 }));
 jest.mock('@/features/expenses/api', () => ({
   cyclesKey: (u: string | null) => ['cycles', u],
@@ -64,6 +66,7 @@ beforeEach(() => {
   ]);
   jest.mocked(fetchBudget).mockResolvedValue({ amountMinor: 100_000, thresholds: [75, 90, 100], currencyCode: 'ARS' });
   jest.mocked(fetchSettlement).mockResolvedValue(true);
+  jest.mocked(fetchHouseholdOpen).mockResolvedValue(true);
 });
 
 test('organiza Análisis en 3 sub-vistas: Resumen, Categorías (torta + alertas vs promedio) y Transferencias', async () => {
@@ -132,4 +135,18 @@ test('con saldos apagados no muestra Transferencias ni Común / Mis gastos', asy
   expect(await screen.findByText(es.analysis.summaryTotal)).toBeTruthy();
   expect(screen.queryByText(es.analysis.tabTransfers)).toBeNull();
   expect(screen.queryByText(es.analysis.mine)).toBeNull();
+});
+
+test('con gastos privados en el hogar, Transferencias muestra solo las cuentas de quien mira y lo dice', async () => {
+  jest.mocked(fetchHouseholdOpen).mockResolvedValue(false);
+  jest.mocked(fetchAnalysisExpenses).mockResolvedValue([
+    exp({ paidById: 'ana', shares: [{ memberId: 'beto', amountMinor: 5_000 }] }),
+    exp({ paidById: 'caro', shares: [{ memberId: 'beto', amountMinor: 8_000 }] }),
+  ]);
+
+  await show(<Analysis />);
+  await fireEvent.press(await screen.findByText(es.analysis.tabTransfers));
+  expect(await screen.findByText(es.analysis.transfersOnlyMine)).toBeTruthy();
+  expect(screen.getByText('→ Ana')).toBeTruthy();
+  expect(screen.getAllByText(/^→ /)).toHaveLength(1);
 });

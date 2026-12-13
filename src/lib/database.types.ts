@@ -592,9 +592,17 @@ isOneToOne: false
               "amount_minor": number,"concept": string,"currency_code": string,"installment_count": number,"installment_number": number,"kind": string,"occurred_on": string,"payment_id": string,"purchase_id": string,"status": string
             }[]
                            },
+"household_is_open":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "household_transfers":
 { Args: Record<PropertyKey, never>; Returns: {
               "creditor_id": string,"currency_code": string,"debtor_id": string,"owed_minor": number
+            }[]
+                           },
+"member_exit_status":
+{ Args: { "p_member"?: string }; Returns: {
+              "counterparties": (string)[],"has_balance": boolean,"has_pending": boolean
             }[]
                            },
 "my_balances":

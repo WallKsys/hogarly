@@ -182,6 +182,7 @@ select set_eq($$
    where n.nspname in ('public', 'private')
 $$, array[
   'public.balance_breakdown(p_member uuid, p_other uuid) app,api',
+  'public.household_is_open() app,api',
   'public.household_transfers() app,api',
   'public.my_balances(p_member uuid) app,api',
   'public.member_exit_status(p_member uuid) app,api',

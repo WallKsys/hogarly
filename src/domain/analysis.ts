@@ -1,7 +1,7 @@
 // Cálculos puros de Análisis: torta por categoría, comparativa período a período por categoría,
 // totales, promedio, mes de mayor gasto, diferencia contra el tope (verde/rojo) y transferencias
 // entre personas por período.
-import { minimalTransfers, type Debt } from '@/domain/transfers';
+import { pairTransfers, type Debt } from '@/domain/transfers';
 
 export type AnalysisMode = 'common' | 'mine';
 
@@ -405,8 +405,13 @@ export function categoryComparison(
   return { categories, stacked, legend, single };
 }
 
-/** Cuánto le tuvo que pasar cada usuario a otro por período (transferencias mínimas de ese período). */
-export function transfersByPeriod(cycles: AnalysisCycle[], expenses: AnalysisExpense[], currencyCode: string): PeriodTransfers[] {
+/**
+ * Cuánto le tocaba pasar a cada quien a otro por período, según los gastos y de a pares (no mira los
+ * pagos). Con `onlyMemberId`, solo sus pares: en un hogar con algo privado, los demás no se ven enteros.
+ */
+export function transfersByPeriod(
+  cycles: AnalysisCycle[], expenses: AnalysisExpense[], currencyCode: string, onlyMemberId: string | null = null,
+): PeriodTransfers[] {
   const debtsByCycle = new Map<string, Debt[]>();
   for (const e of expenses) {
     if (e.currencyCode !== currencyCode) continue;
@@ -419,7 +424,8 @@ export function transfersByPeriod(cycles: AnalysisCycle[], expenses: AnalysisExp
     }
   }
   return cycles.map((c) => {
-    const raw = minimalTransfers(debtsByCycle.get(c.id) ?? []);
+    const raw = pairTransfers(debtsByCycle.get(c.id) ?? [])
+      .filter((t) => onlyMemberId === null || t.fromId === onlyMemberId || t.toId === onlyMemberId);
     const totalMovedMinor = raw.reduce((sum, t) => sum + t.amountMinor, 0);
     const maxAmt = Math.max(0, ...raw.map((t) => t.amountMinor));
     const transfers: PeriodTransferItem[] = raw.map((t) => ({

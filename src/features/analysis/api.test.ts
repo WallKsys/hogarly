@@ -1,7 +1,7 @@
-import { analysisKey, fetchAnalysisExpenses } from '@/features/analysis/api';
+import { analysisKey, fetchAnalysisExpenses, fetchHouseholdOpen } from '@/features/analysis/api';
 import { supabase } from '@/lib/supabase';
 
-jest.mock('@/lib/supabase', () => ({ supabase: { from: jest.fn() } }));
+jest.mock('@/lib/supabase', () => ({ supabase: { from: jest.fn(), rpc: jest.fn() } }));
 
 function query(result: { data: unknown; error: unknown }) {
   const calls: [string, unknown[]][] = [];
@@ -50,4 +50,10 @@ test('trae gastos vivos de los períodos pedidos con nombre de categoría y part
     ['in', ['cycle_id', ['cy1', 'cy2']]],
     ['is', ['deleted_at', null]],
   ]));
+});
+
+test('pregunta a la base si el hogar es abierto por completo', async () => {
+  jest.mocked(supabase.rpc).mockResolvedValue({ data: false, error: null } as never);
+  expect(await fetchHouseholdOpen()).toBe(false);
+  expect(supabase.rpc).toHaveBeenCalledWith('household_is_open');
 });
