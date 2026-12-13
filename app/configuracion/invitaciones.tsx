@@ -10,6 +10,7 @@ import { formatDate } from '@/i18n/format';
 import { Button, Card, Chips, ErrorText, Field, Group, Help, InfoRow, LinkButton, Screen } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
+import { InfoButton } from '@/ui/InfoButton';
 
 const ROLES = [
   { value: 'member', label: es.members.member },
@@ -34,11 +35,11 @@ function InviteForm({ claimable }: { claimable: Member[] }) {
         <>
           <Chips
             label={es.invitations.claim}
+            info={<InfoButton title={es.info.claim} text={es.invitations.claimHelp} />}
             options={[{ value: NOBODY, label: es.invitations.nobody }, ...claimable.map((m) => ({ value: m.id, label: m.name }))]}
             value={memberId}
             onChange={setMemberId}
           />
-          <Help>{es.invitations.claimHelp}</Help>
         </>
       )}
       <ErrorText>{send.isError ? (repeated ? es.invitations.repeated : es.settings.failed) : undefined}</ErrorText>
@@ -83,12 +84,11 @@ function Sent() {
 export default function InvitationsScreen() {
   const { query, isAdmin } = useMembers();
   return (
-    <Screen back title={es.invitations.title}>
+    <Screen back title={es.invitations.title} action={<InfoButton title={es.info.invitations} text={es.invitations.help} />}>
       {!query.data ? <QueryStatus query={query} />
         : !isAdmin ? <Help>{es.members.unavailable}</Help>
         : (
           <>
-            <Help>{es.invitations.help}</Help>
             <Sent />
             <InviteForm claimable={query.data.members.filter((m) => m.kind === 'person' && m.userId === null)} />
           </>

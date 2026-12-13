@@ -130,7 +130,6 @@ export function EditPurchase({ expenses, selected, hasRefunds, household, onClos
   return (
     <>
       {(opened.changed || stale) && <Help>{es.expenses.changedWhileEditing}</Help>}
-      <Help>{es.expenses.editHelp}</Help>
       {choices.length > 1 && (
         <Chips label={es.expenses.scope} options={choices.map((value) => ({ value, label: scopeLabel[value] }))} value={scope} onChange={changeScope} />
       )}

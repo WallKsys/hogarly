@@ -6,9 +6,10 @@ import { useSession } from '@/features/auth/SessionProvider';
 import { fetchMyProfile, myProfileKey, type Profile } from '@/features/members/api';
 import { es } from '@/i18n/es';
 import { callApi, errorText } from '@/lib/api';
-import { Button, Chips, ErrorText, Field, Help, Screen } from '@/ui/controls';
+import { Button, Chips, ErrorText, Field, Screen } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
+import { InfoButton } from '@/ui/InfoButton';
 
 const VISIBILITIES = [
   { value: 'open', label: es.onboarding.visibilityOpen },
@@ -38,8 +39,10 @@ function ProfileForm({ initial }: { initial: Profile }) {
   return (
     <>
       <Field label={es.onboarding.displayName} value={profile.displayName} maxLength={40} onChangeText={(displayName) => update({ displayName })} />
-      <Chips label={es.onboarding.visibility} options={VISIBILITIES} value={profile.visibility} onChange={(visibility) => update({ visibility })} />
-      <Help>{es.settings.visibilityHelp}</Help>
+      <Chips
+        label={es.onboarding.visibility} info={<InfoButton title={es.onboarding.visibility} text={es.settings.visibilityHelp} />}
+        options={VISIBILITIES} value={profile.visibility} onChange={(visibility) => update({ visibility })}
+      />
       <Chips
         label={es.settings.notifications}
         options={NOTIFICATIONS}

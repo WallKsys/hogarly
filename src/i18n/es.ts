@@ -1,6 +1,19 @@
 export const es = {
   appName: 'Hogarly',
-  info: { about: (title: string) => `Más información sobre ${title}` },
+  info: {
+    about: (title: string) => `Más información sobre ${title}`,
+    editPurchase: 'Qué se puede cambiar',
+    copies: 'Qué copia',
+    budget: 'Qué cuenta para el tope',
+    outbox: 'Sin señal',
+    split: 'Qué cambia',
+    period: 'Qué cambia',
+    invitations: 'Cómo les llega',
+    claim: 'Alguien de la lista',
+    extraCards: 'Tarjetas adicionales',
+    auto: 'Confirmar solo',
+    manual: 'Fechas a mano',
+  },
   months: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'],
   signIn: {
     tagline: 'Los gastos del hogar, claros y al día.',
@@ -227,7 +240,7 @@ export const es = {
     deleteRefundsQuestion: (count: number) => `Esta compra tiene ${count} ${count === 1 ? 'reintegro' : 'reintegros'}. ¿Borrar también ${count === 1 ? 'el reintegro' : 'los reintegros'}?`,
     deleteWithRefunds: 'Sí, borrarlos también',
     keepRefunds: 'No, dejarlos',
-    editHelp: 'La fecha, el medio y las cuotas no se cambian: borrá el gasto y cargalo de nuevo.',
+    editHelp: 'La fecha, el medio de pago y las cuotas no se cambian: borrá el gasto y cargalo de nuevo.',
   },
   split: {
     title: 'Reparto',

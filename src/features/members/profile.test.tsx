@@ -4,6 +4,7 @@ import { useSession } from '@/features/auth/SessionProvider';
 import { fetchMyProfile } from '@/features/members/api';
 import { es } from '@/i18n/es';
 import { ApiError, callApi } from '@/lib/api';
+import { readBehindInfo } from '@/test/info';
 import { renderScreen } from '@/test/renderScreen';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
@@ -65,4 +66,9 @@ test('si no se puede leer el perfil, se puede reintentar', async () => {
   jest.mocked(fetchMyProfile).mockRejectedValue(new Error('Network request failed'));
   await renderScreen(Perfil);
   expect(await screen.findByRole('button', { name: es.offline.retry })).toBeTruthy();
+});
+
+test('a quién alcanza la privacidad está detrás de la i', async () => {
+  await renderScreen(Perfil);
+  await readBehindInfo(es.onboarding.visibility, es.settings.visibilityHelp);
 });

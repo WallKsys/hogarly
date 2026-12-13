@@ -27,6 +27,7 @@ import { Button, ChoiceList, ErrorText, Field, Group, Help, InfoRow, Screen } fr
 import { QueryStatus } from '@/ui/QueryStatus';
 import { SheetRow } from '@/ui/Sheet';
 import { useSave } from '@/ui/useSave';
+import { InfoButton } from '@/ui/InfoButton';
 
 const SEARCH_DELAY_MS = 300;
 const NONE = '';
@@ -119,7 +120,7 @@ function RefundFields({ data, title, top, onDone, refundOf }: Props & { data: Fo
   ];
   const originalName = !linked ? es.expenses.noOriginal : from ? from.concept ?? from.categoryName : '';
   return (
-    <Screen back {...(title && { title })} footer={(
+    <Screen back {...(title && { title })} {...(linked && { action: <InfoButton title={es.info.copies} text={es.expenses.copies} /> })} footer={(
       <>
         <ErrorText>{isNoSignal(save.error) ? es.outbox.refundNeedsSignal : errorText(save.error)}</ErrorText>
         <Button label={es.expenses.saveRefund} disabled={!valid || save.isPending} onPress={submit} />
@@ -142,7 +143,6 @@ function RefundFields({ data, title, top, onDone, refundOf }: Props & { data: Fo
       ) : from ? (
         <InfoRow label={`${es.expenses.original}: ${from.concept ?? from.categoryName}`} detail={`${money(from.amountMinor)} · ${formatDate(from.purchasedOn)}`} />
       ) : gone ? <Help>{es.expenses.gone}</Help> : null}
-      {linked && <Help>{es.expenses.copies}</Help>}
       <CurrencyAmountField
         big label={es.expenses.amount} value={amountText} onChangeText={(text) => setTyped({ text, currency })} currency={currency}
         // Elegirla en el selector conserva el número, como en un gasto.

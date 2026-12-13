@@ -14,6 +14,7 @@ import { QueryStatus } from '@/ui/QueryStatus';
 import { SplitEditor, type SplitRow } from '@/ui/SplitEditor';
 import { useOpenedVersion } from '@/ui/useOpenedVersion';
 import { useSave } from '@/ui/useSave';
+import { InfoButton } from '@/ui/InfoButton';
 
 const toRow = (basis: SplitBasis, m: Member): SplitRow => ({
   id: m.id,
@@ -47,7 +48,6 @@ function SplitForm({ basis: initialBasis, people, version, onSaving, onSaved }: 
   }, () => router.back());
   return (
     <>
-      <Help>{es.settings.splitHelp}</Help>
       <SplitEditor
         basis={basis}
         rows={rows}
@@ -102,7 +102,7 @@ function Settlement() {
 export default function SplitScreen() {
   const { query, isAdmin } = useMembers();
   return (
-    <Screen back title={es.split.title}>
+    <Screen back title={es.split.title} action={<InfoButton title={es.info.split} text={es.settings.splitHelp} />}>
       {!query.data ? <QueryStatus query={query} />
         : !isAdmin ? <Help>{es.members.unavailable}</Help>
         : (
