@@ -205,3 +205,139 @@ describe('prepareStatements (160_prepare_statements)', () => {
     expect(await failure(call(ANA, 'prepareStatements', { methodId: VISA }))).toEqual({ key: 'rule', reason: 'integrity' });
   });
 });
+
+describe('corregir un cierre mueve los consumos entre ambas fechas', () => {
+  const CAT = m('ca');
+  const pid = (k: string) => `${k}000000-0000-0000-0000-000000000000`;
+  const CLOSE_0 = addDays(TODAY, -5);
+  const DUE_0 = addDays(TODAY, 5);
+
+  beforeEach(() => asOwner(async (tx) => {
+    await tx`update public.payment_methods set allows_installments = true where id = ${D1}`;
+    await tx`insert into public.card_statements (household_id, payment_method_id, cycle_id, closes_on, due_on) values
+      (${CASA}, ${D1}, ${m('c0')}, ${CLOSE_0}, ${DUE_0})`;
+  }));
+
+  const doCall = (userId: string, op: string, input: unknown) =>
+    asMember(userId, (ctx) => run(ctx, op, input), { now: NOW, keep: true });
+
+  const buy = (
+    userId: string,
+    id: string,
+    purchasedOn: string,
+    extra: { installments?: { count: number; first: number }; shiftStatement?: boolean; personal?: string } = {},
+  ) => doCall(userId, 'createPurchase', {
+    id,
+    methodId: D1,
+    categoryId: CAT,
+    purchasedOn,
+    amount: { kind: 'total', minor: 3_000 },
+    split: extra.personal ? { scope: 'personal', memberId: extra.personal } : { scope: 'common' },
+    ...(extra.installments && { installments: extra.installments }),
+    ...(extra.shiftStatement && { shiftStatement: true }),
+  });
+
+  const placementOf = (purchaseId: string) => asOwner(async (tx) => {
+    const [p] = await tx<{ shift: number; version: number }[]>`
+      select statement_shift as shift, version from public.purchases where id = ${purchaseId}`;
+    const rows = await tx<{ n: number; seq: number; stSeq: number; deleted: boolean }[]>`
+      select t.installment_number as n, c.seq, sc.seq as "stSeq", t.deleted_at is not null as deleted
+        from public.transactions t
+        join public.billing_cycles c on c.id = t.cycle_id
+        join public.card_statements s on s.id = t.statement_id
+        join public.billing_cycles sc on sc.id = s.cycle_id
+       where t.purchase_id = ${purchaseId}
+       order by t.installment_number`;
+    return { shift: p!.shift, version: p!.version, installments: rows };
+  });
+
+  test('adelantar el cierre mueve solo lo comprado entre la fecha nueva y la vieja, con sus cuotas (y crea los resúmenes que falten)', async () => {
+    const beforeNew = addDays(CLOSE_0, -3); // queda en seq 0
+    const onNew = addDays(CLOSE_0, -2);     // queda en seq 0 (entra el día del cierre)
+    const between = addDays(CLOSE_0, -1);   // pasa de seq 0 a seq 1
+    const onOld = CLOSE_0;                  // pasa de seq 0 a seq 1
+    const afterOld = addDays(CLOSE_0, 1);   // ya estaba en seq 1
+
+    await buy(BETO, pid('b1'), beforeNew);
+    await buy(BETO, pid('b2'), onNew);
+    await buy(BETO, pid('b3'), between, { installments: { count: 3, first: 1 } });
+    await buy(BETO, pid('b4'), onOld);
+    await buy(BETO, pid('b5'), afterOld);
+
+    const s0 = await as(BETO, async (ctx) => (await statements(ctx, D1))[0]!);
+    await doCall(BETO, 'setStatementDates', { id: s0.id, closesOn: onNew, dueOn: DUE_0, version: s0.version });
+
+    expect((await placementOf(pid('b1'))).installments.map((i) => i.seq)).toEqual([0]);
+    expect((await placementOf(pid('b2'))).installments.map((i) => i.seq)).toEqual([0]);
+    expect((await placementOf(pid('b3'))).installments.map((i) => [i.n, i.seq, i.stSeq])).toEqual([[1, 1, 1], [2, 2, 2], [3, 3, 3]]);
+    expect((await placementOf(pid('b4'))).installments.map((i) => i.seq)).toEqual([1]);
+    expect((await placementOf(pid('b5'))).installments.map((i) => i.seq)).toEqual([1]);
+  });
+
+  test('atrasar el cierre trae de vuelta los consumos entre la fecha vieja y la nueva, con sus cuotas', async () => {
+    const onOld = CLOSE_0;                // ya estaba en seq 0
+    const between = addDays(CLOSE_0, 1);  // pasa de seq 1 a seq 0
+    const onNew = addDays(CLOSE_0, 2);    // pasa de seq 1 a seq 0
+    const afterNew = addDays(CLOSE_0, 3); // queda en seq 1
+
+    await buy(BETO, pid('c1'), onOld);
+    await buy(BETO, pid('c2'), between, { installments: { count: 2, first: 1 } });
+    await buy(BETO, pid('c3'), onNew);
+    await buy(BETO, pid('c4'), afterNew);
+
+    const s0 = await as(BETO, async (ctx) => (await statements(ctx, D1))[0]!);
+    await doCall(BETO, 'setStatementDates', { id: s0.id, closesOn: onNew, dueOn: DUE_0, version: s0.version });
+
+    expect((await placementOf(pid('c1'))).installments.map((i) => i.seq)).toEqual([0]);
+    expect((await placementOf(pid('c2'))).installments.map((i) => [i.n, i.seq, i.stSeq])).toEqual([[1, 0, 0], [2, 1, 1]]);
+    expect((await placementOf(pid('c3'))).installments.map((i) => i.seq)).toEqual([0]);
+    expect((await placementOf(pid('c4'))).installments.map((i) => i.seq)).toEqual([1]);
+  });
+
+  test('un gasto privado de otro miembro en esa tarjeta también se mueve aunque quien corrige no pueda verlo', async () => {
+    const between = addDays(CLOSE_0, -1);
+    await buy(BETO, pid('d1'), between, { personal: m('1b'), installments: { count: 2, first: 1 } });
+
+    // Ana administra pero no ve el gasto privado de Beto.
+    const s0 = await as(ANA, async (ctx) => (await statements(ctx, D1))[0]!);
+    await doCall(ANA, 'setStatementDates', { id: s0.id, closesOn: addDays(CLOSE_0, -2), dueOn: DUE_0, version: s0.version });
+
+    expect((await placementOf(pid('d1'))).installments.map((i) => [i.n, i.seq])).toEqual([[1, 1], [2, 2]]);
+  });
+
+  test('después de adelantar el cierre, "Mover al próximo resumen" corre solo un resumen y no dos; y uno ya corrido no salta de nuevo', async () => {
+    const between = addDays(CLOSE_0, -1);
+    await buy(BETO, pid('e1'), between);
+    await buy(BETO, pid('e2'), between, { shiftStatement: true });
+
+    const s0 = await as(BETO, async (ctx) => (await statements(ctx, D1))[0]!);
+    await doCall(BETO, 'setStatementDates', { id: s0.id, closesOn: addDays(CLOSE_0, -2), dueOn: DUE_0, version: s0.version });
+
+    // e1 pasó de 0 a 1 (shift 0). Ahora "Mover al próximo resumen" la pasa a 2 (un resumen, no dos).
+    const e1Before = await placementOf(pid('e1'));
+    expect(e1Before.installments.map((i) => i.seq)).toEqual([1]);
+    await doCall(BETO, 'moveToNextStatement', { purchaseId: pid('e1'), version: e1Before.version, shifted: true });
+    expect((await placementOf(pid('e1'))).installments.map((i) => i.seq)).toEqual([2]);
+
+    // e2 ya estaba corrida en 1: al adelantar el cierre queda en 1 y pierde el corrimiento (shift = 0).
+    const e2After = await placementOf(pid('e2'));
+    expect(e2After.shift).toBe(0);
+    expect(e2After.installments.map((i) => i.seq)).toEqual([1]);
+  });
+
+  test('reintegros entre ambas fechas también se mueven y compras borradas no se tocan', async () => {
+    const between = addDays(CLOSE_0, -1);
+    await doCall(BETO, 'createRefund', {
+      id: pid('f1'), methodId: D1, categoryId: CAT, purchasedOn: between, amount: 500, split: { scope: 'common' },
+    });
+    const toDelete = await buy(BETO, pid('f2'), between) as { purchaseId: string; version: number };
+    await doCall(BETO, 'deletePurchase', { purchaseId: toDelete.purchaseId, version: toDelete.version, scope: 'all', installmentNumber: 1 });
+    const deletedBefore = await placementOf(pid('f2'));
+
+    const s0 = await as(BETO, async (ctx) => (await statements(ctx, D1))[0]!);
+    await doCall(BETO, 'setStatementDates', { id: s0.id, closesOn: addDays(CLOSE_0, -2), dueOn: DUE_0, version: s0.version });
+
+    expect((await placementOf(pid('f1'))).installments.map((i) => i.seq)).toEqual([1]);
+    expect((await placementOf(pid('f2'))).installments.map((i) => i.seq)).toEqual(deletedBefore.installments.map((i) => i.seq));
+  });
+});
