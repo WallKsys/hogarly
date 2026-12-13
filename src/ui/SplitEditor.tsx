@@ -3,7 +3,7 @@ import { parsePercent, type SplitBasis } from '@/domain/split';
 import { es } from '@/i18n/es';
 import { splitMessage } from '@/i18n/format';
 import { Button, CheckRow, Chips, ErrorText } from '@/ui/controls';
-import { makeStyles } from '@/ui/theme';
+import { makeStyles, useTheme } from '@/ui/theme';
 
 export type SplitRow = { id: string; label: string; participates: boolean; percentText: string };
 
@@ -37,6 +37,7 @@ export function splitError(basis: SplitBasis, rows: SplitRow[]): string | null {
 
 export function SplitEditor({ basis, rows, busy = false, continueLabel, onBasisChange, onRowChange, onContinue }: Props) {
   const styles = useStyles();
+  const { dark } = useTheme();
   const values = rows.map((row) => rowValue(basis, row)).filter((value) => value !== null);
   const message = splitError(basis, rows);
 
@@ -56,6 +57,7 @@ export function SplitEditor({ basis, rows, busy = false, continueLabel, onBasisC
             <Text style={styles.name}>{row.label}</Text>
             <TextInput
               accessibilityLabel={`${row.label} %`}
+              keyboardAppearance={dark ? 'dark' : 'light'}
               keyboardType="decimal-pad"
               maxLength={6}
               onChangeText={(percentText) => onRowChange(row.id, { percentText })}

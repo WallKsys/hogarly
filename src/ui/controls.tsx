@@ -285,11 +285,17 @@ type FieldProps = { label: string; error?: string; info?: ReactNode } & Pick<
 
 export function Field({ label, error, info, ...input }: FieldProps) {
   const styles = useStyles();
-  const { colors } = useTheme();
+  const { colors, dark } = useTheme();
   return (
     <View style={styles.field}>
       <Label info={info}>{label}</Label>
-      <TextInput accessibilityLabel={label} style={styles.input} placeholderTextColor={colors.muted} {...input} />
+      <TextInput
+        accessibilityLabel={label}
+        keyboardAppearance={dark ? 'dark' : 'light'}
+        style={styles.input}
+        placeholderTextColor={colors.muted}
+        {...input}
+      />
       <ErrorText>{error}</ErrorText>
     </View>
   );
@@ -432,7 +438,7 @@ export function AmountField({ label, value, onChangeText, currency, onPressCurre
   big?: boolean;
 }) {
   const styles = useStyles();
-  const { colors } = useTheme();
+  const { colors, dark } = useTheme();
   const { width } = useWindowDimensions();
   const size = bigAmountSize(width, value.length);
   const unit = onPressCurrency ? (
@@ -448,6 +454,7 @@ export function AmountField({ label, value, onChangeText, currency, onPressCurre
         {big ? <View testID="monto-moneda" style={styles.side}>{unit}</View> : unit}
         <TextInput
           accessibilityLabel={label}
+          keyboardAppearance={dark ? 'dark' : 'light'}
           keyboardType="decimal-pad"
           onChangeText={onChangeText}
           placeholder="0"
