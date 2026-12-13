@@ -9,22 +9,22 @@ export type HouseholdTable = 'households' | 'household_members' | 'household_inv
 
 /** Tabla → primer elemento de las queryKey que la leen (directo o por una relación). */
 export const TABLE_QUERIES: Record<HouseholdTable, string[]> = {
-  households: ['members', 'period-settings', 'settlement', 'invitations', 'household-summary', 'household-info', 'balances'],
-  household_members: ['members', 'my-profile', 'my-household', 'member-resources', 'household-summary', 'balances'],
+  households: ['members', 'period-settings', 'settlement', 'invitations', 'household-info', 'balances'],
+  household_members: ['members', 'my-profile', 'my-household', 'member-resources', 'member-exit-status', 'balances'],
   household_invitations: ['invitations', 'my-invitations'],
-  billing_cycles: ['period-settings', 'household-summary', 'household-info', 'cycles', 'balances'],
+  billing_cycles: ['period-settings', 'household-info', 'cycles', 'balances'],
   categories: ['categories'],
   payment_methods: ['payment-methods', 'member-resources', 'statements'],
   payment_cards: ['payment-methods', 'member-resources'],
   card_statements: ['statements', 'payment-methods'],
   budget_configs: ['budget'],
-  purchases: ['expenses', 'expense', 'refunds', 'linkable', 'balances'],
-  transactions: ['expenses', 'expense', 'refunds', 'linkable', 'balances'],
-  transaction_shares: ['expenses', 'expense', 'refunds', 'linkable', 'balances'],
-  recurring_expenses: ['recurring'],
+  purchases: ['expenses', 'expense', 'search-expenses', 'refunds', 'linkable', 'balances', 'category-usage', 'member-exit-status'],
+  transactions: ['expenses', 'expense', 'search-expenses', 'refunds', 'linkable', 'balances', 'category-usage', 'used-currencies', 'member-exit-status'],
+  transaction_shares: ['expenses', 'expense', 'search-expenses', 'refunds', 'linkable', 'balances', 'member-exit-status'],
+  recurring_expenses: ['recurring', 'used-currencies'],
   recurring_shares: ['recurring'],
-  recurring_occurrences: ['occurrences', 'expenses', 'expense'],
-  settlement_payments: ['balances'],
+  recurring_occurrences: ['occurrences', 'expenses', 'expense', 'search-expenses'],
+  settlement_payments: ['balances', 'member-exit-status'],
 };
 
 const DEBOUNCE_MS = 300;
