@@ -33,12 +33,11 @@ test('guardar manda solo lo que cambió, sin espacios de más', async () => {
   expect(callApi).toHaveBeenCalledWith('setMyProfile', { displayName: 'Anita', visibility: 'private' });
 });
 
-test('solo los avisos', async () => {
-  jest.mocked(callApi).mockResolvedValue(null);
+test('mientras la app no mande avisos, no se ofrece prenderlos ni apagarlos', async () => {
   await renderScreen(Perfil);
-  await fireEvent.press(await screen.findByRole('radio', { name: es.settings.off }));
-  await save();
-  expect(callApi).toHaveBeenCalledWith('setMyProfile', { notifications: false });
+  await screen.findByLabelText(es.onboarding.displayName);
+  expect(screen.queryByText('Avisos')).toBeNull();
+  expect(screen.queryByRole('radio', { name: es.settings.off })).toBeNull();
 });
 
 test('sin cambios no hay nada que guardar', async () => {

@@ -126,6 +126,12 @@ test('al quedar sin sesión se borra la lectura guardada en el celular', async (
   await waitFor(() => expect(clearCache).toHaveBeenCalled());
 });
 
+test('el alta dice que la moneda se puede cambiar después', async () => {
+  householdId.mockResolvedValue(null);
+  await open();
+  expect(await screen.findByText('Código de tres letras. Se sugiere al cargar. Se puede cambiar después.')).toBeTruthy();
+});
+
 test('sin hogar se ve la creación', async () => {
   householdId.mockResolvedValue(null);
   await open();

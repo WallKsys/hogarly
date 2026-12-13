@@ -15,10 +15,6 @@ const VISIBILITIES = [
   { value: 'open', label: es.onboarding.visibilityOpen },
   { value: 'private', label: es.onboarding.visibilityPrivate },
 ] as const;
-const NOTIFICATIONS = [
-  { value: 'on', label: es.settings.on },
-  { value: 'off', label: es.settings.off },
-] as const;
 
 /** Solo lo que cambió: lo demás puede haberlo cambiado otro celular mientras tanto. */
 function changes(initial: Profile, profile: Profile): Input<'setMyProfile'> {
@@ -26,7 +22,6 @@ function changes(initial: Profile, profile: Profile): Input<'setMyProfile'> {
   return {
     ...(displayName !== initial.displayName && { displayName }),
     ...(profile.visibility !== initial.visibility && { visibility: profile.visibility }),
-    ...(profile.notifications !== initial.notifications && { notifications: profile.notifications }),
   };
 }
 
@@ -42,12 +37,6 @@ function ProfileForm({ initial }: { initial: Profile }) {
       <Chips
         label={es.onboarding.visibility} info={<InfoButton title={es.onboarding.visibility} text={es.settings.visibilityHelp} />}
         options={VISIBILITIES} value={profile.visibility} onChange={(visibility) => update({ visibility })}
-      />
-      <Chips
-        label={es.settings.notifications}
-        options={NOTIFICATIONS}
-        value={profile.notifications ? 'on' : 'off'}
-        onChange={(value) => update({ notifications: value === 'on' })}
       />
       <ErrorText>{errorText(save.error)}</ErrorText>
       <Button
