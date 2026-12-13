@@ -3,6 +3,18 @@ import { currencyExponent } from '@/domain/currencies.ts';
 
 export type OutboxPayload =
   | {
+      type: 'common_expense';
+      transactionId: string;
+      actorName: string;
+      label: string;
+      amountMinor: number;
+      currencyCode: string;
+      spentMinor?: number | null;
+      budgetMinor?: number | null;
+      pct?: number | null;
+      route?: string;
+    }
+  | {
       type: 'budget';
       threshold: number;
       cycleId: string;
@@ -65,6 +77,46 @@ export function formatMoney(minor: number, currencyCode: string): string {
 
 export function formatNotification(payload: OutboxPayload): PushContent {
   switch (payload.type) {
+    case 'common_expense': {
+      const amount = formatMoney(payload.amountMinor, payload.currencyCode);
+      const pct = payload.pct;
+      const route = payload.route ?? '/(tabs)';
+      if (pct == null || payload.budgetMinor == null || payload.spentMinor == null) {
+        return {
+          title: 'Nuevo gasto común',
+          body: `${payload.actorName} cargó ${payload.label} por ${amount}.`,
+          data: { type: 'common_expense', route },
+        };
+      }
+      const spent = formatMoney(payload.spentMinor, payload.currencyCode);
+      const budget = formatMoney(payload.budgetMinor, payload.currencyCode);
+      if (pct >= 100) {
+        return {
+          title: 'Tope del hogar superado',
+          body: `Con ${payload.label} (${amount}) llegaron al ${pct}% (${spent} de ${budget}).`,
+          data: { type: 'common_expense', route },
+        };
+      }
+      if (pct >= 90) {
+        return {
+          title: 'Cuidado, estás muy cerca del tope',
+          body: `Con ${payload.label} (${amount}) llegaron al ${pct}% del tope de ${budget}.`,
+          data: { type: 'common_expense', route },
+        };
+      }
+      if (pct >= 75) {
+        return {
+          title: 'Te estás acercando al tope del mes',
+          body: `${payload.actorName} cargó ${payload.label} por ${amount}. Ya van por el ${pct}% del tope (${spent} de ${budget}).`,
+          data: { type: 'common_expense', route },
+        };
+      }
+      return {
+        title: 'Nuevo gasto común',
+        body: `${payload.actorName} cargó ${payload.label} por ${amount}. Llevan ${pct}% del tope.`,
+        data: { type: 'common_expense', route },
+      };
+    }
     case 'budget': {
       const reached = payload.threshold >= 100
         ? `Superaste el tope de ${formatMoney(payload.budgetMinor, payload.currencyCode)}`
