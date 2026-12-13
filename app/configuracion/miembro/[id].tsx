@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { canDropRole, exitBlockers, type Member } from '@/domain/permissions';
-import { deactivateMember, fetchMemberResources, updateMember, type Household } from '@/features/members/api';
+import { canDropRole, exitBalancePolicy, exitBlockers, type Member } from '@/domain/permissions';
+import { useSession } from '@/features/auth/SessionProvider';
+import { fetchSettlement, settlementKey } from '@/features/household/settlement';
+import { deactivateMember, fetchMemberExitStatus, fetchMemberResources, updateMember, type Household } from '@/features/members/api';
 import { useExitSplit } from '@/features/members/ExitSplit';
 import { ResourceList } from '@/features/members/ResourceList';
 import { useMembers } from '@/features/members/useMembers';
@@ -15,6 +17,7 @@ import { useSave } from '@/ui/useSave';
 const asOptions = (members: Member[]) => members.map((m) => ({ value: m.id, label: m.name }));
 
 function Exit({ member, household, me }: { member: Member; household: Household; me: Member }) {
+  const { userId } = useSession();
   const all = household.members;
   const router = useRouter();
   const blockers = exitBlockers(member, all);
@@ -22,6 +25,12 @@ function Exit({ member, household, me }: { member: Member; household: Household;
   const [asking, setAsking] = useState(false);
   const [guardianId, setGuardianId] = useState(admins.find((m) => m.id === me.id)?.id ?? admins[0]?.id ?? '');
   const resources = useQuery({ queryKey: ['member-resources', member.id], queryFn: () => fetchMemberResources(member.id), enabled: asking });
+  const settlement = useQuery({ queryKey: settlementKey(userId), queryFn: fetchSettlement, enabled: asking });
+  const exitStatus = useQuery({
+    queryKey: ['member-exit-status', member.id],
+    queryFn: () => fetchMemberExitStatus(member.id),
+    enabled: asking && settlement.data !== false,
+  });
   const remove = useSave(deactivateMember, () => router.back());
   const share = useExitSplit({
     household, leaverId: member.id, editable: true, saving: remove.isPending || remove.isSuccess, title: es.members.shareGoesTo,
@@ -37,17 +46,36 @@ function Exit({ member, household, me }: { member: Member; household: Household;
   }
   if (!asking) return <LinkButton label={es.members.remove} onPress={() => setAsking(true)} />;
   if (!resources.data) return <QueryStatus query={resources} />;
+  const status = settlement.data === false ? null : (exitStatus.data ?? null);
+  const balancePolicy = status
+    ? exitBalancePolicy({
+      callerId: me.id,
+      leaverId: member.id,
+      activeAdmins: all.filter((m) => m.role === 'admin').map((m) => m.id),
+      counterparties: status.counterparties,
+    })
+    : 'clear';
   return (
     <>
       <Help>{es.members.removeHelp}</Help>
+      {balancePolicy === 'blocked' && status && (
+        <ErrorText>{status.hasPending ? es.errors.reasons.has_pending_payments : es.errors.reasons.has_balance}</ErrorText>
+      )}
+      {balancePolicy === 'needs_warning' && <ErrorText>{es.members.balanceWarning}</ErrorText>}
       <ResourceList resources={resources.data} />
       {admins.length > 1 && <Chips label={es.members.paymentsGuardian} options={asOptions(admins)} value={guardianId} onChange={setGuardianId} />}
       {share.view}
       <ErrorText>{errorText(remove.error)}</ErrorText>
       <Button
         label={es.members.confirmRemove}
-        disabled={remove.isPending || !share.ready}
-        onPress={() => remove.mutate({ id: member.id, guardianId, archive: true, split: share.split })}
+        disabled={remove.isPending || !share.ready || balancePolicy === 'blocked'}
+        onPress={() => remove.mutate({
+          id: member.id,
+          guardianId,
+          archive: true,
+          split: share.split,
+          ...(balancePolicy === 'needs_warning' && { allowBalance: true }),
+        })}
       />
       <LinkButton label={es.settings.cancel} onPress={() => setAsking(false)} />
     </>

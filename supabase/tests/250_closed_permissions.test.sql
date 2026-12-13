@@ -183,6 +183,7 @@ $$, array[
   'public.balance_breakdown(p_member uuid, p_other uuid) app,api',
   'public.household_transfers() app,api',
   'public.my_balances(p_member uuid) app,api',
+  'public.member_exit_status(p_member uuid) app,api',
   'private.needs_third_party(p_from uuid, p_to uuid) app,api',
   'private.no_future_payment() nadie',
   'private.default_currency() nadie',
@@ -209,6 +210,7 @@ $$, array[
   'private.is_date_rule(r jsonb, allow_manual boolean) api',
   'private.statement_has_transactions(p_statement uuid) api',
   'private.purchases_between_closings(p_method uuid, p_after date, p_until date) api',
+  'private.member_exit_debts(p_member uuid) api',
   -- Las usan otras funciones o la carga de datos, nunca la app
   'private.google_email(p_user uuid) nadie',
   'private.household_today(p_household uuid) nadie',
@@ -225,6 +227,7 @@ $$, array[
   'private.guard_member_privacy() nadie',
   'private.guard_member_user() nadie',
   'private.move_purchases_on_closing() nadie',
+  'private.handle_member_exit_installments() nadie',
   'private.notify_change() nadie'],
   'las funciones y quién las ejecuta son exactamente estas');
 

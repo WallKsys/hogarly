@@ -1,5 +1,5 @@
 // Los casos de roles, responsables y salida de 110_members, con los mismos miembros.
-import { canBeGuardian, canDropRole, canEditExpense, canManage, exitBlockers, payersFor, type Member } from '@/domain/permissions';
+import { canBeGuardian, canDropRole, canEditExpense, canManage, exitBalancePolicy, exitBlockers, payersFor, type Member } from '@/domain/permissions';
 
 const member = (id: string, change: Partial<Member> = {}): Member => ({
   id, name: id, kind: 'person', userId: `u-${id}`, role: 'member', guardianId: null, weight: 0, ...change,
@@ -87,5 +87,22 @@ describe('canEditExpense', () => {
   test('un administrador no edita lo personal o parcial que cargó otro con usuario', () => {
     expect(canEditExpense(ana, beto, 'personal')).toBe(false);
     expect(canEditExpense(ana, beto, 'partial')).toBe(false);
+  });
+});
+
+describe('exitBalancePolicy', () => {
+  test('sin deudas ni pagos pendientes es clear', () => {
+    expect(exitBalancePolicy({ callerId: 'beto', leaverId: 'beto', activeAdmins: ['ana'], counterparties: [] })).toBe('clear');
+  });
+
+  test('con admin ajeno a la deuda: el que sale y el admin involucrado quedan bloqueados, el ajeno puede con aviso', () => {
+    expect(exitBalancePolicy({ callerId: 'caro', leaverId: 'caro', activeAdmins: ['ana', 'beto'], counterparties: ['ana'] })).toBe('blocked');
+    expect(exitBalancePolicy({ callerId: 'ana', leaverId: 'caro', activeAdmins: ['ana', 'beto'], counterparties: ['ana'] })).toBe('blocked');
+    expect(exitBalancePolicy({ callerId: 'beto', leaverId: 'caro', activeAdmins: ['ana', 'beto'], counterparties: ['ana'] })).toBe('needs_warning');
+  });
+
+  test('sin ningún admin ajeno (ej. hogar de dos personas donde el otro es la contraparte): sale o saca con aviso', () => {
+    expect(exitBalancePolicy({ callerId: 'beto', leaverId: 'beto', activeAdmins: ['ana'], counterparties: ['ana'] })).toBe('needs_warning');
+    expect(exitBalancePolicy({ callerId: 'ana', leaverId: 'beto', activeAdmins: ['ana'], counterparties: ['ana'] })).toBe('needs_warning');
   });
 });

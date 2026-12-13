@@ -104,7 +104,7 @@ test('3. Roommates con un privado, y uno que se va debiendo', async () => {
   const efectivo = await cash(5);
   await buy(5, efectivo, total(9000));
   await buy(7, efectivo, total(3000));
-  await call(5, 'deactivateMember', { id: m6, guardianId: await memberOf(5), archive: true });
+  await call(5, 'deactivateMember', { id: m6, guardianId: await memberOf(5), archive: true, allowBalance: true });
   await settleAll([5, 7]);
 });
 

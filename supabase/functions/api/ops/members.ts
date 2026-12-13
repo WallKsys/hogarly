@@ -5,7 +5,7 @@ import type { z } from 'zod';
 import type { contract } from '@/domain/api/index.ts';
 import { DomainError, type RuleReason } from '@/domain/errors.ts';
 import { exitTakesShare, proposeExitSplit } from '@/domain/exitSplit.ts';
-import { canBeGuardian, canDropRole, exitBlockers, type Member } from '@/domain/permissions.ts';
+import { canBeGuardian, canDropRole, exitBalancePolicy, exitBlockers, type Member } from '@/domain/permissions.ts';
 import { isEqualValues, type SplitBasis } from '@/domain/split.ts';
 import { initialWeight, planSplitChange, type SplitValue } from '@/domain/splitChange.ts';
 import type { Ctx } from '../db.ts';
@@ -112,7 +112,7 @@ export async function deactivateMember(ctx: Ctx, input: In<'deactivateMember'>):
   const caller = await lockedCaller(ctx.tx);
   if (input.id !== caller.memberId && caller.role !== 'admin') throw new DomainError('no_permission');
   const all = await householdMembers(ctx.tx, caller.householdId);
-  await exit(ctx, caller, all, activeMember(all, input.id), input);
+  await exit(ctx, caller, all, activeMember(all, input.id), { ...input, allowBalance: input.allowBalance === true });
   return null;
 }
 
@@ -147,19 +147,37 @@ export async function leaveHousehold(ctx: Ctx, input: In<'leaveHousehold'>): Pro
   }
   const heir = all.find((m) => m.active && m.role === 'admin' && m.id !== caller.memberId);
   if (!heir) throw rule('needs_admin');
-  await exit(ctx, caller, all, activeMember(all, caller.memberId), { guardianId: heir.id, archive: input.archive, split: input.split });
+  await exit(ctx, caller, all, activeMember(all, caller.memberId), {
+    guardianId: heir.id, archive: input.archive, split: input.split, allowBalance: input.allowBalance === true,
+  });
   return null;
 }
 
-type Exit = { guardianId: string; archive: boolean; split?: In<'deactivateMember'>['split'] };
+type Exit = { guardianId: string; archive: boolean; split?: In<'deactivateMember'>['split']; allowBalance: boolean };
 
 /** Lo que frena una salida, y la salida. `guardianId` (un administrador) responde por sus pagos. */
-async function exit(ctx: Ctx, caller: Me, all: Row[], member: Row, { guardianId, archive, split }: Exit): Promise<void> {
+async function exit(ctx: Ctx, caller: Me, all: Row[], member: Row, { guardianId, archive, split, allowBalance }: Exit): Promise<void> {
   const [blocker] = exitBlockers(member, all.filter((m) => m.active));
   if (blocker) throw rule(blocker);
   // Nadie responde por sus propios pagos al salir.
   if (guardian(all, guardianId, { admin: true }).id === member.id) throw rule('guardian_invalid');
   if (!archive && await hasResources(ctx.tx, member.id)) throw rule('has_resources');
+  const [home] = await ctx.tx<{ settlement_enabled: boolean }[]>`
+    select settlement_enabled from public.households where id = ${caller.householdId}`;
+  if (home!.settlement_enabled) {
+    const debts = await ctx.tx<{ otherId: string; hasBalance: boolean; hasPending: boolean }[]>`
+      select other_member_id as "otherId", has_balance as "hasBalance", has_pending as "hasPending"
+        from private.member_exit_debts(${member.id})`;
+    const policy = exitBalancePolicy({
+      callerId: caller.memberId,
+      leaverId: member.id,
+      activeAdmins: all.filter((m) => m.active && m.role === 'admin').map((m) => m.id),
+      counterparties: debts.map((d) => d.otherId),
+    });
+    if (policy === 'blocked' || (policy === 'needs_warning' && !allowBalance)) {
+      throw rule(debts.some((d) => d.hasPending) ? 'has_pending_payments' : 'has_balance');
+    }
+  }
   await passShare(ctx.tx, caller, all, member, split);
   await leave(ctx, caller.householdId, member.id, guardianId);
 }

@@ -83,3 +83,19 @@ export async function deactivateMember(m: Input<'deactivateMember'>): Promise<vo
 export async function enableFund(f: Input<'enableFund'>): Promise<void> {
   await callApi('enableFund', f);
 }
+
+export type ExitBalanceStatus = { hasBalance: boolean; hasPending: boolean; counterparties: string[] };
+
+/** Si quien sale tiene saldos distintos de cero o pagos pendientes, y con quiénes (sin montos ni privados). */
+export async function fetchMemberExitStatus(memberId: string): Promise<ExitBalanceStatus> {
+  const { data, error } = await (supabase.rpc as unknown as (
+    fn: 'member_exit_status', args: { p_member: string },
+  ) => Promise<{ data: { has_balance: boolean; has_pending: boolean; counterparties: string[] }[] | null; error: unknown }>)('member_exit_status', { p_member: memberId });
+  if (error) throw error;
+  const row = data?.[0];
+  return {
+    hasBalance: row?.has_balance ?? false,
+    hasPending: row?.has_pending ?? false,
+    counterparties: row?.counterparties ?? [],
+  };
+}
