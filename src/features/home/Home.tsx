@@ -27,6 +27,7 @@ import { Columns } from '@/ui/Columns';
 import { Empty, Initial, LinkButton, Row, Screen, SectionTitle } from '@/ui/controls';
 import { Hero, HeroAction } from '@/ui/Hero';
 import { QueryStatus } from '@/ui/QueryStatus';
+import { useRefresh } from '@/ui/useRefresh';
 
 /** El resumen del período: el tope, lo que espera algo mío, el saldo, lo que viene y lo último. */
 export function Home() {
@@ -35,6 +36,7 @@ export function Home() {
   const { me, members, people } = useRoster();
   const { pairs, info } = useBalances(null);
   useSyncRecurring();
+  const refresh = useRefresh();
 
   const today = info.data ? localToday(info.data, new Date()) : null;
   const cycles = useQuery({ queryKey: cyclesKey(userId), queryFn: fetchCycles });
@@ -109,6 +111,7 @@ export function Home() {
   return (
     <Screen
       tab
+      refresh={refresh}
       {...(summary && { tone: summary.tone })}
       hero={summary
         ? (

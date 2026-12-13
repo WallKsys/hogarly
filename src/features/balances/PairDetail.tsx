@@ -14,6 +14,7 @@ import { formatMoney } from '@/i18n/format';
 import { Help, Screen } from '@/ui/controls';
 import { Hero } from '@/ui/Hero';
 import { QueryStatus } from '@/ui/QueryStatus';
+import { useRefresh } from '@/ui/useRefresh';
 
 /** Lo que `memberId` y `otherId` se deben, renglón por renglón y sin mezclar monedas. Los pagos sin confirmar van aparte y no suman. */
 export function PairDetail({ memberId, otherId }: { memberId: string; otherId: string }) {
@@ -22,6 +23,7 @@ export function PairDetail({ memberId, otherId }: { memberId: string; otherId: s
   const info = useQuery({ queryKey: householdInfoKey(userId), queryFn: fetchHouseholdInfo });
   const lines = useQuery({ queryKey: detailKey(userId, memberId, otherId), queryFn: () => fetchDetail(memberId, otherId) });
   const payments = usePayments();
+  const refresh = useRefresh();
   // Solo para el ícono de cada renglón: sin ellas se ve la inicial.
   const categories = useQuery({ queryKey: categoriesKey(userId), queryFn: fetchCategories });
   const purchaseIds = [...new Set((lines.data ?? []).flatMap((l) => (l.purchaseId === null ? [] : [l.purchaseId])))].sort();
@@ -30,7 +32,7 @@ export function PairDetail({ memberId, otherId }: { memberId: string; otherId: s
 
   if (!members.data || !me || !info.data || !lines.data) {
     return (
-      <Screen back title={es.balances.tab}>
+      <Screen back title={es.balances.tab} refresh={refresh}>
         <QueryStatus query={[members, info, lines].find((q) => !q.data) ?? lines} />
       </Screen>
     );
@@ -76,7 +78,7 @@ export function PairDetail({ memberId, otherId }: { memberId: string; otherId: s
     );
 
   return (
-    <Screen back hero={hero}>
+    <Screen back hero={hero} refresh={refresh}>
       {lines.isError && <Help>{es.offline.title}</Help>}
       {sections.map((s) => (
         <CurrencySection

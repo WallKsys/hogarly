@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { Children, createContext, use, type ReactElement, type ReactNode } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, RefreshControl, ScrollView, Text, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { es } from '@/i18n/es';
 import type { Tone } from '@/ui/Hero';
@@ -22,6 +22,8 @@ type ScreenProps = {
   tone?: Tone;
   /** Lo que queda fijo abajo, a la vista con el teclado abierto. */
   footer?: ReactNode;
+  /** Arrastrar hacia abajo vuelve a leer (`useRefresh`). Los formularios no: releer mientras se escribe confunde. */
+  refresh?: { refreshing: boolean; onRefresh: () => void };
   children?: ReactNode;
 };
 
@@ -41,7 +43,7 @@ const useLargeFont = () => useWindowDimensions().fontScale > 1.3;
 
 const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
-export function Screen({ title, back = false, tab = false, hero, tone = 'ok', footer, children }: ScreenProps) {
+export function Screen({ title, back = false, tab = false, hero, tone = 'ok', footer, refresh, children }: ScreenProps) {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -49,7 +51,15 @@ export function Screen({ title, back = false, tab = false, hero, tone = 'ok', fo
   return (
     <SafeAreaView testID="pantalla" style={[styles.safe, hero ? styles.safeHero : null, hero && tone === 'warn' ? styles.safeWarn : null, hero && tone === 'over' ? styles.safeOver : null]} {...(hero || tab ? { edges: ['top', 'left', 'right'] as const } : {})}>
       <KeyboardAvoidingView behavior="padding" style={styles.fill}>
-        <ScrollView style={styles.scroll} contentContainerStyle={hero ? styles.withHero : styles.screen} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          testID="desplazable" style={styles.scroll} contentContainerStyle={hero ? styles.withHero : styles.screen} keyboardShouldPersistTaps="handled"
+          {...(refresh && { refreshControl: (
+            <RefreshControl
+              refreshing={refresh.refreshing} onRefresh={refresh.onRefresh}
+              colors={[colors.accent]} tintColor={colors.accent} progressBackgroundColor={colors.card}
+            />
+          ) })}
+        >
           {hero}
           {hero ? <View style={styles.sheet}>{children}</View> : (
             <>

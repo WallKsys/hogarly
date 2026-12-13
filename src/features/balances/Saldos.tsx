@@ -15,6 +15,7 @@ import { formatDate, formatMoney } from '@/i18n/format';
 import { Chips, Empty, Group, Help, InfoRow, Initial, Row, Screen } from '@/ui/controls';
 import { Hero } from '@/ui/Hero';
 import { QueryStatus } from '@/ui/QueryStatus';
+import { useRefresh } from '@/ui/useRefresh';
 
 /** Quién le debe a quién, con cada persona; tocar una abre el detalle. Si el hogar es abierto, también cómo saldar todo. */
 export function Saldos() {
@@ -22,6 +23,7 @@ export function Saldos() {
   const { userId } = useSession();
   const { me, members, people, former } = useRoster();
   const [picked, setPicked] = useState<string | null>(null);
+  const refresh = useRefresh();
   const { pairs, transfers, info } = useBalances(picked);
   // Un ex miembro a mi cargo solo se ofrece si todavía tiene saldos: si no, no hay nada que ver.
   const wards = former.filter((f) => me !== undefined && f.guardianId === me.id);
@@ -30,7 +32,7 @@ export function Saldos() {
 
   if (!members.data || !me || !info.data || !pairs.data) {
     return (
-      <Screen tab title={es.balances.tab}>
+      <Screen tab title={es.balances.tab} refresh={refresh}>
         <OutboxBanner />
         <QueryStatus query={[members, info, pairs].find((q) => !q.data) ?? pairs} />
       </Screen>
@@ -69,6 +71,7 @@ export function Saldos() {
   const [first, ...more] = groups.length === 0 ? [heading([], home)] : groups.map((g) => heading(g.items, g.currencyCode));
   return (
     <Screen
+      refresh={refresh}
       tab
       hero={(
         <Hero

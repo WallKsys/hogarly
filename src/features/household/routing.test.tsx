@@ -128,7 +128,8 @@ test('la barra ofrece Cargar al final y abre la carga', async () => {
   householdId.mockResolvedValue('h1');
   await open();
   await screen.findByText(es.balances.tab);
-  const bar = JSON.stringify(screen.toJSON());
+  // El control de arrastrar viaja como propiedad de la lista y no se puede serializar.
+  const bar = JSON.stringify(screen.toJSON(), (key, value) => (key === 'refreshControl' ? undefined : value));
   for (const tab of [es.home.tab, es.expenses.tab, es.balances.tab]) {
     expect(bar.lastIndexOf(`"${es.nav.load}"`)).toBeGreaterThan(bar.lastIndexOf(`"${tab}"`));
   }
