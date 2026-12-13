@@ -73,6 +73,7 @@ async function open() {
     '(tabs)/index': Home,
     '(tabs)/saldos': SaldosTab,
     '(tabs)/gastos': () => null,
+    '(tabs)/analisis': () => null,
     '(tabs)/nuevo': () => null,
     'carga/index': () => null,
     'configuracion/_layout': SettingsLayout,
