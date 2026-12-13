@@ -181,3 +181,27 @@ Medidas y espaciados finos, los íconos de la lista y sus nombres guardados, el 
 6. "Lo recibí" y "No lo recibí" en los pagos.
 7. Las categorías de ejemplo ya tienen ícono sin elegirlo.
 8. Tres entregas.
+
+## Ajustes para seguir el boceto (2026-12-12)
+
+Al comparar la app con el boceto en verde (`.superpowers/brainstorm/17848-1797102522/content/estilo-verde.html`) quedaron diferencias. El dueño pidió corregirlas. No cambian la base ni `api`.
+
+**Gastos (y "Últimos movimientos" de Inicio)**
+- Cada gasto es una tarjeta propia, bajo el título del día.
+- En Gastos, la segunda línea dice "categoría · quién pagó · Común / Personal / Algunas personas", más "Reintegro" o "Privado". Si no hay concepto, el nombre es la categoría y no se repite.
+- Las cuotas van junto al nombre ("Heladera 3/6") y el reintegro en verde.
+
+**Detalle con una persona**
+- El bloque: el nombre de la persona, el número y "te debe al período actual" o "le debés al período actual".
+- "De dónde sale": una tarjeta por renglón, con el ícono de la categoría y "Su parte · pagaste vos" o "Tu parte · pagó Beto", más la fecha.
+- Signo: suma al número de arriba, sin signo; resta, con "−" y en verde.
+
+**Cargar y editar**
+- Arriba, la flecha y el selector "Gasto / Reintegro", sin título repetido. Sin el enlace "Cancelar": la flecha hace lo mismo.
+- El monto grande, al centro, sin caja ni etiqueta a la vista; la moneda, en un botón al lado.
+- El concepto se abre con el botón "Agregar concepto"; si ya hay uno, se ve el campo.
+- "Pagado con": título y tarjeta con el medio elegido, los otros en letra chica y "Cambiar".
+- Fecha, Cuotas, Pagó y Reparto en una sola tarjeta.
+- El botón dice "Guardar gasto" o "Guardar reintegro".
+
+**Se apartan del boceto a propósito:** la flecha para volver (regla de la app), el selector de moneda, "Nueva" categoría, las ocho categorías en dos filas y que todo lo que se toca sea un botón. La lupa llega con la búsqueda. Fijos y Tope no cambian.
