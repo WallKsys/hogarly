@@ -336,6 +336,8 @@ export const es = {
     label: 'Moneda',
     search: 'Buscar por código o nombre',
     noMatch: 'No hay ninguna moneda así.',
+    confirm: 'Cambiar la moneda',
+    crossed: (old: string, next: string) => `Si ya se habían saldado en ${old}, va a quedar un saldo a favor en ${old} y una deuda en ${next}.`,
   },
   settings: {
     account: 'Tu cuenta',

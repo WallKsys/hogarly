@@ -412,6 +412,116 @@ describe('monedas', () => {
 });
 
 // Va al final: navegar a otra pantalla deja estado del router que pisa a las pruebas que siguen.
+describe('corregir la moneda', () => {
+  const DOLLAR = 'USD · Dólar estadounidense';
+  const PESO = 'ARS · Peso argentino';
+  const currencyButton = /^Moneda: /;
+  const pickCurrency = async (option: string) => {
+    await fireEvent.press(await screen.findByRole('button', { name: currencyButton }));
+    await choose(option);
+  };
+  const amount = () => screen.getByLabelText(es.expenses.amount);
+  const type = async (text: string) => fireEvent.changeText(await screen.findByLabelText(es.expenses.amount), text);
+  const saveButton = () => screen.getByRole('button', { name: es.expenses.save });
+  const edit = async (rows: Expense[] = [single()], id = 'p1') => {
+    jest.mocked(fetchPurchase).mockResolvedValue(rows);
+    await openDetail(id);
+    await press(es.expenses.edit);
+    await screen.findByLabelText(es.expenses.amount);
+  };
+  const whole = [cuota(1), cuota(2), cuota(3)];
+  const dollars = { currencyCode: 'USD', amount: { kind: 'total', minor: 2050 } };
+
+  test('cambiarla vacía el monto y no deja guardar; volver la repone', async () => {
+    await edit();
+    await pickCurrency(DOLLAR);
+    expect(amount().props.value).toBe('');
+    expect(screen.queryByText(es.expenses.amountInvalid)).toBeNull();
+    expect(saveButton()).toBeDisabled();
+    await pickCurrency(PESO);
+    expect(amount().props.value).toBe('10,00');
+    expect(saveButton()).toBeDisabled();
+  });
+
+  test('en un gasto compartido pide confirmación y recién ahí manda', async () => {
+    await edit();
+    await pickCurrency(DOLLAR);
+    await type('20,50');
+    await press(es.expenses.save);
+    expect(await screen.findByText(es.currency.crossed('ARS', 'USD'))).toBeTruthy();
+    expect(updatePurchase).not.toHaveBeenCalled();
+    await press(es.currency.confirm);
+    await waitFor(() => expect(updatePurchase).toHaveBeenCalledWith(expect.objectContaining({ changes: dollars })));
+  });
+
+  test('un gasto solo de quien pagó se guarda directo', async () => {
+    await edit([single({ scope: 'personal', shares: [{ memberId: 'ana', amountMinor: 1000 }] })]);
+    await pickCurrency(DOLLAR);
+    await type('20,50');
+    await press(es.expenses.save);
+    await waitFor(() => expect(updatePurchase).toHaveBeenCalledWith(expect.objectContaining({ changes: dollars })));
+  });
+
+  test('con el mismo número en otra moneda también manda el monto', async () => {
+    await edit([single({ scope: 'personal', shares: [{ memberId: 'ana', amountMinor: 1000 }] })]);
+    await pickCurrency(DOLLAR);
+    await type('10,00');
+    await press(es.expenses.save);
+    await waitFor(() => expect(updatePurchase).toHaveBeenCalledWith(expect.objectContaining({
+      changes: { currencyCode: 'USD', amount: { kind: 'total', minor: 1000 } },
+    })));
+  });
+
+  test('en cuotas editando solo una no se puede, y dice por qué', async () => {
+    await edit(whole);
+    expect(screen.getByText(es.errors.reasons.currency_whole_purchase)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: currencyButton })).toBeNull();
+  });
+
+  test('pasar de todas las cuotas a una deshace el cambio de moneda', async () => {
+    await edit(whole);
+    await choose(es.expenses.scopeAll);
+    await pickCurrency(DOLLAR);
+    await choose(es.expenses.scopeThis);
+    expect(amount().props.value).toBe('33,33');
+    expect(screen.getByText('ARS')).toBeTruthy();
+    expect(saveButton()).toBeDisabled();
+  });
+
+  test('con reintegros no se puede, y dice por qué', async () => {
+    jest.mocked(fetchRefundsOf).mockResolvedValue([refundRow()]);
+    await edit();
+    expect(await screen.findByText(es.errors.reasons.currency_has_refunds)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: currencyButton })).toBeNull();
+  });
+
+  test('un reintegro vinculado no la deja cambiar', async () => {
+    await edit([refundRow()], 'p9');
+    expect(screen.queryByRole('button', { name: currencyButton })).toBeNull();
+  });
+
+  test('si el servidor la rechaza, lo escrito sigue', async () => {
+    jest.mocked(updatePurchase).mockRejectedValue(new ApiError('rule', { reason: 'currency_has_refunds' }));
+    await edit([single({ scope: 'personal', shares: [{ memberId: 'ana', amountMinor: 1000 }] })]);
+    await pickCurrency(DOLLAR);
+    await type('20,50');
+    await press(es.expenses.save);
+    expect(await screen.findByText(es.errors.reasons.currency_has_refunds)).toBeTruthy();
+    expect(amount().props.value).toBe('20,50');
+  });
+
+  test('si alguien cambia la moneda mientras se edita, el número viejo no pasa a la nueva', async () => {
+    jest.mocked(updatePurchase).mockRejectedValue(new ApiError('stale'));
+    jest.mocked(fetchPurchase).mockResolvedValueOnce([single()]).mockResolvedValue([single({ currencyCode: 'USD', amountMinor: 200, version: 6 })]);
+    await openDetail();
+    await press(es.expenses.edit);
+    await fireEvent.changeText(await screen.findByLabelText(es.expenses.concept), 'Lo mío');
+    await press(es.expenses.save);
+    await waitFor(() => expect(amount().props.value).toBe('2,00'));
+    expect(screen.getByLabelText(es.expenses.concept).props.value).toBe('Lo mío');
+  });
+});
+
 describe('de la lista al detalle', () => {
   test('tocar un gasto abre su detalle', async () => {
     await renderScreen(Gastos, { 'gasto/[id]': Detalle });

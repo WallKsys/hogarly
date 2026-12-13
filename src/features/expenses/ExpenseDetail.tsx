@@ -83,7 +83,12 @@ export function ExpenseDetail({ purchaseId, onDone }: { purchaseId: string; onDo
   });
 
   if (mode === 'edit') {
-    return <EditPurchase expenses={expenses} selected={selected} household={household} onClose={() => setMode('view')} />;
+    return (
+      <EditPurchase
+        expenses={expenses} selected={selected} hasRefunds={!first.isRefund && refundList.length > 0} household={household}
+        onClose={() => setMode('view')}
+      />
+    );
   }
   if (mode === 'delete') {
     return (
