@@ -9,6 +9,12 @@ export function formatDate(date: LocalDate): string {
   return `${day} ${es.months[(month ?? 1) - 1]} ${year}`;
 }
 
+/** Sin el año: "24 dic". */
+export function formatDayMonth(date: LocalDate): string {
+  const [, month, day] = date.split('-').map(Number);
+  return `${day} ${es.months[(month ?? 1) - 1]}`;
+}
+
 /** `null` si el reparto cierra. */
 export function splitMessage(basis: SplitBasis, values: number[]): string | null {
   const result = checkSplit(basis, values);

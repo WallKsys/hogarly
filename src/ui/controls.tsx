@@ -3,6 +3,7 @@ import { Children, createContext, use, type ReactElement, type ReactNode } from 
 import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { es } from '@/i18n/es';
+import type { Tone } from '@/ui/Hero';
 import { Icon } from '@/ui/Icon';
 import { makeStyles, useTheme } from '@/ui/theme';
 
@@ -17,6 +18,8 @@ type ScreenProps = {
   tab?: boolean;
   /** El bloque de color (`Hero`): va a todo el ancho y el contenido lo monta. */
   hero?: ReactNode;
+  /** El del bloque: pinta también lo de arriba. */
+  tone?: Tone;
   /** Lo que queda fijo abajo, a la vista con el teclado abierto. */
   footer?: ReactNode;
   children?: ReactNode;
@@ -30,13 +33,13 @@ const useLargeFont = () => useWindowDimensions().fontScale > 1.3;
 
 const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
-export function Screen({ title, back = false, tab = false, hero, footer, children }: ScreenProps) {
+export function Screen({ title, back = false, tab = false, hero, tone = 'ok', footer, children }: ScreenProps) {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   // Con bloque de color el margen de abajo va aparte, para que no salga del color del bloque.
   return (
-    <SafeAreaView testID="pantalla" style={[styles.safe, hero ? styles.safeHero : null]} {...(hero || tab ? { edges: ['top', 'left', 'right'] as const } : {})}>
+    <SafeAreaView testID="pantalla" style={[styles.safe, hero ? styles.safeHero : null, hero && tone === 'warn' ? styles.safeWarn : null, hero && tone === 'over' ? styles.safeOver : null]} {...(hero || tab ? { edges: ['top', 'left', 'right'] as const } : {})}>
       <KeyboardAvoidingView behavior="padding" style={styles.fill}>
         <ScrollView style={styles.scroll} contentContainerStyle={hero ? styles.withHero : styles.screen} keyboardShouldPersistTaps="handled">
           {hero}
@@ -429,6 +432,8 @@ const useStyles = makeStyles((c) => ({
   amount: { flex: 1, minHeight: 72, fontSize: 48, fontVariant: ['tabular-nums'], textAlign: 'right', color: c.text },
   safe: { flex: 1, backgroundColor: c.bg },
   safeHero: { backgroundColor: c.hero },
+  safeWarn: { backgroundColor: c.heroWarn },
+  safeOver: { backgroundColor: c.heroOver },
   underHero: { backgroundColor: c.bg },
   fill: { flex: 1 },
   scroll: { flex: 1, backgroundColor: c.bg },
