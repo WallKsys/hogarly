@@ -1,7 +1,7 @@
 // Registro de operaciones y despacho: el cuerpo se valida contra el contrato antes de abrir la
 // transacción. Una app vieja (operación o campo que ya no existe) recibe bad_input.
 import { z } from 'zod';
-import { contract, type Op, type Output } from '@/domain/api/index.ts';
+import { contract, type Op, type Output } from '@/contract/index.ts';
 import { DomainError } from '@/domain/errors.ts';
 import type { Ctx } from '../db.ts';
 import { setBudget } from './budget.ts';

@@ -2,7 +2,7 @@
 // ocurrencia, que se confirma (se vuelve un gasto) o se saltea. `api` lee como quien llama: lo
 // privado que no ve, no existe.
 import type { z } from 'zod';
-import type { contract } from '@/domain/api/index.ts';
+import type { contract } from '@/contract/index.ts';
 import { addDays, sameRule, type DateRule } from '@/domain/dateRule.ts';
 import { DomainError } from '@/domain/errors.ts';
 import { splitByWeights } from '@/domain/expenseSplit.ts';

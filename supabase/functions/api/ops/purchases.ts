@@ -3,7 +3,7 @@
 // en su período (y su resumen) y se escribe en una sola transacción. Un reintento con el mismo id
 // devuelve lo ya guardado, sin duplicar.
 import type { z } from 'zod';
-import type { contract } from '@/domain/api/index.ts';
+import type { contract } from '@/contract/index.ts';
 import { currencyExponent } from '@/domain/currencies.ts';
 import type { LocalDate } from '@/domain/dateRule.ts';
 import { DomainError } from '@/domain/errors.ts';

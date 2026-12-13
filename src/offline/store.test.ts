@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { Input } from '@/domain/api';
-import type { OutboxItem } from '@/domain/outbox';
+import type { Input } from '@/contract';
+import type { OutboxItem } from '@/offline/outbox';
 import { ApiError } from '@/lib/api';
 import { createOutboxStore } from '@/offline/store';
 

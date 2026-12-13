@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Input } from '@/domain/api';
+import type { Input } from '@/contract';
 import { proposeParticipants, type Scope } from '@/domain/expenseSplit';
 import type { Member } from '@/domain/permissions';
 import { checkSplit, type SplitBasis } from '@/domain/split';

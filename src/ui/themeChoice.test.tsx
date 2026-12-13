@@ -13,7 +13,7 @@ import { chooseTheme, loadTheme } from '@/ui/themeChoice';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/features/auth/api', () => ({ signOut: jest.fn() }));
-jest.mock('@/offline/OutboxProvider', () => ({ ...jest.requireActual('@/offline/OutboxProvider'), useOutbox: () => ({ waiting: 0, rejected: 0, wipe: async () => {} }) }));
+jest.mock('@/features/outbox/OutboxProvider', () => ({ ...jest.requireActual('@/features/outbox/OutboxProvider'), useOutbox: () => ({ waiting: 0, rejected: 0, wipe: async () => {} }) }));
 jest.mock('@/features/auth/SessionProvider', () => ({ useSession: jest.fn() }));
 jest.mock('@/features/expenses/api', () => ({ ...jest.requireActual('@/features/expenses/api'), fetchHouseholdInfo: jest.fn() }));
 jest.mock('@/features/members/api', () => ({ ...jest.requireActual('@/features/members/api'), fetchMembers: jest.fn() }));

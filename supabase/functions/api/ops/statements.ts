@@ -1,7 +1,7 @@
 // Resúmenes: se crean a demanda (uno por período, en orden), se confirman y se corrigen. Las
 // fechas salen de src/domain/statement.ts. Orden de bloqueo: el hogar, el medio y sus resúmenes.
 import type { z } from 'zod';
-import type { contract } from '@/domain/api/index.ts';
+import type { contract } from '@/contract/index.ts';
 import { addDays, sameRule, todayIn, type AnyDateRule, type LocalDate } from '@/domain/dateRule.ts';
 import { DomainError } from '@/domain/errors.ts';
 import { installmentSeq } from '@/domain/purchase.ts';

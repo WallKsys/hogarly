@@ -1,9 +1,5 @@
-import { useState } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import { Pressable, Text, useWindowDimensions, View } from 'react-native';
-import { AddCategory } from '@/features/household/AddCategory';
-import type { Category } from '@/features/household/categories';
-import { catchAllLast, gridCategories } from '@/features/household/categoryUsage';
-import { useMembers } from '@/features/members/useMembers';
 import { es } from '@/i18n/es';
 import { CategoryMark } from '@/ui/CategoryMark';
 import { ChoiceList, Field, Help, Label } from '@/ui/controls';
@@ -12,12 +8,19 @@ import { plain } from '@/ui/plain';
 import { Sheet } from '@/ui/Sheet';
 import { makeStyles, useTheme } from '@/ui/theme';
 
-/** Las categorías en grilla. Con muchas, las más usadas y "Todas", que abre una lista con buscador. Quien administra crea desde "Nueva", en el título. */
-export function CategoryGrid({ categories, usage, value, onChange }: {
-  categories: Category[];
-  usage: Record<string, number> | undefined;
+type Tile = ComponentProps<typeof CategoryMark>['category'] & { id: string };
+
+/** La grilla de categorías, solo el dibujo: qué va en ella y quién puede crear lo decide `features/household/CategoryGrid`. */
+export function CategoryTiles({ shown, all, more, value, onChange, createForm }: {
+  /** Las que entran en la grilla. */
+  shown: Tile[];
+  /** Todas, para la lista con buscador. */
+  all: Tile[];
+  more: boolean;
   value: string | null;
   onChange: (id: string) => void;
+  /** El alta de una categoría; sin ella no aparece "Nueva". */
+  createForm?: (onAdded: (id: string) => void) => ReactNode;
 }) {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -25,9 +28,7 @@ export function CategoryGrid({ categories, usage, value, onChange }: {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [creating, setCreating] = useState(false);
-  const { isAdmin } = useMembers();
-  const { shown, more } = gridCategories(categories, usage, value);
-  const found = catchAllLast(categories).filter((c) => plain(c.name).includes(plain(search)));
+  const found = all.filter((c) => plain(c.name).includes(plain(search)));
   const slot = fontScale > 1.3 ? styles.third : styles.quarter;
   const close = () => { setOpen(false); setSearch(''); };
 
@@ -35,7 +36,7 @@ export function CategoryGrid({ categories, usage, value, onChange }: {
     <View style={styles.field}>
       <View style={styles.header}>
         <Label>{es.expenses.category}</Label>
-        {isAdmin && (
+        {createForm && (
           <Pressable accessibilityRole="button" accessibilityLabel={es.categories.new} onPress={() => setCreating(true)} style={styles.create}>
             <Icon name="plus" size={20} color={colors.accent} />
             <Text style={styles.createText}>{es.categories.new}</Text>
@@ -80,7 +81,7 @@ export function CategoryGrid({ categories, usage, value, onChange }: {
         {found.length === 0 && <Help>{es.categories.noMatch}</Help>}
       </Sheet>
       <Sheet tall title={es.categories.newName} visible={creating} onClose={() => setCreating(false)}>
-        <AddCategory label={es.categories.name} onAdded={(id) => { onChange(id); setCreating(false); }} />
+        {createForm?.((id) => { onChange(id); setCreating(false); })}
       </Sheet>
     </View>
   );

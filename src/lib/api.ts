@@ -1,6 +1,6 @@
 // Cliente de la función `api`: toda escritura de la app pasa por acá.
 import { FunctionsHttpError } from '@supabase/supabase-js';
-import { contract, type Input, type Op, type Output } from '@/domain/api';
+import { contract, type Input, type Op, type Output } from '@/contract';
 import { ERROR_KEYS, type ErrorKey } from '@/domain/errors';
 import { es } from '@/i18n/es';
 import { supabase } from '@/lib/supabase';

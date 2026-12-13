@@ -1,4 +1,4 @@
-import type { Input } from '@/domain/api';
+import type { Input } from '@/contract';
 import type { Budget, Spending } from '@/domain/budget';
 import { callApi } from '@/lib/api';
 import { supabase } from '@/lib/supabase';

@@ -1,6 +1,6 @@
 // El tope común del hogar y sus umbrales: los cambia quien administra el hogar. Gana el último.
 import type { z } from 'zod';
-import type { contract } from '@/domain/api/index.ts';
+import type { contract } from '@/contract/index.ts';
 import type { Ctx } from '../db.ts';
 import { admin } from './me.ts';
 import { checkCurrency } from './purchases.ts';

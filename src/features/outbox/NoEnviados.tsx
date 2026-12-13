@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import type { OutboxItem } from '@/domain/outbox';
+import type { OutboxItem } from '@/offline/outbox';
 import { useSession } from '@/features/auth/SessionProvider';
 import { fetchHouseholdInfo, householdInfoKey } from '@/features/expenses/api';
 import { es } from '@/i18n/es';
 import { formatDate, formatMoney } from '@/i18n/format';
 import { ApiError, errorText } from '@/lib/api';
-import { useOutbox } from '@/offline/OutboxProvider';
+import { useOutbox } from '@/features/outbox/OutboxProvider';
 import { Button, Card, Empty, Help, InfoRow, LinkButton } from '@/ui/controls';
 
 /** Los gastos que esperan señal o que la base rechazó, con su estado. Lo rechazado se reintenta o se descarta. */

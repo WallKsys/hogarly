@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 import { useState } from 'react';
 import { es } from '@/i18n/es';
 import { renderScreen } from '@/test/renderScreen';
-import { CategoryGrid } from '@/ui/CategoryGrid';
+import { CategoryGrid } from '@/features/household/CategoryGrid';
 import { Screen } from '@/ui/controls';
 import { palettes } from '@/ui/theme';
 

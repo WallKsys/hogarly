@@ -2,18 +2,18 @@ import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking } from 'react-native';
-import type { Input } from '@/domain/api';
+import type { Input } from '@/contract';
 import { exitBalancePolicy } from '@/domain/permissions';
 import { signOut } from '@/features/auth/api';
 import { deleteMyAccount } from '@/features/auth/deleteAccount';
 import { useSession } from '@/features/auth/SessionProvider';
 import { fetchSettlement, settlementKey } from '@/features/household/settlement';
-import { fetchMemberExitStatus, fetchMyProfile, myProfileKey, type Profile } from '@/features/members/api';
+import { fetchMemberExitStatus, fetchMyProfile, myProfileKey, saveMyProfile, type Profile } from '@/features/members/api';
 import { useMembers } from '@/features/members/useMembers';
 import { getPushPermission, registerPushToken, type PushPermission } from '@/features/notifications/push';
 import { es } from '@/i18n/es';
-import { callApi, errorText } from '@/lib/api';
-import { useOutbox } from '@/offline/OutboxProvider';
+import { errorText } from '@/lib/api';
+import { useOutbox } from '@/features/outbox/OutboxProvider';
 import { Button, Chips, ErrorText, Field, Help, LinkButton, Screen, SectionTitle } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
@@ -46,7 +46,7 @@ function ProfileForm({ initial }: { initial: Profile }) {
   const update = (change: Partial<Profile>) => setProfile((current) => ({ ...current, ...change }));
   const save = useSave(
     async (input: Input<'setMyProfile'>) => {
-      await callApi('setMyProfile', input);
+      await saveMyProfile(input);
       if (input.notifications === true) {
         const res = await registerPushToken();
         if (!res.ok && res.reason === 'denied') setPermission('denied');

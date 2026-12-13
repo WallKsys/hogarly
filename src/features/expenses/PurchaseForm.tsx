@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import type { Input, Output } from '@/domain/api';
+import type { Input, Output } from '@/contract';
 import { currencyExponent } from '@/domain/currencies';
 import { amountFits, formatAmount, installmentAmounts, parseAmount } from '@/domain/purchase';
 import { DateFields, PeriodNote, useDateChoice } from '@/features/expenses/DateChoice';
@@ -16,8 +16,8 @@ import { useSplitChoice } from '@/features/expenses/useSplitChoice';
 import { es } from '@/i18n/es';
 import { errorText } from '@/lib/api';
 import { newId } from '@/lib/newId';
-import { useOutbox } from '@/offline/OutboxProvider';
-import { CategoryGrid } from '@/ui/CategoryGrid';
+import { useOutbox } from '@/features/outbox/OutboxProvider';
+import { CategoryGrid } from '@/features/household/CategoryGrid';
 import { Button, ChoiceList, Chips, ErrorText, Field, Group, Help, InfoRow, Screen, Segmented } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { SheetRow } from '@/ui/Sheet';

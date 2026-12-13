@@ -1,4 +1,4 @@
-import type { Input } from '@/domain/api';
+import type { Input } from '@/contract';
 import type { DateRule, LocalDate } from '@/domain/dateRule';
 import { callApi } from '@/lib/api';
 import type { Database } from '@/lib/database.types';

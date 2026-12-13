@@ -3,7 +3,7 @@
 // queda pagando un medio activo después de salir, y los bloqueos van en el mismo orden (hogar,
 // medio, tarjetas y resúmenes).
 import type { z } from 'zod';
-import type { contract } from '@/domain/api/index.ts';
+import type { contract } from '@/contract/index.ts';
 import { DomainError } from '@/domain/errors.ts';
 import type { Ctx } from '../db.ts';
 import { activePerson, membersOf, methodOf, mustManage, rule } from './access.ts';

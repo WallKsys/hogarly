@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { signOut } from '@/features/auth/api';
 import { unregisterPushToken } from '@/features/notifications/push';
 import { es } from '@/i18n/es';
-import { useOutbox } from '@/offline/OutboxProvider';
+import { useOutbox } from '@/features/outbox/OutboxProvider';
 import { Button, ErrorText, Help, LinkButton } from '@/ui/controls';
 
 export function SignOutButton() {

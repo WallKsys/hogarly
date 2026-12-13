@@ -14,7 +14,7 @@ import { formatMoney } from '@/i18n/format';
 import { Help, Screen } from '@/ui/controls';
 import { Hero } from '@/ui/Hero';
 import { QueryStatus } from '@/ui/QueryStatus';
-import { useRefresh } from '@/ui/useRefresh';
+import { useRefresh } from '@/features/recurring/useRefresh';
 
 /** Lo que `memberId` y `otherId` se deben, renglón por renglón y sin mezclar monedas. Los pagos sin confirmar van aparte y no suman. */
 export function PairDetail({ memberId, otherId }: { memberId: string; otherId: string }) {

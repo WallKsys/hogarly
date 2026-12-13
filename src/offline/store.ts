@@ -2,7 +2,7 @@
 // una y en orden, y lo que la base rechaza queda aparte sin frenar a los demás.
 import {
   classify, enqueue, markAttempt, markOffline, markRejected, nextWaiting, remove, retry as retryItem, type OutboxItem, type SendFailure,
-} from '@/domain/outbox';
+} from '@/offline/outbox';
 import { ApiError, isNoSignal } from '@/lib/api';
 import { clearOutbox, loadOutbox, saveOutbox } from '@/offline/storage';
 

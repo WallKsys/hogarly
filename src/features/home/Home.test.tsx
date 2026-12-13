@@ -13,13 +13,13 @@ import { fetchMethods } from '@/features/payment-methods/api';
 import { fetchPayments } from '@/features/payments/api';
 import { fetchOccurrences, fetchRecurring, syncRecurring } from '@/features/recurring/api';
 import { es } from '@/i18n/es';
-import { useOutbox } from '@/offline/OutboxProvider';
+import { useOutbox } from '@/features/outbox/OutboxProvider';
 import { pull, pullControl } from '@/test/pull';
 import { renderScreen } from '@/test/renderScreen';
 import { palettes } from '@/ui/theme';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
-jest.mock('@/offline/OutboxProvider', () => ({ ...jest.requireActual('@/offline/OutboxProvider'), useOutbox: jest.fn() }));
+jest.mock('@/features/outbox/OutboxProvider', () => ({ ...jest.requireActual('@/features/outbox/OutboxProvider'), useOutbox: jest.fn() }));
 jest.mock('@/features/auth/SessionProvider', () => ({ useSession: jest.fn() }));
 jest.mock('@/features/expenses/api', () => ({ ...jest.requireActual('@/features/expenses/api'), fetchHouseholdInfo: jest.fn(), fetchCycles: jest.fn(), fetchExpenses: jest.fn() }));
 jest.mock('@/features/home/api', () => ({ ...jest.requireActual('@/features/home/api'), fetchBudget: jest.fn(), fetchUpcoming: jest.fn(), fetchDueStatements: jest.fn() }));

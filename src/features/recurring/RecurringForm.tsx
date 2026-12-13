@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { currencyExponent } from '@/domain/currencies';
-import type { Input } from '@/domain/api';
+import type { Input } from '@/contract';
 import type { DateRule } from '@/domain/dateRule';
 import { formatAmount, parseAmount } from '@/domain/purchase';
 import { MethodPicker } from '@/features/expenses/MethodPicker';
@@ -15,7 +15,7 @@ import { existingSplit } from '@/features/recurring/split';
 import { es } from '@/i18n/es';
 import { ApiError, errorText } from '@/lib/api';
 import { newId } from '@/lib/newId';
-import { CategoryGrid } from '@/ui/CategoryGrid';
+import { CategoryGrid } from '@/features/household/CategoryGrid';
 import { Button, ChoiceList, ErrorText, Field, Help, InfoRow, Label, LinkButton, Segmented, YES_NO } from '@/ui/controls';
 import { DateRulePicker, defaultRule } from '@/ui/DateRulePicker';
 import { QueryStatus } from '@/ui/QueryStatus';

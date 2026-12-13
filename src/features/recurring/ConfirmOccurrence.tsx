@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import type { Input, Output } from '@/domain/api';
+import type { Input, Output } from '@/contract';
 import { currencyExponent } from '@/domain/currencies';
 import { canEditExpense } from '@/domain/permissions';
 import { formatAmount, parseAmount } from '@/domain/purchase';

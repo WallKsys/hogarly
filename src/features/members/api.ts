@@ -1,4 +1,4 @@
-import type { Input, Output } from '@/domain/api';
+import type { Input, Output } from '@/contract';
 import type { Member } from '@/domain/permissions';
 import type { SplitBasis } from '@/domain/split';
 import { callApi } from '@/lib/api';
@@ -7,6 +7,11 @@ import { supabase } from '@/lib/supabase';
 export type Profile = { displayName: string; visibility: 'open' | 'private'; notifications: boolean };
 
 export const myProfileKey = (userId: string | null) => ['my-profile', userId] as const;
+
+/** Manda solo lo que cambió. */
+export async function saveMyProfile(input: Input<'setMyProfile'>): Promise<void> {
+  await callApi('setMyProfile', input);
+}
 
 export async function fetchMyProfile(userId: string): Promise<Profile> {
   const { data, error } = await supabase.from('household_members')

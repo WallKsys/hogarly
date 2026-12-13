@@ -9,7 +9,7 @@ import { es } from '@/i18n/es';
 import { Screen, Segmented } from '@/ui/controls';
 import { Icon } from '@/ui/Icon';
 import { makeStyles, useTheme } from '@/ui/theme';
-import { useRefresh } from '@/ui/useRefresh';
+import { useRefresh } from '@/features/recurring/useRefresh';
 
 const VIEWS = [
   { value: 'movements', label: es.recurring.movements },

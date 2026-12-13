@@ -1,7 +1,7 @@
 // La cola de gastos sin señal: las reglas, sin tocar el almacenamiento ni la red. El guardado y el
-// envío están en `src/offline`.
-import { contract, type Input } from './api/index.ts';
-import type { ErrorKey } from './errors.ts';
+// envío están en `storage.ts` y `store.ts`, al lado.
+import { contract, type Input } from '@/contract';
+import type { ErrorKey } from '@/domain/errors';
 
 /** Cuántas veces se reintenta un error del servidor sin motivo antes de dejarlo en "No enviados". */
 export const MAX_ATTEMPTS = 3;

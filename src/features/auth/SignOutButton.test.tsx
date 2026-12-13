@@ -3,11 +3,11 @@ import { signOut } from '@/features/auth/api';
 import { SignOutButton } from '@/features/auth/SignOutButton';
 import { unregisterPushToken } from '@/features/notifications/push';
 import { es } from '@/i18n/es';
-import { useOutbox } from '@/offline/OutboxProvider';
+import { useOutbox } from '@/features/outbox/OutboxProvider';
 
 jest.mock('@/features/auth/api', () => ({ signOut: jest.fn() }));
 jest.mock('@/features/notifications/push', () => ({ unregisterPushToken: jest.fn() }));
-jest.mock('@/offline/OutboxProvider', () => ({ useOutbox: jest.fn() }));
+jest.mock('@/features/outbox/OutboxProvider', () => ({ useOutbox: jest.fn() }));
 
 const wipe = jest.fn();
 const withPending = (waiting: number, rejected = 0) =>

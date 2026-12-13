@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { es } from '@/i18n/es';
-import { useOutbox } from '@/offline/OutboxProvider';
+import { useOutbox } from '@/features/outbox/OutboxProvider';
 import { Row } from '@/ui/controls';
 
 /** Lo que quedó sin enviar, a la vista y a un toque de la pantalla "Sin enviar". Sin pendientes no muestra nada. */
