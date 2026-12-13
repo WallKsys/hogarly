@@ -454,8 +454,9 @@ const useStyles = makeStyles((c) => ({
   button: { minHeight: 48, paddingHorizontal: 14, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accent },
   disabled: { opacity: 0.5 },
   buttonText: { color: c.onAccent, fontSize: 16, fontWeight: '700', textAlign: 'center' },
-  link: { minHeight: 48, justifyContent: 'center' },
-  linkText: { color: c.accent, fontSize: 16, fontWeight: '700' },
+  // La acción secundaria: también un botón, más suave que el principal.
+  link: { minHeight: 48, paddingHorizontal: 14, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: c.soft },
+  linkText: { color: c.accent, fontSize: 16, fontWeight: '700', textAlign: 'center' },
   row: { minHeight: 48, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, backgroundColor: c.card, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 12, elevation: 1, shadowOpacity: 0.07, shadowRadius: 10, shadowOffset: { width: 0, height: 2 } },
   groupedRow: { minHeight: 56, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12 },
   cardRow: { minHeight: 48, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },

@@ -4,8 +4,8 @@ import { router } from 'expo-router';
 import { StyleSheet } from 'react-native';
 import { es } from '@/i18n/es';
 import { renderScreen } from '@/test/renderScreen';
-import { Button, Field, Row, Screen } from '@/ui/controls';
-import { Hero } from '@/ui/Hero';
+import { Button, Field, LinkButton, Row, Screen } from '@/ui/controls';
+import { Hero, HeroLink } from '@/ui/Hero';
 import { palettes } from '@/ui/theme';
 import { useScheme } from '@/ui/useScheme';
 
@@ -60,4 +60,17 @@ test('las filas, los botones y los campos crecen con la letra', async () => {
     expect(styleOf(element).minHeight).toBeGreaterThanOrEqual(48);
     expect(styleOf(element).height).toBeUndefined();
   }
+});
+
+test.each(['light', 'dark'] as const)('una acción secundaria se ve como botón, no como texto suelto (%s)', async (mode) => {
+  jest.mocked(useScheme).mockReturnValue(mode);
+  await renderScreen(() => <Screen><LinkButton label="Borrar gasto" onPress={() => {}} /></Screen>);
+  expect(styleOf(screen.getByRole('button', { name: 'Borrar gasto' }))).toMatchObject({
+    backgroundColor: palettes[mode].soft, borderRadius: 14, minHeight: 48, alignItems: 'center',
+  });
+});
+
+test('la acción sobre el bloque de color también es un botón', async () => {
+  await renderScreen(() => <Screen hero={<Hero title="Casa"><HeroLink label="Poner tope" onPress={() => {}} /></Hero>} />);
+  expect(styleOf(screen.getByRole('button', { name: 'Poner tope' }))).toMatchObject({ backgroundColor: palettes.light.onHero, borderRadius: 14 });
 });

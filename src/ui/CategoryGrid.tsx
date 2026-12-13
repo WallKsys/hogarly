@@ -95,7 +95,7 @@ const useStyles = makeStyles((c) => ({
   quarter: { width: '25%', padding: 3 },
   third: { width: '33.33%', padding: 3 },
   selected: { backgroundColor: c.accent, borderColor: c.accent },
-  create: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 12 },
+  create: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 14, borderRadius: 14, backgroundColor: c.soft },
   createText: { fontSize: 14, fontWeight: '600', color: c.accent },
   name: { fontSize: 13, color: c.text, textAlign: 'center' },
   selectedName: { color: c.onAccent },

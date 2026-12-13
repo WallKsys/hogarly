@@ -5,6 +5,7 @@ import { es } from '@/i18n/es';
 import { renderScreen } from '@/test/renderScreen';
 import { CategoryGrid } from '@/ui/CategoryGrid';
 import { Screen } from '@/ui/controls';
+import { palettes } from '@/ui/theme';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/features/members/useMembers', () => ({ useMembers: () => ({ isAdmin: true }) }));
@@ -70,4 +71,10 @@ test.each([[1, '25%'], [2, '33.33%']])('con letra %s las casillas llenan la fila
   const [cell] = grid().children;
   expect(StyleSheet.flatten((cell as unknown as { props: { style: never } }).props.style)).toMatchObject({ width });
   spy.mockRestore();
+});
+
+test('"Nueva" es un botón, no un texto suelto', async () => {
+  await renderScreen(() => <Grid />);
+  const style = StyleSheet.flatten(screen.getByRole('button', { name: es.categories.new }).props.style as never) as Record<string, unknown>;
+  expect([palettes.light.soft, palettes.dark.soft]).toContain(style.backgroundColor);
 });
