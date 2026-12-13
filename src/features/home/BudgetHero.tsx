@@ -3,15 +3,20 @@ import type { BudgetSummary } from '@/domain/budget';
 import type { LocalDate } from '@/domain/dateRule';
 import { es } from '@/i18n/es';
 import { formatDayMonth, formatMoney } from '@/i18n/format';
-import { Hero, HeroBar, HeroLine } from '@/ui/Hero';
+import { Hero, HeroBar, HeroLine, HeroLink } from '@/ui/Hero';
 
 /** El bloque de arriba de Inicio: cuánto queda del tope, con su barra. `totalMinor` null: no hay tope. */
-export function BudgetHero({ title, summary, totalMinor, periodEnd, action }: {
+export function BudgetHero({ title, summary, totalMinor, periodEnd, ended = false, onSetBudget, action }: {
   title: string; summary: BudgetSummary; totalMinor: number | null; periodEnd: LocalDate; action: ReactNode;
+  /** El período ya terminó (se ve lo último leído): no hay plata que "quede". */
+  ended?: boolean;
+  /** Solo para quien puede ponerlo. */
+  onSetBudget?: (() => void) | undefined;
 }) {
   const money = (minor: number) => formatMoney(minor, summary.currencyCode);
   const { overMinor, willOverMinor, spentShare, committedShare } = summary;
-  const [figure, caption] = totalMinor === null ? [summary.spentMinor, es.home.spent]
+  const [figure, caption] = ended ? [summary.spentMinor, es.home.spentEnded(formatDayMonth(periodEnd))]
+    : totalMinor === null ? [summary.spentMinor, es.home.spent]
     : overMinor > 0 ? [overMinor, es.home.over]
     : willOverMinor > 0 ? [willOverMinor, es.home.willOver]
     : [summary.leftMinor, es.home.leftUntil(formatDayMonth(periodEnd))];
@@ -25,6 +30,7 @@ export function BudgetHero({ title, summary, totalMinor, periodEnd, action }: {
           {summary.committedMinor > 0 && <HeroLine text={es.home.committed(money(summary.committedMinor))} />}
         </>
       )}
+      {totalMinor === null && onSetBudget && <HeroLink label={es.home.setBudget} onPress={onSetBudget} />}
       {summary.others.map((o) => <HeroLine key={o.currencyCode} text={es.home.otherSpent(formatMoney(o.spentMinor, o.currencyCode))} />)}
     </Hero>
   );

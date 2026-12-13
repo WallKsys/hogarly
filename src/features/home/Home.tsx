@@ -1,5 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
+import { useEffect } from 'react';
 import { byCurrency } from '@/domain/currencies';
 import { budgetSummary } from '@/domain/budget';
 import { paymentActions } from '@/domain/payments';
@@ -38,8 +39,15 @@ export function Home() {
   const today = info.data ? localToday(info.data, new Date()) : null;
   const cycles = useQuery({ queryKey: cyclesKey(userId), queryFn: fetchCycles });
   const list = cycles.data ?? [];
-  // Sin señal la lectura puede ser vieja: el período es el último que ya empezó.
-  const cycle = list.findLast((c) => today !== null && c.startsOn <= today);
+  // El período es el último que dio api, no el del reloj: sin señal es el que quedó leído, con sus gastos.
+  const startsOn = info.data?.period.startsOn;
+  const cycle = list.findLast((c) => startsOn !== undefined && c.startsOn <= startsOn);
+  // La lista se lee directo de la base y puede llegar antes de que api cree el período nuevo.
+  const stale = startsOn !== undefined && cycles.data !== undefined && !cycles.data.some((c) => c.startsOn === startsOn);
+  const client = useQueryClient();
+  useEffect(() => {
+    if (stale) void client.invalidateQueries({ queryKey: cyclesKey(userId) });
+  }, [stale, startsOn, client, userId]);
   const next = cycle ? list.filter((c) => c.seq > cycle.seq).slice(0, 3) : [];
   const nextIds = next.map((c) => c.id);
 
@@ -61,6 +69,11 @@ export function Home() {
   const ready = info.data && cycles.data && spent && expected && recurring.data && budget.data !== undefined;
   const missing = [info, cycles, expenses, occurrences, recurring, budget].filter((q) => q.data === undefined && !(noCycle && (q === expenses || q === occurrences)));
 
+  // Lo demás no traba el bloque, pero si no se pudo leer no puede parecer que no hay nada.
+  const failed = [members, pairs, payments, due, methods, settlement, upcoming].filter((q) => q.data === undefined && q.isError);
+  const waiting = [...(ready ? [] : missing), ...failed];
+
+  const periodEnd = cycle?.endsOn ?? info.data?.period.endsOn;
   const title = info.data?.name ?? es.appName;
   const gear = <HeroAction icon="cog-outline" label={es.settings.title} onPress={() => router.push('/configuracion')} />;
   const summary = ready ? budgetSummary({
@@ -75,7 +88,8 @@ export function Home() {
   const toConfirm = me ? (payments.data ?? []).filter((p) => p.status === 'pending' && paymentActions(me.id, p, people).includes('confirm')) : [];
   const statements = (due.data ?? []).flatMap((s) => {
     const method = methods.data?.find((m) => m.id === s.methodId);
-    return me && method && canManage(method.payerId, me, members.data!.members) ? [{ ...s, name: method.name }] : [];
+    // Sin cierre ya no lleva resúmenes: los que quedaron con compras no se confirman.
+    return me && method && method.closing !== null && canManage(method.payerId, me, members.data!.members) ? [{ ...s, name: method.name }] : [];
   });
   const owed = settlement.data && info.data
     ? byCurrency((pairs.data ?? []).filter((p) => p.owedMinor !== 0), info.data.currencyCode).flatMap((g) => g.items)
@@ -97,13 +111,18 @@ export function Home() {
       tab
       {...(summary && { tone: summary.tone })}
       hero={summary
-        ? <BudgetHero title={title} summary={summary} totalMinor={budget.data?.amountMinor ?? null} periodEnd={cycle?.endsOn ?? info.data!.period.endsOn} action={gear} />
+        ? (
+          <BudgetHero
+            title={title} summary={summary} totalMinor={budget.data?.amountMinor ?? null} periodEnd={periodEnd!} ended={today! > periodEnd!} action={gear}
+            onSetBudget={me?.role === 'admin' ? () => router.push('/configuracion/tope') : undefined}
+          />
+        )
         : <Hero title={title} action={gear} />}
     >
       <OutboxBanner />
-      {!ready && <QueryStatus query={{
-        isError: missing.some((q) => q.isError), isFetching: missing.some((q) => q.isFetching),
-        refetch: (() => Promise.all(missing.map((q) => q.refetch()))) as never,
+      {waiting.length > 0 && <QueryStatus query={{
+        isError: waiting.some((q) => q.isError), isFetching: waiting.some((q) => q.isFetching),
+        refetch: (() => Promise.all(waiting.map((q) => q.refetch()))) as never,
       }} />}
       {me && toConfirm.map((p) => <PaymentCard key={p.id} payment={p} meId={me.id} people={people} />)}
       {statements.map((s) => (
@@ -131,7 +150,7 @@ export function Home() {
           <Columns items={columns.map((c) => (c.lines.length > 0 ? c : { ...c, lines: ['—'] }))} />
         </>
       )}
-      {spent && today && (
+      {spent && today && members.data && (
         <>
           <SectionTitle>{es.home.latest}</SectionTitle>
           {spent.length === 0 ? <Empty>{es.expenses.empty}</Empty> : (

@@ -80,7 +80,7 @@ beforeEach(() => {
 
 const open = () => renderScreen(Inicio, {
   'saldos/[otherId]': () => null, 'gasto/[id]': () => null, gastos: () => null, 'configuracion/index': () => null,
-  'configuracion/medio/[id]/resumen/[statementId]': () => null,
+  'configuracion/medio/[id]/resumen/[statementId]': () => null, 'configuracion/tope': () => null,
 });
 const settled = async () => { await screen.findByText(es.home.latest); };
 
@@ -132,7 +132,7 @@ test('solo los pagos que puedo confirmar', async () => {
 });
 
 test('los resúmenes por confirmar de mis medios, que se abren', async () => {
-  jest.mocked(fetchMethods).mockResolvedValue([{ id: 'visa', name: 'Visa', payerId: 'ana' }, { id: 'master', name: 'Master', payerId: 'beto' }] as never);
+  jest.mocked(fetchMethods).mockResolvedValue([{ id: 'visa', name: 'Visa', payerId: 'ana', closing: {} }, { id: 'master', name: 'Master', payerId: 'beto', closing: {} }] as never);
   jest.mocked(fetchDueStatements).mockResolvedValue([{ id: 's1', methodId: 'visa', closesOn: '2026-12-02' }, { id: 's2', methodId: 'master', closesOn: '2026-12-02' }]);
   await open();
   const row = await screen.findByRole('button', { name: es.home.statement('Visa') });
@@ -207,4 +207,61 @@ test('si una lectura falla, se puede reintentar', async () => {
   await open();
   await fireEvent.press(await screen.findByRole('button', { name: es.offline.retry }));
   expect(await screen.findByText('ARS 1.000,00')).toBeTruthy();
+});
+
+test('sin tope, quien administra puede ponerlo desde acá', async () => {
+  people('admin');
+  jest.mocked(fetchBudget).mockResolvedValue(null);
+  await open();
+  await fireEvent.press(await screen.findByRole('button', { name: es.home.setBudget }));
+  expect(screen).toHavePathname('/configuracion/tope');
+});
+
+test.each([['quien no administra', 'member', null], ['con tope puesto', 'admin', 100000]] as const)('%s no ve "Poner tope"', async (_, role, total) => {
+  people(role);
+  jest.mocked(fetchBudget).mockResolvedValue(total === null ? null : { amountMinor: total, currencyCode: 'ARS', thresholds: [75] });
+  await open();
+  await settled();
+  expect(screen.queryByRole('button', { name: es.home.setBudget })).toBeNull();
+});
+
+// Sin señal quedan la lectura y el reloj: el período que se muestra es el último que dio api, y se dice que terminó.
+test('con el período leído ya terminado, muestra sus gastos sin decir que queda plata', async () => {
+  jest.mocked(fetchHouseholdInfo).mockResolvedValue({
+    name: 'Casa', currencyCode: 'ARS', exponent: 2, today: '2027-01-03', period: { startsOn: '2026-12-02', endsOn: '2027-01-01' },
+  });
+  jest.mocked(fetchExpenses).mockResolvedValue([expense('1', 30000), expense('2', 5000)]);
+  await open();
+  expect(await screen.findByText(es.home.spentEnded('1 ene'))).toBeTruthy();
+  expect(screen.getByText('ARS 350,00')).toBeTruthy();
+  expect(screen.queryByText(es.home.leftUntil('1 ene'))).toBeNull();
+  expect(jest.mocked(fetchExpenses).mock.calls.map(([id]) => id)).toEqual(['cy2']);
+});
+
+test('un período nuevo que la lista todavía no trae se vuelve a pedir', async () => {
+  jest.mocked(fetchHouseholdInfo).mockResolvedValue({
+    name: 'Casa', currencyCode: 'ARS', exponent: 2, today: '2027-01-02', period: { startsOn: '2027-01-02', endsOn: '2027-02-01' },
+  });
+  jest.mocked(fetchCycles).mockResolvedValueOnce(CYCLES.slice(0, 2));
+  await open();
+  expect(await screen.findByText(es.home.leftUntil('1 feb'))).toBeTruthy();
+  expect(jest.mocked(fetchExpenses).mock.calls.at(-1)?.[0]).toBe('cy3');
+});
+
+test('si falla la lectura de los saldos, no parece que no hay deudas: se puede reintentar', async () => {
+  jest.mocked(fetchBalances).mockRejectedValue(new Error('Network request failed'));
+  await open();
+  const retry = await screen.findByRole('button', { name: es.offline.retry });
+  jest.mocked(fetchBalances).mockResolvedValue([{ otherId: 'beto', owedMinor: -100, currencyCode: 'ARS' }]);
+  await fireEvent.press(retry);
+  expect(await screen.findByText(es.home.theyOwe('Beto'))).toBeTruthy();
+});
+
+test('un medio sin cierre no pide confirmar resúmenes viejos', async () => {
+  jest.mocked(fetchMethods).mockResolvedValue([{ id: 'visa', name: 'Visa', payerId: 'ana', closing: null }] as never);
+  jest.mocked(fetchDueStatements).mockResolvedValue([{ id: 's1', methodId: 'visa', closesOn: '2026-12-02' }]);
+  await open();
+  await settled();
+  await waitFor(() => expect(fetchDueStatements).toHaveBeenCalled());
+  expect(screen.queryByText(es.home.statement('Visa'))).toBeNull();
 });

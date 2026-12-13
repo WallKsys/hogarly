@@ -342,6 +342,8 @@ export const es = {
     over: 'te pasaste',
     willOver: 'con los fijos te pasás',
     spent: 'gastado en este período',
+    spentEnded: (date: string) => `gastado en el período que terminó el ${date}`,
+    setBudget: 'Poner tope',
     spentOf: (amount: string) => `Gastado ${amount}`,
     budgetOf: (amount: string) => `Tope ${amount}`,
     committed: (amount: string) => `Fijos sin confirmar ${amount}`,

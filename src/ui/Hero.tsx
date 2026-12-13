@@ -69,6 +69,16 @@ export function HeroLine({ text, end }: { text: string; end?: string }) {
   );
 }
 
+/** Una acción escrita sobre el bloque. */
+export function HeroLink({ label, onPress }: { label: string; onPress: () => void }) {
+  const styles = useStyles();
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={styles.linkRow}>
+      <Text style={styles.linkLabel}>{label}</Text>
+    </Pressable>
+  );
+}
+
 /** Un botón de ícono sobre el bloque (el engranaje). */
 export function HeroAction({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   const styles = useStyles();
@@ -87,6 +97,8 @@ const useStyles = makeStyles((c) => ({
   barFill: { backgroundColor: c.onHero },
   barFaded: { opacity: 0.45, marginLeft: 2 },
   line: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12 },
+  linkRow: { minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start' },
+  linkLabel: { fontSize: 16, fontWeight: '700', textDecorationLine: 'underline', color: c.onHero },
   warn: { backgroundColor: c.heroWarn },
   over: { backgroundColor: c.heroOver },
   top: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12 },
