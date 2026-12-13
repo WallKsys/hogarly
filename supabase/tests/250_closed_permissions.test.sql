@@ -231,6 +231,7 @@ $$, array[
   'private.handle_member_exit_installments() nadie',
   'private.enqueue_budget_notifications() nadie',
   'private.enqueue_payment_notifications() nadie',
+  'private.run_scheduled_notices() nadie',
   'private.notify_change() nadie'],
   'las funciones y quién las ejecuta son exactamente estas');
 
@@ -248,6 +249,8 @@ select is_empty($$
   select p.oid::regprocedure::text from pg_proc p
    where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)
      and p.provolatile = 'v' and p.prorettype <> 'trigger'::regtype
+     -- La única excepción: la tarea programada, que solo encola un llamado HTTP y nadie de la app ejecuta.
+     and p.oid <> 'private.run_scheduled_notices()'::regprocedure
 $$, 'ninguna función de escritura queda en SQL: solo escriben los disparadores');
 
 -- ---------------------------------------------------------------------------
