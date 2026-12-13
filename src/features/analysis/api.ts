@@ -1,0 +1,43 @@
+import type { AnalysisExpense } from '@/domain/analysis';
+import type { Database } from '@/lib/database.types';
+import { supabase } from '@/lib/supabase';
+
+type Scope = Database['public']['Enums']['split_scope'];
+
+type Row = {
+  cycle_id: string;
+  category_id: string;
+  amount_minor: number;
+  currency_code: string;
+  scope: Scope;
+  transaction_shares: { member_id: string; amount_minor: number }[];
+};
+
+/** Empieza con `'expenses'` para que Realtime la invalide automáticamente al cambiar cualquier gasto. */
+export const analysisKey = (userId: string | null, cycleIds: string[]) =>
+  ['expenses', 'analysis', userId, ...cycleIds] as const;
+
+/** Gastos vivos de varios períodos (hasta los últimos 6), con sus partes y nombre de categoría. */
+export async function fetchAnalysisExpenses(cycleIds: string[]): Promise<AnalysisExpense[]> {
+  if (cycleIds.length === 0) return [];
+  const [txs, categories] = await Promise.all([
+    supabase
+      .from('transactions')
+      .select('cycle_id, category_id, amount_minor, currency_code, scope, transaction_shares(member_id, amount_minor)')
+      .in('cycle_id', cycleIds)
+      .is('deleted_at', null),
+    supabase.from('categories').select('id, name'),
+  ]);
+  if (txs.error) throw txs.error;
+  if (categories.error) throw categories.error;
+  const catNames = new Map((categories.data ?? []).map((c) => [c.id, c.name]));
+  return ((txs.data ?? []) as Row[]).map((r) => ({
+    cycleId: r.cycle_id,
+    categoryId: r.category_id,
+    categoryName: catNames.get(r.category_id) ?? '',
+    amountMinor: r.amount_minor,
+    currencyCode: r.currency_code,
+    scope: r.scope,
+    shares: r.transaction_shares.map((s) => ({ memberId: s.member_id, amountMinor: s.amount_minor })),
+  }));
+}
