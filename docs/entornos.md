@@ -307,6 +307,31 @@ La app sin actualizar sigue andando mientras el hogar use una sola moneda y no c
 
 `node scripts/check-currency-migration.mjs` comprueba en local, sobre datos de prueba, que la migración no mueve ningún saldo.
 
+## Monedas, entrega 2: cómo publicarla y probarla
+
+Se puede elegir la moneda al cargar, corregir la de un gasto y cambiar la predeterminada. **Antes de publicarla, los dos celulares tienen que estar corriendo la entrega 1** (paso 6 de la sección anterior): con esta, uno sin actualizar mostraría importes en una moneda que no es. En este orden, con el visto bueno de quien es dueño del hogar:
+
+1. Comprobar que la actualización le va a llegar al APK instalado: `npx expo-updates fingerprint:generate --platform android` tiene que dar el mismo `hash` que `unzip -p hogarly-rediseno-3.apk assets/fingerprint`. Si no coincide, no seguir.
+2. `npx supabase db push --remote --dry-run`. Tiene que listar solo `20261217000026_currency_occurrences.sql`.
+3. `npx supabase db push --remote --yes`. Termina sin errores.
+4. `npx supabase functions deploy api --remote --yes`. Termina sin errores.
+5. La actualización de la app, con los tres comandos de [Actualizaciones a distancia](#actualizaciones-a-distancia) (`-m "monedas, entrega 2"`).
+6. En cada celular: abrir, cerrar del todo y volver a abrir, y fijarse en **Configuración**, abajo, que esté la fecha de esta actualización.
+
+Probar con importes chicos y borrar después lo cargado:
+
+| # | Caso | Qué tiene que pasar | Resultado |
+|---|---|---|---|
+| 1 | Cargar un gasto común: tocar la moneda, buscar "dolar", elegir USD y un importe | El código junto al monto dice USD y el gasto se ve en USD en Gastos | |
+| 2 | Saldos después del 1 | El importe en ARS no cambió y aparece uno en USD, sin sumarse | |
+| 3 | Editar un gasto en ARS y cambiarlo a USD | El monto queda vacío; volver a ARS lo repone. Si es compartido, pide confirmar | |
+| 4 | Editar un gasto en cuotas, y uno con reintegros | Con "esta cuota" o con reintegros no deja cambiar la moneda, y dice por qué | |
+| 5 | Desde el detalle con esa persona, registrar un pago en USD | Baja solo la deuda en USD | |
+| 6 | Cargar sin señal un gasto en USD y volver a tener señal | Se envía y queda en USD | |
+| 7 | Confirmar un fijo en otra moneda | Pide el monto de nuevo; el fijo sigue en la suya | |
+| 8 | Cambiar la moneda de un fijo | Lo ya confirmado sigue en la anterior; lo pendiente pasa a la nueva | |
+| 9 | Configuración → El hogar → Moneda predeterminada (con quien administra) | Lo nuevo nace en esa moneda; lo ya cargado no cambia. Quien no administra no ve la fila | |
+
 ## Rediseño, entrega 3 (el resto): cómo probarla
 
 Llega con `eas update` (ver "Actualizaciones a distancia"): abrir la app, cerrarla del todo y abrirla de nuevo. No pide APK nuevo. Probar en claro y en oscuro.
