@@ -2,6 +2,8 @@ import { AppState, StyleSheet } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Appearance } from 'react-native';
 import RootLayout from '../../../app/_layout';
 import { clearCache } from '@/offline/persist';
 import SignIn from '../../../app/(auth)/ingresar';
@@ -91,6 +93,24 @@ beforeEach(() => {
   jest.mocked(fetchMethods).mockResolvedValue([]);
   jest.mocked(fetchMembers).mockResolvedValue({ name: 'Casa', basis: 'equal', splitVersion: 1, members: [] });
   jest.mocked(fetchHouseholdInfo).mockResolvedValue(household('Casa de prueba'));
+});
+
+test('al arrancar aplica el tema guardado', async () => {
+  const apply = jest.spyOn(Appearance, 'setColorScheme').mockImplementation(() => {});
+  await AsyncStorage.setItem('hogarly-theme', 'dark');
+  session.mockReturnValue({ status: 'signed-out', userId: null, retry: async () => {} });
+  await open();
+  expect(await screen.findByText(es.signIn.button)).toBeTruthy();
+  expect(apply).toHaveBeenCalledWith('dark');
+  apply.mockRestore();
+});
+
+test('no dibuja nada antes de leer el tema', async () => {
+  // La primera lectura al arrancar es la del tema.
+  jest.mocked(AsyncStorage.getItem).mockImplementationOnce(() => new Promise(() => {}));
+  session.mockReturnValue({ status: 'signed-out', userId: null, retry: async () => {} });
+  await open();
+  expect(screen.queryByText(es.signIn.button)).toBeNull();
 });
 
 test('sin sesión se ve el ingreso', async () => {

@@ -7,6 +7,7 @@ import { AppVersion } from '@/ui/AppVersion';
 import { Circle, Group, Row, Screen } from '@/ui/controls';
 import { Icon, type IconName } from '@/ui/Icon';
 import { useTheme } from '@/ui/theme';
+import { ThemeRow } from '@/ui/ThemeRow';
 
 export default function Settings() {
   const router = useRouter();
@@ -19,6 +20,7 @@ export default function Settings() {
     <Screen back title={es.settings.title}>
       <Group title={es.settings.account}>
         {entry('account-circle-outline', es.settings.profile, '/configuracion/perfil')}
+        <ThemeRow key="theme" />
         {entry('logout-variant', es.leave.title, '/configuracion/salir')}
       </Group>
       <Group title={es.settings.household}>

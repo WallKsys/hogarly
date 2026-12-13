@@ -1,5 +1,6 @@
 export const es = {
   appName: 'Hogarly',
+  theme: { title: 'Tema', system: 'Como el celular', light: 'Claro', dark: 'Oscuro' },
   help: { title: 'Ayuda', how: 'Cómo funciona' },
   about: {
     title: 'Acerca de Hogarly',
