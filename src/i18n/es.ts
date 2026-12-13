@@ -1,5 +1,6 @@
 export const es = {
   appName: 'Hogarly',
+  info: { about: (title: string) => `Más información sobre ${title}` },
   months: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'],
   signIn: {
     tagline: 'Los gastos del hogar, claros y al día.',
