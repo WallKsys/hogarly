@@ -30,12 +30,13 @@ type Props = {
   payments: Payment[] | undefined;
   /** La categoría de un renglón, si se ve y ya se leyó. */
   categoryOf: (line: BalanceLine) => { name: string; icon?: string | null } | undefined;
+  today: string;
   /** Con varias monedas cada sección se presenta; con una, la frase y el número van en el bloque. */
   titled: boolean;
 };
 
 /** Lo que se deben en una moneda: cuánto, cómo pagarlo y de dónde sale. */
-export function CurrencySection({ memberId, otherId, meId, people, nameOf, currencyCode, heading, total, lines, rejected, payments, categoryOf, titled }: Props) {
+export function CurrencySection({ memberId, otherId, meId, people, nameOf, currencyCode, heading, total, lines, rejected, payments, categoryOf, titled, today }: Props) {
   const router = useRouter();
   const { colors } = useTheme();
   const [paying, setPaying] = useState(false);
@@ -60,7 +61,7 @@ export function CurrencySection({ memberId, otherId, meId, people, nameOf, curre
     if (payment) return card(payment);
     const concept = l.kind === 'payment' ? es.balances.payment : l.concept ?? es.balances.noConcept;
     const title = l.installmentCount > 1 ? `${concept} ${l.installmentNumber}/${l.installmentCount}` : concept;
-    const { shownMinor, detail } = sourceLine(l, { memberId, otherId, meId, total, nameOf });
+    const { shownMinor, detail } = sourceLine(l, { memberId, otherId, meId, total, today, nameOf });
     const amount = `${shownMinor < 0 ? '−' : ''}${money(shownMinor)}`;
     // Un gasto que no se ve no dice de qué es.
     const category = categoryOf(l) ?? { name: concept };

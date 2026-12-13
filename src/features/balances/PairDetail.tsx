@@ -83,7 +83,7 @@ export function PairDetail({ memberId, otherId }: { memberId: string; otherId: s
       {sections.map((s) => (
         <CurrencySection
           key={s.currencyCode} {...s} titled={several} memberId={memberId} otherId={otherId} meId={me.id} people={people} nameOf={nameOf}
-          payments={payments.data} categoryOf={categoryOf}
+          payments={payments.data} categoryOf={categoryOf} today={info.data.today}
         />
       ))}
     </Screen>

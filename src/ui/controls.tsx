@@ -422,7 +422,7 @@ export function AmountField({ label, value, onChangeText, currency, onPressCurre
       {!big && <Label>{label}</Label>}
       <View testID={big ? 'monto-grande' : undefined} style={big ? styles.bigAmount : styles.amountBox}>
         {onPressCurrency ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={`${es.currency.label}: ${currency}`} onPress={onPressCurrency} style={styles.currencyButton}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${es.currency.label}: ${currency}`} onPress={onPressCurrency} style={[styles.currencyButton, big && styles.currencyPill]}>
             <Text style={styles.currency}>{currency}</Text>
             <Icon name="chevron-down" size={20} color={colors.muted} />
           </Pressable>
@@ -453,6 +453,7 @@ const useStyles = makeStyles((c) => ({
   currency: { fontSize: 18, fontWeight: '700', color: c.muted },
   currencyButton: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 2 },
   bigAmount: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 },
+  currencyPill: { backgroundColor: c.soft, borderRadius: 14, paddingHorizontal: 12 },
   amountCentered: { textAlign: 'center', color: c.accent, fontWeight: '700' },
   amount: { flex: 1, minHeight: 72, fontSize: 48, fontVariant: ['tabular-nums'], textAlign: 'right', color: c.text },
   safe: { flex: 1, backgroundColor: c.bg },

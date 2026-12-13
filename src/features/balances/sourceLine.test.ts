@@ -7,7 +7,7 @@ const line = (amountMinor: number, kind: BalanceLine['kind'] = 'expense'): Balan
   installmentNumber: 1, installmentCount: 1, pending: false,
 });
 const see = (l: BalanceLine, total: number, over: { memberId?: string; otherId?: string; meId?: string } = {}) =>
-  sourceLine(l, { memberId: 'ana', otherId: 'beto', meId: 'ana', total, nameOf: (id) => NAMES[id]!, ...over });
+  sourceLine(l, { memberId: 'ana', otherId: 'beto', meId: 'ana', total, today: '2026-12-12', nameOf: (id) => NAMES[id]!, ...over });
 
 // `amountMinor` positivo: `memberId` debe. Arriba se ve el total sin signo: lo que le suma va sin signo.
 test('me deben: lo que pagué suma y es su parte', () => {
@@ -44,4 +44,9 @@ test('mirando a alguien a cargo se nombra a cada uno', () => {
 
 test('un pago solo dice el día', () => {
   expect(see(line(-3000, 'payment'), 1000)).toEqual({ shownMinor: -3000, detail: '12 dic' });
+});
+
+test('lo de otro año dice el año', () => {
+  expect(see({ ...line(-100), occurredOn: '2025-12-03' }, -100).detail).toBe('Su parte · pagaste vos · 3 dic 2025');
+  expect(see({ ...line(-100, 'payment'), occurredOn: '2025-12-03' }, 100).detail).toBe('3 dic 2025');
 });

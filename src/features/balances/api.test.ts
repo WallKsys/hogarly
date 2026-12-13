@@ -74,3 +74,13 @@ test('las categorías de las compras que se ven, o nada si no hay ninguna', asyn
   expect(await fetchPurchaseCategories([])).toEqual({});
   expect(supabase.from).not.toHaveBeenCalled();
 });
+
+test('con mucha historia las categorías se piden por tandas, para no pasarse de largo en la consulta', async () => {
+  const inList = jest.fn(async (_column: string, ids: string[]) => ({ data: ids.map((id) => ({ purchase_id: id, category_id: `c-${id}` })), error: null }));
+  jest.mocked(supabase.from).mockReturnValue({ select: () => ({ in: inList }) } as never);
+  const ids = Array.from({ length: 120 }, (_, i) => `p${i}`);
+  const found = await fetchPurchaseCategories(ids);
+  expect(inList.mock.calls.map((c) => c[1].length)).toEqual([50, 50, 20]);
+  expect(Object.keys(found)).toHaveLength(120);
+  expect(found.p119).toBe('c-p119');
+});

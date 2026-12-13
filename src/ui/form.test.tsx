@@ -133,3 +133,10 @@ test('en una tarjeta agrupada la fila no dibuja la suya, y lo que abre su hoja s
   await fireEvent.press(outer);
   expect(styleOf(screen.getByRole('button', { name: 'Adentro: x' })).borderRadius).toBe(18);
 });
+
+test('sin caja, la moneda sigue siendo un botón y no un texto suelto', async () => {
+  await renderScreen(() => <Screen><AmountField big label="Monto" value="10" onChangeText={() => {}} currency="ARS" onPressCurrency={() => {}} /></Screen>);
+  const style = styleOf(screen.getByRole('button', { name: `${es.currency.label}: ARS` }));
+  expect(style).toMatchObject({ minHeight: 48, borderRadius: 14 });
+  expect([palettes.light.soft, palettes.dark.soft]).toContain(style.backgroundColor);
+});
