@@ -438,6 +438,7 @@ export const es = {
     deleteAccountPrompt: 'Escribí BORRAR para confirmar',
     deleteAccountConfirm: 'Borrar mi cuenta para siempre',
     deleteAccountCancel: 'Cancelar',
+    deleteAccountBalance: 'Tenés saldos o pagos pendientes. Al borrar la cuenta quedan abiertos y un administrador responde por tus pagos.',
     on: 'Sí',
     off: 'No',
   },

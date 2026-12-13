@@ -155,6 +155,25 @@ export async function leaveHousehold(ctx: Ctx, input: In<'leaveHousehold'>): Pro
 
 type Exit = { guardianId: string; archive: boolean; split?: In<'deactivateMember'>['split']; allowBalance: boolean };
 
+/**
+ * Con saldos o pagos sin confirmar no se sale (ni se borra la cuenta) sin más: la regla es
+ * `exitBalancePolicy`. Con los saldos apagados en el hogar no se mira. Lee con la identidad de quien
+ * llama, así que la conexión tiene que tenerla puesta.
+ */
+export async function checkExitBalance(tx: Ctx['tx'], input: {
+  householdId: string; callerId: string; leaverId: string; activeAdmins: string[]; allowBalance: boolean;
+}): Promise<void> {
+  const [home] = await tx<{ settlement_enabled: boolean }[]>`
+    select settlement_enabled from public.households where id = ${input.householdId}`;
+  if (!home!.settlement_enabled) return;
+  const debts = await tx<{ otherId: string; hasPending: boolean }[]>`
+    select other_member_id as "otherId", has_pending as "hasPending" from private.member_exit_debts(${input.leaverId})`;
+  const policy = exitBalancePolicy({ ...input, counterparties: debts.map((d) => d.otherId) });
+  if (policy === 'blocked' || (policy === 'needs_warning' && !input.allowBalance)) {
+    throw rule(debts.some((d) => d.hasPending) ? 'has_pending_payments' : 'has_balance');
+  }
+}
+
 /** Lo que frena una salida, y la salida. `guardianId` (un administrador) responde por sus pagos. */
 async function exit(ctx: Ctx, caller: Me, all: Row[], member: Row, { guardianId, archive, split, allowBalance }: Exit): Promise<void> {
   const [blocker] = exitBlockers(member, all.filter((m) => m.active));
@@ -162,22 +181,10 @@ async function exit(ctx: Ctx, caller: Me, all: Row[], member: Row, { guardianId,
   // Nadie responde por sus propios pagos al salir.
   if (guardian(all, guardianId, { admin: true }).id === member.id) throw rule('guardian_invalid');
   if (!archive && await hasResources(ctx.tx, member.id)) throw rule('has_resources');
-  const [home] = await ctx.tx<{ settlement_enabled: boolean }[]>`
-    select settlement_enabled from public.households where id = ${caller.householdId}`;
-  if (home!.settlement_enabled) {
-    const debts = await ctx.tx<{ otherId: string; hasBalance: boolean; hasPending: boolean }[]>`
-      select other_member_id as "otherId", has_balance as "hasBalance", has_pending as "hasPending"
-        from private.member_exit_debts(${member.id})`;
-    const policy = exitBalancePolicy({
-      callerId: caller.memberId,
-      leaverId: member.id,
-      activeAdmins: all.filter((m) => m.active && m.role === 'admin').map((m) => m.id),
-      counterparties: debts.map((d) => d.otherId),
-    });
-    if (policy === 'blocked' || (policy === 'needs_warning' && !allowBalance)) {
-      throw rule(debts.some((d) => d.hasPending) ? 'has_pending_payments' : 'has_balance');
-    }
-  }
+  await checkExitBalance(ctx.tx, {
+    householdId: caller.householdId, callerId: caller.memberId, leaverId: member.id, allowBalance,
+    activeAdmins: all.filter((x) => x.active && x.role === 'admin').map((x) => x.id),
+  });
   await passShare(ctx.tx, caller, all, member, split);
   await leave(ctx, caller.householdId, member.id, guardianId);
 }

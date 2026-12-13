@@ -3,7 +3,8 @@ import Perfil from '../../../app/configuracion/perfil';
 import { signOut } from '@/features/auth/api';
 import { deleteMyAccount } from '@/features/auth/deleteAccount';
 import { useSession } from '@/features/auth/SessionProvider';
-import { fetchMyProfile } from '@/features/members/api';
+import { fetchMemberExitStatus, fetchMyProfile } from '@/features/members/api';
+import { useMembers } from '@/features/members/useMembers';
 import { es } from '@/i18n/es';
 import { ApiError, callApi } from '@/lib/api';
 import { getPushPermission, registerPushToken } from '@/features/notifications/push';
@@ -21,12 +22,26 @@ jest.mock('@/features/auth/SessionProvider', () => ({ useSession: jest.fn() }));
 jest.mock('@/features/members/api', () => ({
   ...jest.requireActual('@/features/members/api'),
   fetchMyProfile: jest.fn(),
+  fetchMemberExitStatus: jest.fn(),
 }));
+jest.mock('@/features/household/settlement', () => ({
+  settlementKey: (u: string | null) => ['settlement', u],
+  fetchSettlement: jest.fn(async () => true),
+}));
+jest.mock('@/features/members/useMembers', () => ({ useMembers: jest.fn() }));
 jest.mock('@/features/notifications/push', () => ({
   getPushPermission: jest.fn(),
   registerPushToken: jest.fn(),
 }));
 jest.mock('@/lib/api', () => ({ ...jest.requireActual('@/lib/api'), callApi: jest.fn() }));
+
+/** Ana (yo), Beto y Caro, todos registrados; `admins` son quienes administran. */
+function household(admins: string[]) {
+  const members = ['ana', 'beto', 'caro'].map((id) => ({
+    id, name: id, userId: `u-${id}`, kind: 'person' as const, role: admins.includes(id) ? 'admin' as const : 'member' as const,
+  }));
+  jest.mocked(useMembers).mockReturnValue({ query: { data: { members } }, me: members[0], isAdmin: admins.includes('ana') } as never);
+}
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -35,6 +50,8 @@ beforeEach(() => {
   jest.mocked(fetchMyProfile).mockResolvedValue({ displayName: 'Ana', visibility: 'open', notifications: true });
   jest.mocked(getPushPermission).mockResolvedValue('granted');
   jest.mocked(registerPushToken).mockResolvedValue({ ok: true, token: 'ExponentPushToken[test]' });
+  household(['ana']);
+  jest.mocked(fetchMemberExitStatus).mockResolvedValue({ hasBalance: false, hasPending: false, counterparties: [] });
 });
 
 const save = async () => fireEvent.press(await screen.findByRole('button', { name: es.settings.save }));
@@ -120,4 +137,29 @@ test('si no se puede leer el perfil, se puede reintentar', async () => {
 test('a quién alcanza la privacidad está detrás de la i', async () => {
   await renderScreen(Perfil);
   await readBehindInfo(es.onboarding.visibility, es.settings.visibilityHelp);
+});
+
+async function askToDelete() {
+  await renderScreen(Perfil);
+  await fireEvent.press(await screen.findByRole('button', { name: es.settings.deleteAccount }));
+  await fireEvent.changeText(screen.getByLabelText(es.settings.deleteAccountPrompt), 'BORRAR');
+}
+
+test('con saldos y un administrador ajeno, borrar la cuenta queda bloqueado y dice por qué', async () => {
+  household(['beto']);
+  jest.mocked(fetchMemberExitStatus).mockResolvedValue({ hasBalance: true, hasPending: false, counterparties: ['caro'] });
+  await askToDelete();
+  expect(await screen.findByText(es.errors.reasons.has_balance)).toBeTruthy();
+  expect(screen.getByRole('button', { name: es.settings.deleteAccountConfirm })).toBeDisabled();
+});
+
+test('con saldos y sin administrador ajeno, avisa y manda la aceptación', async () => {
+  household(['beto']);
+  jest.mocked(fetchMemberExitStatus).mockResolvedValue({ hasBalance: true, hasPending: false, counterparties: ['beto'] });
+  jest.mocked(deleteMyAccount).mockResolvedValue({ householdDeleted: false });
+  jest.mocked(signOut).mockResolvedValue();
+  await askToDelete();
+  expect(await screen.findByText(es.settings.deleteAccountBalance)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: es.settings.deleteAccountConfirm }));
+  expect(deleteMyAccount).toHaveBeenCalledWith(true);
 });

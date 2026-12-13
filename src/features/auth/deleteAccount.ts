@@ -4,12 +4,12 @@ import { ERROR_KEYS, type ErrorKey } from '@/domain/errors';
 import { ApiError } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 
-export async function deleteMyAccount(): Promise<{ householdDeleted: boolean }> {
+export async function deleteMyAccount(allowBalance = false): Promise<{ householdDeleted: boolean }> {
   let body: unknown = null;
   let status = 0;
   let answered = false;
   try {
-    const { data, error } = await supabase.functions.invoke('delete-account', { body: { confirm: 'BORRAR' } });
+    const { data, error } = await supabase.functions.invoke('delete-account', { body: { confirm: 'BORRAR', ...(allowBalance && { allowBalance: true }) } });
     if (error instanceof FunctionsHttpError) {
       answered = true;
       status = error.context.status;
@@ -28,7 +28,7 @@ export async function deleteMyAccount(): Promise<{ householdDeleted: boolean }> 
   }
   if (!reply.ok) {
     const key = (ERROR_KEYS as readonly unknown[]).includes(reply.error?.key) ? (reply.error!.key as ErrorKey) : 'unexpected';
-    throw new ApiError(key);
+    throw new ApiError(key, reply.error);
   }
   return { householdDeleted: Boolean(reply.result?.householdDeleted) };
 }

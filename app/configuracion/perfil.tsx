@@ -3,10 +3,13 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking } from 'react-native';
 import type { Input } from '@/domain/api';
+import { exitBalancePolicy } from '@/domain/permissions';
 import { signOut } from '@/features/auth/api';
 import { deleteMyAccount } from '@/features/auth/deleteAccount';
 import { useSession } from '@/features/auth/SessionProvider';
-import { fetchMyProfile, myProfileKey, type Profile } from '@/features/members/api';
+import { fetchSettlement, settlementKey } from '@/features/household/settlement';
+import { fetchMemberExitStatus, fetchMyProfile, myProfileKey, type Profile } from '@/features/members/api';
+import { useMembers } from '@/features/members/useMembers';
 import { getPushPermission, registerPushToken, type PushPermission } from '@/features/notifications/push';
 import { es } from '@/i18n/es';
 import { callApi, errorText } from '@/lib/api';
@@ -87,7 +90,22 @@ function ProfileForm({ initial }: { initial: Profile }) {
 
 function DeleteAccountSection() {
   const { wipe } = useOutbox();
+  const { userId } = useSession();
   const [asking, setAsking] = useState(false);
+  const { query: members, me } = useMembers();
+  const settlement = useQuery({ queryKey: settlementKey(userId), queryFn: fetchSettlement, enabled: asking });
+  const status = useQuery({
+    queryKey: ['member-exit-status', me?.id],
+    queryFn: () => fetchMemberExitStatus(me!.id),
+    enabled: asking && me !== undefined && settlement.data === true,
+  });
+  // La misma regla que para salir; si no queda otra persona registrada, se borra el hogar entero.
+  const all = members.data?.members ?? [];
+  const stays = all.some((m) => m.userId !== null && m.id !== me?.id);
+  const balance = !stays || !me || !status.data ? 'clear' : exitBalancePolicy({
+    callerId: me.id, leaverId: me.id, activeAdmins: all.filter((m) => m.role === 'admin').map((m) => m.id),
+    counterparties: status.data.counterparties,
+  });
   const [word, setWord] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -96,7 +114,7 @@ function DeleteAccountSection() {
     setBusy(true);
     setError(null);
     try {
-      await deleteMyAccount();
+      await deleteMyAccount(balance === 'needs_warning');
       await wipe().catch(() => {});
       await signOut().catch(() => {});
     } catch (e) {
@@ -113,11 +131,15 @@ function DeleteAccountSection() {
     <>
       <SectionTitle>{es.settings.deleteAccount}</SectionTitle>
       <Help>{es.settings.deleteAccountHelp}</Help>
+      {balance === 'blocked' && status.data && (
+        <ErrorText>{status.data.hasPending ? es.errors.reasons.has_pending_payments : es.errors.reasons.has_balance}</ErrorText>
+      )}
+      {balance === 'needs_warning' && <ErrorText>{es.settings.deleteAccountBalance}</ErrorText>}
       <Field label={es.settings.deleteAccountPrompt} value={word} onChangeText={setWord} autoCapitalize="characters" />
       <ErrorText>{errorText(error)}</ErrorText>
       <Button
         label={es.settings.deleteAccountConfirm}
-        disabled={busy || !confirmed}
+        disabled={busy || !confirmed || balance === 'blocked'}
         onPress={() => void confirmDelete()}
       />
       <LinkButton label={es.settings.deleteAccountCancel} onPress={() => { setAsking(false); setWord(''); setError(null); }} />
