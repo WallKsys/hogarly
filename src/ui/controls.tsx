@@ -380,11 +380,13 @@ export function BigFigure({ label, value }: { label: string; value: string }) {
 }
 
 /** El monto, grande, con la moneda al lado. */
-export function AmountField({ label, value, onChangeText, currency, error }: {
+export function AmountField({ label, value, onChangeText, currency, onPressCurrency, error }: {
   label: string;
   value: string;
   onChangeText: (value: string) => void;
   currency: string;
+  /** Con ella la moneda se puede elegir: el código es un botón. */
+  onPressCurrency?: () => void;
   error?: string;
 }) {
   const styles = useStyles();
@@ -393,7 +395,12 @@ export function AmountField({ label, value, onChangeText, currency, error }: {
     <View style={styles.field}>
       <Label>{label}</Label>
       <View style={styles.amountBox}>
-        <Text style={styles.currency}>{currency}</Text>
+        {onPressCurrency ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={`${es.currency.label}: ${currency}`} onPress={onPressCurrency} style={styles.currencyButton}>
+            <Text style={styles.currency}>{currency}</Text>
+            <Icon name="chevron-down" size={20} color={colors.muted} />
+          </Pressable>
+        ) : <Text style={styles.currency}>{currency}</Text>}
         <TextInput
           accessibilityLabel={label}
           keyboardType="decimal-pad"
@@ -418,6 +425,7 @@ const useStyles = makeStyles((c) => ({
   figure: { fontSize: 40, fontWeight: '700', fontVariant: ['tabular-nums'], color: c.text },
   amountBox: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 18, borderWidth: 1, borderColor: c.line, backgroundColor: c.card, paddingHorizontal: 14 },
   currency: { fontSize: 18, fontWeight: '700', color: c.muted },
+  currencyButton: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 2 },
   amount: { flex: 1, minHeight: 72, fontSize: 48, fontVariant: ['tabular-nums'], textAlign: 'right', color: c.text },
   safe: { flex: 1, backgroundColor: c.bg },
   safeHero: { backgroundColor: c.hero },

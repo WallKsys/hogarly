@@ -332,6 +332,11 @@ export const es = {
     signOut: 'Cerrar sesión',
     signOutFailed: 'No pudimos cerrar la sesión. Probá de nuevo.',
   },
+  currency: {
+    label: 'Moneda',
+    search: 'Buscar por código o nombre',
+    noMatch: 'No hay ninguna moneda así.',
+  },
   settings: {
     account: 'Tu cuenta',
     household: 'El hogar',
