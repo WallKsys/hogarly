@@ -37,7 +37,9 @@ export function Saldos() {
     );
   }
   const subject = people.find((m) => m.id === (picked ?? me.id)) ?? me;
-  const represented = people.filter((m) => m.id === me.id || (m.guardianId === me.id && (!former.some((f) => f.id === m.id) || wardsWithBalance.has(m.id))));
+  // Primero quien mira; el resto, por orden alfabético.
+  const represented = people.filter((m) => m.id === me.id || (m.guardianId === me.id && (!former.some((f) => f.id === m.id) || wardsWithBalance.has(m.id))))
+    .sort((a, b) => Number(b.id === me.id) - Number(a.id === me.id) || a.name.localeCompare(b.name, 'es'));
   const nameOf = (id: string) => people.find((m) => m.id === id)?.name ?? es.balances.exMember;
   const money = (minor: number, currencyCode: string) => formatMoney(Math.abs(minor), currencyCode);
   // Cada moneda por su lado: nada las suma ni compensa una con otra.

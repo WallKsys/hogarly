@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { Text } from 'react-native';
 import { fetchBalances, fetchFormerMembers, fetchTransfers } from '@/features/balances/api';
@@ -256,4 +256,14 @@ describe('monedas', () => {
     expect(await screen.findByText(es.balances.transferLine('Beto', 'Ana', 'ARS 50,00'))).toBeTruthy();
     expect(screen.getByText(es.balances.transferLine('Ana', 'Beto', 'USD 30,00'))).toBeTruthy();
   });
+});
+
+test('en "Saldos de" primero voy yo y el resto por orden alfabético', async () => {
+  jest.mocked(fetchMembers).mockResolvedValue(household([
+    member('m-zoe', 'Zoe', { guardianId: 'm-ana' }), member('m-bruno', 'bruno', { guardianId: 'm-ana' }), ANA, BETO,
+    member('m-alvaro', 'Álvaro', { guardianId: 'm-ana' }),
+  ]) as never);
+  await open();
+  await screen.findByRole('radio', { name: es.balances.me });
+  expect(screen.getAllByRole('radio').map((r) => within(r).getByText(/./).props.children)).toEqual([es.balances.me, 'Álvaro', 'bruno', 'Zoe']);
 });
