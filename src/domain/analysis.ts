@@ -142,9 +142,36 @@ export type CategoryAlertItem = {
   percentOfPeriod: number;
   /** % de desvío respecto al promedio habitual (+150 = 150 % arriba, -20 = 20 % abajo). */
   deltaPercent: number | null;
+  /** Múltiplo respecto al promedio (ej. 3.5 para 3,5×). */
+  multiple: number | null;
   status: 'high' | 'low' | 'normal';
   currentRatio: number;
   averageRatio: number;
+};
+
+export type PeriodAxisLabel = {
+  monthLabel: string;
+  yearLabel: string | null;
+  yearChange: boolean;
+  year: string;
+};
+
+export type PersonTransferRecipient = {
+  toId: string;
+  toName: string;
+  totalMinor: number;
+  percentOfAll: number;
+  ratio: number;
+  /** Desglose período a período, del más reciente al más viejo. */
+  byPeriod: { cycleId: string; startsOn: string; endsOn: string; amountMinor: number; percentOfPair: number }[];
+};
+
+export type PersonTransfersGroup = {
+  fromId: string;
+  fromName: string;
+  isMe: boolean;
+  totalMinor: number;
+  recipients: PersonTransferRecipient[];
 };
 
 export type TransferSummaryItem = {
@@ -442,9 +469,10 @@ export function categoryAlerts(
     const baseSum = Math.max(0, baselineByCat.get(categoryId)?.amount ?? 0);
     const averageMinor = Math.round(baseSum / baselineCount);
     const deltaPercent = averageMinor > 0 ? Math.round(((amount - averageMinor) / averageMinor) * 100) : null;
+    const multiple = averageMinor > 0 ? Math.round((amount / averageMinor) * 10) / 10 : null;
     const status: CategoryAlertItem['status'] =
-      deltaPercent === null ? (otherCycles.length > 0 ? 'high' : 'normal')
-      : deltaPercent >= 20 ? 'high'
+      deltaPercent === null ? 'normal'
+      : deltaPercent >= 25 ? 'high'
       : deltaPercent <= -20 ? 'low'
       : 'normal';
     const maxVal = Math.max(amount, averageMinor, 1);
@@ -455,6 +483,7 @@ export function categoryAlerts(
       averageMinor,
       percentOfPeriod: positiveCurrentTotal > 0 ? Math.round((amount / positiveCurrentTotal) * 100) : (currentTotal > 0 ? Math.round((amount / currentTotal) * 100) : 0),
       deltaPercent,
+      multiple,
       status,
       currentRatio: amount / maxVal,
       averageRatio: averageMinor / maxVal,
@@ -466,7 +495,7 @@ export function categoryAlerts(
     const byRank = rank(a.status) - rank(b.status);
     if (byRank !== 0) return byRank;
     if (a.status === 'high') {
-      return (b.deltaPercent ?? Infinity) - (a.deltaPercent ?? Infinity) || b.currentMinor - a.currentMinor;
+      return (b.deltaPercent ?? 0) - (a.deltaPercent ?? 0) || b.currentMinor - a.currentMinor;
     }
     return b.currentMinor - a.currentMinor;
   });
@@ -491,4 +520,76 @@ export function transfersSummary(periods: PeriodTransfers[]): TransferSummaryIte
     percentOfTotal: total > 0 ? Math.round((item.amountMinor / total) * 100) : 0,
     ratio: max > 0 ? item.amountMinor / max : 0,
   }));
+}
+
+const MONTHS_SHORT = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'] as const;
+
+/** Etiquetas cortas para ejes de períodos: mes y, solo en el primero y al cambiar, el año. */
+export function periodAxisLabels(cycles: { startsOn: string }[]): PeriodAxisLabel[] {
+  let prevYear: string | null = null;
+  return cycles.map((c, idx) => {
+    const year = c.startsOn.slice(0, 4);
+    const monthIdx = Number(c.startsOn.slice(5, 7)) - 1;
+    const day = Number(c.startsOn.slice(8, 10));
+    const mon = MONTHS_SHORT[monthIdx] ?? c.startsOn.slice(5, 7);
+    const monthLabel = day === 1 ? mon : `${day} ${mon.toLowerCase()}`;
+    const yearChange = idx > 0 && year !== prevYear;
+    const yearLabel = idx === 0 || yearChange ? year : null;
+    prevYear = year;
+    return { monthLabel, yearLabel, yearChange, year };
+  });
+}
+
+/**
+ * Agrupa transferencias por persona emisora: primero siempre la persona logueada, luego el resto
+ * en orden alfabético. Dentro de cada persona, los destinatarios también van en orden alfabético,
+ * con su desglose período a período (del más reciente al más viejo).
+ */
+export function transfersByPerson(
+  periods: PeriodTransfers[], myMemberId: string | null, nameOf: (id: string) => string,
+): PersonTransfersGroup[] {
+  const byFrom = new Map<string, Map<string, { totalMinor: number; byPeriod: { cycleId: string; startsOn: string; endsOn: string; amountMinor: number }[] }>>();
+  let grandTotal = 0;
+
+  for (const p of periods) {
+    for (const t of p.transfers) {
+      grandTotal += t.amountMinor;
+      let recMap = byFrom.get(t.fromId);
+      if (!recMap) byFrom.set(t.fromId, (recMap = new Map()));
+      let rec = recMap.get(t.toId);
+      if (!rec) recMap.set(t.toId, (rec = { totalMinor: 0, byPeriod: [] }));
+      rec.totalMinor += t.amountMinor;
+      rec.byPeriod.push({ cycleId: p.cycleId, startsOn: p.startsOn, endsOn: p.endsOn, amountMinor: t.amountMinor });
+    }
+  }
+
+  const byAlpha = (a: string, b: string) => a.localeCompare(b, 'es', { sensitivity: 'base' });
+  const senders = [...byFrom.entries()].map(([fromId, recMap]) => {
+    const fromName = nameOf(fromId);
+    const rawRecs = [...recMap.entries()].map(([toId, data]) => ({
+      toId,
+      toName: nameOf(toId),
+      totalMinor: data.totalMinor,
+      byPeriod: [...data.byPeriod].reverse(),
+    })).sort((a, b) => byAlpha(a.toName, b.toName));
+    const maxRec = Math.max(0, ...rawRecs.map((r) => r.totalMinor));
+    const totalMinor = rawRecs.reduce((s, r) => s + r.totalMinor, 0);
+    const recipients: PersonTransferRecipient[] = rawRecs.map((r) => ({
+      toId: r.toId,
+      toName: r.toName,
+      totalMinor: r.totalMinor,
+      percentOfAll: grandTotal > 0 ? Math.round((r.totalMinor / grandTotal) * 100) : 0,
+      ratio: maxRec > 0 ? r.totalMinor / maxRec : 0,
+      byPeriod: r.byPeriod.map((bp) => ({
+        ...bp,
+        percentOfPair: r.totalMinor > 0 ? Math.round((bp.amountMinor / r.totalMinor) * 100) : 0,
+      })),
+    }));
+    return { fromId, fromName, isMe: fromId === myMemberId, totalMinor, recipients };
+  });
+
+  return senders.sort((a, b) => {
+    if (a.isMe !== b.isMe) return a.isMe ? -1 : 1;
+    return byAlpha(a.fromName, b.fromName);
+  });
 }

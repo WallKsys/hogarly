@@ -1,6 +1,7 @@
 import {
-  amountForMode, budgetVariance, categoryAlerts, categoryBreakdown, categoryComparison, currenciesForMode, periodTotals,
-  transfersByPeriod, transfersSummary, type AnalysisCycle, type AnalysisExpense,
+  amountForMode, budgetVariance, categoryAlerts, categoryBreakdown, categoryComparison, currenciesForMode,
+  periodAxisLabels, periodTotals, transfersByPeriod, transfersByPerson, transfersSummary,
+  type AnalysisCycle, type AnalysisExpense,
 } from '@/domain/analysis';
 
 const exp = (over: Partial<AnalysisExpense> = {}): AnalysisExpense => ({
@@ -129,9 +130,57 @@ test('categoryAlerts detecta categorías que se dispararon respecto a su promedi
     exp({ cycleId: 'cy3', categoryId: 'c3', categoryName: 'Servicios', amountMinor: 105_000 }),
   ];
   const alerts = categoryAlerts(cycles, 'cy3', expenses, 'common', 'ana', 'ARS');
-  expect(alerts.map((a) => ({ name: a.categoryName, status: a.status, delta: a.deltaPercent, avg: a.averageMinor }))).toEqual([
-    { name: 'Salidas', status: 'high', delta: 250, avg: 200_000 },
-    { name: 'Servicios', status: 'normal', delta: 5, avg: 100_000 },
-    { name: 'Comida', status: 'low', delta: -40, avg: 300_000 },
+  expect(alerts.map((a) => ({ name: a.categoryName, status: a.status, delta: a.deltaPercent, mult: a.multiple, avg: a.averageMinor }))).toEqual([
+    { name: 'Salidas', status: 'high', delta: 250, mult: 3.5, avg: 200_000 },
+    { name: 'Servicios', status: 'normal', delta: 5, mult: 1.1, avg: 100_000 },
+    { name: 'Comida', status: 'low', delta: -40, mult: 0.6, avg: 300_000 },
+  ]);
+});
+
+test('periodAxisLabels marca el año al inicio y solo cuando cambia de año', () => {
+  const labels = periodAxisLabels([
+    { startsOn: '2025-11-01' },
+    { startsOn: '2025-12-01' },
+    { startsOn: '2026-01-01' },
+    { startsOn: '2026-02-25' },
+  ]);
+  expect(labels).toEqual([
+    { monthLabel: 'Nov', yearLabel: '2025', yearChange: false, year: '2025' },
+    { monthLabel: 'Dic', yearLabel: null, yearChange: false, year: '2025' },
+    { monthLabel: 'Ene', yearLabel: '2026', yearChange: true, year: '2026' },
+    { monthLabel: '25 feb', yearLabel: null, yearChange: false, year: '2026' },
+  ]);
+});
+
+test('transfersByPerson ordena primero a la persona logueada y luego alfabéticamente (emisores y destinatarios)', () => {
+  const names: Record<string, string> = { zoe: 'Zoe', ana: 'Ana', beto: 'Beto', caro: 'Caro' };
+  const periods = [
+    {
+      cycleId: 'cy1', startsOn: '2026-11-01', endsOn: '2026-11-30', totalMovedMinor: 30_000,
+      transfers: [
+        { fromId: 'caro', toId: 'zoe', amountMinor: 10_000, percentOfPeriod: 33, ratio: 1 },
+        { fromId: 'zoe', toId: 'beto', amountMinor: 10_000, percentOfPeriod: 33, ratio: 1 },
+        { fromId: 'zoe', toId: 'ana', amountMinor: 5_000, percentOfPeriod: 17, ratio: 0.5 },
+        { fromId: 'ana', toId: 'caro', amountMinor: 5_000, percentOfPeriod: 17, ratio: 0.5 },
+      ],
+    },
+    {
+      cycleId: 'cy2', startsOn: '2026-12-01', endsOn: '2026-12-31', totalMovedMinor: 10_000,
+      transfers: [
+        { fromId: 'zoe', toId: 'ana', amountMinor: 10_000, percentOfPeriod: 100, ratio: 1 },
+      ],
+    },
+  ];
+  // Si la persona logueada es Zoe: Zoe va PRIMERO (con Ana antes que Beto), después Ana, después Caro.
+  const grouped = transfersByPerson(periods, 'zoe', (id) => names[id]!);
+  expect(grouped.map((g) => [g.fromName, g.isMe, g.recipients.map((r) => [r.toName, r.totalMinor])])).toEqual([
+    ['Zoe', true, [['Ana', 15_000], ['Beto', 10_000]]],
+    ['Ana', false, [['Caro', 5_000]]],
+    ['Caro', false, [['Zoe', 10_000]]],
+  ]);
+  // Desglose por período de Zoe -> Ana: más reciente primero (cy2 antes que cy1).
+  expect(grouped[0]!.recipients[0]!.byPeriod.map((p) => [p.cycleId, p.amountMinor])).toEqual([
+    ['cy2', 10_000],
+    ['cy1', 5_000],
   ]);
 });

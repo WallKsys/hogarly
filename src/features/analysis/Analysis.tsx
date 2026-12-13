@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
-  budgetVariance, categoryAlerts, categoryBreakdown, categoryComparison, currenciesForMode, periodTotals,
-  transfersByPeriod, transfersSummary, type AnalysisMode,
+  budgetVariance, categoryAlerts, categoryBreakdown, categoryComparison, currenciesForMode, periodAxisLabels,
+  periodTotals, transfersByPeriod, transfersByPerson, type AnalysisMode,
 } from '@/domain/analysis';
 import { analysisKey, fetchAnalysisExpenses } from '@/features/analysis/api';
 import { useSession } from '@/features/auth/SessionProvider';
@@ -12,8 +12,10 @@ import { budgetKey, fetchBudget } from '@/features/home/api';
 import { fetchSettlement, settlementKey } from '@/features/household/settlement';
 import { es } from '@/i18n/es';
 import { formatDate, formatDayMonth, formatMoney, formatShortMoney } from '@/i18n/format';
-import { BarRow } from '@/ui/BarList';
-import { CategoryAlertRow, DivergingBarChart, DonutChart, PeriodCardHeader, StatCard, StatRow, VerticalBarChart } from '@/ui/Charts';
+import {
+  AlertBanner, CategoryAlertRow, DivergingBarChart, DonutChart, PeriodCardHeader, StatCard, StatRow,
+  TransferPairRow, VerticalBarChart,
+} from '@/ui/Charts';
 import { Card, Chips, ChoiceList, Empty, Group, Help, LinkButton, Screen, SectionTitle, Segmented } from '@/ui/controls';
 import { PeriodSwitcher } from '@/ui/PeriodSwitcher';
 import { QueryStatus } from '@/ui/QueryStatus';
@@ -36,7 +38,9 @@ const RANGES = [
   { value: 'custom', label: es.analysis.rangeCustom },
 ] as const;
 
-/** Análisis dividido en 3 sub-vistas limpias: Resumen, Categorías (torta + alertas vs promedio) y Transferencias. */
+const VARIANCE_PREVIEW = 6;
+
+/** Análisis en 3 sub-vistas: Resumen, Categorías (torta + alertas vs promedio) y Transferencias (por persona). */
 export function Analysis() {
   const { userId } = useSession();
   const { me, people } = useRoster();
@@ -57,6 +61,8 @@ export function Analysis() {
   const [pickedCurrency, setPickedCurrency] = useState<string | null>(null);
   const [focusedCategoryId, setFocusedCategoryId] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const [showAllVariance, setShowAllVariance] = useState(false);
+  const [openPair, setOpenPair] = useState<string | null>(null);
 
   const list = cycles.data ?? [];
   const current = list.find((c) => info.data && c.startsOn <= info.data.today && info.data.today <= c.endsOn) ?? list.at(-1);
@@ -117,22 +123,25 @@ export function Analysis() {
   const fullPeriod = (c: { startsOn: string; endsOn: string }) => `${formatDate(c.startsOn)} – ${formatDate(c.endsOn)}`;
   const colorAt = (idx: number) => colors.chart[idx % colors.chart.length]!;
   const nameOf = (id: string) => people.find((m) => m.id === id)?.name ?? es.balances.exMember;
+  const axis = periodAxisLabels(windowCycles);
 
   const totals = periodTotals(windowCycles, allExpenses, activeMode, myId, currency);
   const budgetMinor = activeMode === 'common' && budget.data && budget.data.currencyCode === currency ? budget.data.amountMinor : null;
-  const variance = budgetMinor !== null ? budgetVariance(windowCycles, allExpenses, activeMode, myId, currency, budgetMinor) : [];
+  const varianceAsc = budgetMinor !== null ? budgetVariance(windowCycles, allExpenses, activeMode, myId, currency, budgetMinor) : [];
+  const varianceDesc = [...varianceAsc].reverse();
+  const visibleVariance = showAllVariance ? varianceDesc : varianceDesc.slice(0, VARIANCE_PREVIEW);
 
   const breakdown = categoryBreakdown(periodExpenses, activeMode, myId, currency);
   const alerts = categoryAlerts(windowCycles, selectedCycle.id, allExpenses, activeMode, myId, currency);
+  const highAlerts = alerts.filter((a) => a.status === 'high');
   const validFocusedId = focusedCategoryId !== null && alerts.some((a) => a.categoryId === focusedCategoryId) ? focusedCategoryId : null;
   const focusedAlert = validFocusedId !== null ? alerts.find((a) => a.categoryId === validFocusedId) ?? null : null;
   const comparison = validFocusedId !== null
     ? categoryComparison(windowCycles, allExpenses, activeMode, myId, currency, validFocusedId, es.analysis.otherCategories)
     : null;
 
-  const allTransfers = hasSettlement ? transfersByPeriod(windowCycles, allExpenses, currency).filter((p) => p.transfers.length > 0) : [];
-  const transfersNewestFirst = [...allTransfers].reverse();
-  const transfersTotal = transfersSummary(allTransfers);
+  const allTransfers = hasSettlement ? transfersByPeriod(windowCycles, allExpenses, currency) : [];
+  const personGroups = hasSettlement ? transfersByPerson(allTransfers, myId, nameOf) : [];
 
   const donutSlices = [
     ...breakdown.top.map((cat, i) => ({
@@ -179,6 +188,28 @@ export function Analysis() {
     : `${shortPeriod(windowCycles[0]!.startsOn)} – ${shortPeriod(windowCycles.at(-1)!.endsOn)}`;
   const cycleOptions = list.map((c) => ({ value: c.id, label: fullPeriod(c) }));
 
+  // Arma encabezados de año para "Diferencia contra el tope" (más reciente primero)
+  let lastVarianceYear: string | null = null;
+  const varianceRows = visibleVariance.map((v) => {
+    const year = v.startsOn.slice(0, 4);
+    const yearHeader = year !== lastVarianceYear ? year : undefined;
+    lastVarianceYear = year;
+    const labelIdx = windowCycles.findIndex((c) => c.id === v.cycleId);
+    const label = labelIdx >= 0 ? axis[labelIdx]!.monthLabel : shortPeriod(v.startsOn);
+    return {
+      key: v.cycleId,
+      label,
+      ...(yearHeader !== undefined && { yearHeader }),
+      over: v.over,
+      ratio: v.ratio,
+      status: v.diffMinor === 0
+        ? es.analysis.budgetExact
+        : v.over
+          ? es.analysis.budgetOver(money(v.diffMinor), v.diffPercent)
+          : es.analysis.budgetUnder(money(-v.diffMinor), v.diffPercent),
+    };
+  });
+
   return (
     <Screen tab title={es.analysis.tab} refresh={refresh}>
       <Segmented<SubView> label={es.analysis.section} options={subViews} value={activeView} onChange={setView} />
@@ -192,6 +223,7 @@ export function Analysis() {
               value={range}
               onChange={(next) => {
                 setRange(next);
+                setShowAllVariance(false);
                 if (next === 'custom' && list.length > 0) {
                   setCustomFromId((prev) => prev ?? windowCycles[0]!.id);
                   setCustomToId((prev) => prev ?? windowCycles.at(-1)!.id);
@@ -232,7 +264,7 @@ export function Analysis() {
 
       {!expenses.data ? <QueryStatus query={expenses} /> : (
         <>
-          {/* SUB-VISTA 1: RESUMEN (KPIs + Totales verticales + Diferencia contra tope verde/rojo) */}
+          {/* SUB-VISTA 1: RESUMEN */}
           {activeView === 'summary' && (
             <>
               <StatRow>
@@ -262,9 +294,11 @@ export function Analysis() {
                 <VerticalBarChart
                   referenceRatio={totals.averageRatio}
                   referenceLabel={es.analysis.averageRef(money(totals.averageMinor))}
-                  items={totals.items.map((item) => ({
+                  items={totals.items.map((item, i) => ({
                     key: item.cycleId,
-                    label: shortPeriod(item.startsOn),
+                    label: axis[i]!.monthLabel,
+                    yearLabel: axis[i]!.yearLabel,
+                    yearChange: axis[i]!.yearChange,
                     amount: shortMoney(item.amountMinor),
                     percent: `${item.percentOfTotal} %`,
                     ratio: item.ratio,
@@ -281,25 +315,21 @@ export function Analysis() {
                     <DivergingBarChart
                       underLabel={es.analysis.budgetUnderLegend}
                       overLabel={es.analysis.budgetOverLegend}
-                      items={variance.map((v) => ({
-                        key: v.cycleId,
-                        label: shortPeriod(v.startsOn),
-                        over: v.over,
-                        ratio: v.ratio,
-                        status: v.diffMinor === 0
-                          ? es.analysis.budgetExact
-                          : v.over
-                            ? es.analysis.budgetOver(money(v.diffMinor), v.diffPercent)
-                            : es.analysis.budgetUnder(money(-v.diffMinor), v.diffPercent),
-                      }))}
+                      items={varianceRows}
                     />
+                    {varianceDesc.length > VARIANCE_PREVIEW && (
+                      <LinkButton
+                        label={showAllVariance ? es.analysis.showLessPeriods : es.analysis.showAllPeriods(varianceDesc.length)}
+                        onPress={() => setShowAllVariance((prev) => !prev)}
+                      />
+                    )}
                   </Card>
                 </>
               )}
             </>
           )}
 
-          {/* SUB-VISTA 2: CATEGORÍAS (Torta del período + Alertas vs promedio + Evolución al tocar) */}
+          {/* SUB-VISTA 2: CATEGORÍAS */}
           {activeView === 'categories' && (
             <>
               <PeriodSwitcher
@@ -325,24 +355,37 @@ export function Analysis() {
               {alerts.length > 0 && (
                 <>
                   <SectionTitle>{es.analysis.categoryAlerts}</SectionTitle>
+                  <AlertBanner
+                    tone={highAlerts.length > 0 ? 'warn' : 'ok'}
+                    lines={highAlerts.length > 0
+                      ? highAlerts.slice(0, 3).map((a) => (
+                        a.multiple !== null && a.averageMinor > 0
+                          ? es.analysis.alertBannerLine(a.categoryName, money(a.currentMinor), String(a.multiple).replace('.', ','), money(a.averageMinor))
+                          : es.analysis.alertBannerNew(a.categoryName, money(a.currentMinor))
+                      ))
+                      : [es.analysis.alertBannerOk]}
+                  />
                   <Help>{es.analysis.categoryAlertsHelp}</Help>
                   <Card>
                     {alerts.map((a) => {
-                      const deltaText = a.deltaPercent === null
-                        ? es.analysis.alertNew
+                      const badge = a.deltaPercent === null
+                        ? es.analysis.alertBadgeNew
                         : a.status === 'high'
-                          ? es.analysis.alertUp(a.deltaPercent, money(a.averageMinor))
+                          ? es.analysis.alertBadgeUp(a.deltaPercent)
                           : a.status === 'low'
-                            ? es.analysis.alertDown(a.deltaPercent, money(a.averageMinor))
-                            : es.analysis.alertNormal(money(a.averageMinor));
+                            ? es.analysis.alertBadgeDown(a.deltaPercent)
+                            : es.analysis.alertBadgeNormal;
+                      const subtitle = a.averageMinor > 0
+                        ? es.analysis.alertSubtitle(money(a.averageMinor), a.percentOfPeriod)
+                        : es.analysis.alertSubtitleNew(a.percentOfPeriod);
                       const isSelected = a.categoryId === validFocusedId;
                       return (
                         <CategoryAlertRow
                           key={a.categoryId}
                           label={a.categoryName}
+                          subtitle={subtitle}
                           amount={money(a.currentMinor)}
-                          percent={`${a.percentOfPeriod} %`}
-                          deltaText={deltaText}
+                          badge={badge}
                           status={a.status}
                           currentRatio={a.currentRatio}
                           averageRatio={a.averageRatio}
@@ -364,9 +407,11 @@ export function Analysis() {
                         ? focusedAlert.averageMinor / Math.max(...comparison.single.map((s) => s.amountMinor), focusedAlert.averageMinor, 1)
                         : null}
                       referenceLabel={es.analysis.averageRef(money(focusedAlert.averageMinor))}
-                      items={comparison.single.map((s) => ({
+                      items={comparison.single.map((s, i) => ({
                         key: s.cycleId,
-                        label: shortPeriod(s.startsOn),
+                        label: axis[i]!.monthLabel,
+                        yearLabel: axis[i]!.yearLabel,
+                        yearChange: axis[i]!.yearChange,
                         amount: shortMoney(s.amountMinor),
                         percent: `${s.percentOfPeriod} %`,
                         ratio: s.ratio,
@@ -379,36 +424,38 @@ export function Analysis() {
             </>
           )}
 
-          {/* SUB-VISTA 3: TRANSFERENCIAS (Acumulado arriba + una tarjeta separada por período) */}
+          {/* SUB-VISTA 3: TRANSFERENCIAS (agrupadas por persona emisora: logueado primero, luego alfabético) */}
           {activeView === 'transfers' && (
-            transfersNewestFirst.length === 0 ? <Empty>{es.analysis.transfersEmpty}</Empty> : (
+            personGroups.length === 0 ? <Empty>{es.analysis.transfersEmpty}</Empty> : (
               <>
-                <SectionTitle>{es.analysis.transfersSummary}</SectionTitle>
-                <Card>
-                  {transfersTotal.map((t) => (
-                    <BarRow
-                      key={`sum-${t.fromId}-${t.toId}`}
-                      label={es.analysis.transferPair(nameOf(t.fromId), nameOf(t.toId))}
-                      detail={`${t.percentOfTotal} %`}
-                      amount={money(t.amountMinor)}
-                      ratio={t.ratio}
+                <SectionTitle>{es.analysis.transfersByPersonTitle}</SectionTitle>
+                <Help>{es.analysis.transfersByPersonHelp}</Help>
+                {personGroups.map((group) => (
+                  <Card key={group.fromId}>
+                    <PeriodCardHeader
+                      title={group.isMe ? es.analysis.transfersMeSuffix(group.fromName) : group.fromName}
+                      total={money(group.totalMinor)}
                     />
-                  ))}
-                </Card>
-
-                <SectionTitle>{es.analysis.transfersTitle}</SectionTitle>
-                {transfersNewestFirst.map((period) => (
-                  <Card key={period.cycleId}>
-                    <PeriodCardHeader title={fullPeriod(period)} total={money(period.totalMovedMinor)} />
-                    {period.transfers.map((t) => (
-                      <BarRow
-                        key={`${period.cycleId}-${t.fromId}-${t.toId}`}
-                        label={es.analysis.transferPair(nameOf(t.fromId), nameOf(t.toId))}
-                        detail={`${t.percentOfPeriod} %`}
-                        amount={money(t.amountMinor)}
-                        ratio={t.ratio}
-                      />
-                    ))}
+                    {group.recipients.map((rec) => {
+                      const pairKey = `${group.fromId}->${rec.toId}`;
+                      return (
+                        <TransferPairRow
+                          key={pairKey}
+                          recipient={rec.toName}
+                          amount={money(rec.totalMinor)}
+                          percent={`${rec.percentOfAll} %`}
+                          ratio={rec.ratio}
+                          expanded={openPair === pairKey}
+                          onToggle={() => setOpenPair((prev) => (prev === pairKey ? null : pairKey))}
+                          periods={rec.byPeriod.map((bp) => ({
+                            key: bp.cycleId,
+                            label: fullPeriod(bp),
+                            amount: money(bp.amountMinor),
+                            percent: `${bp.percentOfPair} %`,
+                          }))}
+                        />
+                      );
+                    })}
                   </Card>
                 ))}
               </>

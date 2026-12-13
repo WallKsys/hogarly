@@ -86,21 +86,25 @@ test('organiza Análisis en 3 sub-vistas: Resumen, Categorías (torta + alertas 
   expect(screen.getByText(/Faltaron/)).toBeTruthy();
   expect(screen.getByText(/Se pasó.*\+/)).toBeTruthy();
 
-  // Sub-vista 2: Categorías (torta + alertas vs promedio + evolución al tocar)
+  // Sub-vista 2: Categorías (torta + banner de alerta + alertas vs promedio + evolución al tocar)
   await fireEvent.press(screen.getByText(es.analysis.tabCategories));
   expect(await screen.findByText(es.analysis.byCategory)).toBeTruthy();
   expect(screen.getByText(es.analysis.more(2))).toBeTruthy();
   expect(screen.getByText(es.analysis.categoryAlerts)).toBeTruthy();
-  expect(screen.getByText(/▲ \+250 %/)).toBeTruthy();
+  expect(screen.getByText(/3,5× tu promedio/)).toBeTruthy();
+  expect(screen.getByText('+250 %')).toBeTruthy();
 
   // Tocar Salidas muestra su evolución mes a mes
   await fireEvent.press(screen.getAllByText('Salidas')[1]!);
   expect(await screen.findByText(es.analysis.categoryEvolution('Salidas'))).toBeTruthy();
 
-  // Sub-vista 3: Transferencias (acumulado + tarjetas por período)
+  // Sub-vista 3: Transferencias (agrupadas por persona emisora, tocable para ver períodos)
   await fireEvent.press(screen.getByText(es.analysis.tabTransfers));
-  expect(await screen.findByText(es.analysis.transfersSummary)).toBeTruthy();
-  expect(screen.getAllByText('Beto → Ana').length).toBeGreaterThan(0);
+  expect(await screen.findByText(es.analysis.transfersByPersonTitle)).toBeTruthy();
+  expect(screen.getByText('Beto')).toBeTruthy();
+  expect(screen.getByText('→ Ana')).toBeTruthy();
+  await fireEvent.press(screen.getByText('→ Ana'));
+  expect(await screen.findByText(/dic 2026/)).toBeTruthy();
 });
 
 test('cambia a "Mis gastos" y oculta el tope; con saldos apagados oculta Transferencias y Mis gastos', async () => {

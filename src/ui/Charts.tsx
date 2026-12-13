@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import { useRef, type ComponentRef, type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Icon } from '@/ui/Icon';
 import { makeStyles, useTheme } from '@/ui/theme';
 
 // ---------------------------------------------------------------------------------------------
@@ -113,6 +114,8 @@ export function DonutChart({
 export type VerticalBarItem = {
   key: string;
   label: string;
+  yearLabel?: string | null;
+  yearChange?: boolean;
   amount: string;
   percent: string;
   ratio: number;
@@ -131,6 +134,8 @@ export function VerticalBarChart({
 }) {
   const styles = useStyles();
   const { colors } = useTheme();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scrolled = useRef(false);
   const color = barColor ?? colors.accent;
   const refBottom = referenceRatio !== null && referenceRatio !== undefined
     ? Math.round(Math.max(0, Math.min(1, referenceRatio)) * BAR_MAX_H)
@@ -139,15 +144,26 @@ export function VerticalBarChart({
   return (
     <View style={styles.vChartWrap}>
       {referenceLabel !== undefined && <Text style={styles.refNote}>{referenceLabel}</Text>}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.vScroll}>
+      <ScrollView
+        ref={scrollRef}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.vScroll}
+        onContentSizeChange={() => {
+          if (!scrolled.current && items.length > 5) {
+            scrolled.current = true;
+            scrollRef.current?.scrollToEnd({ animated: false });
+          }
+        }}
+      >
         <View style={styles.vPlot}>
           {refBottom !== null && (
-            <View pointerEvents="none" style={[styles.vRefLine, { bottom: 26 + refBottom }]} />
+            <View pointerEvents="none" style={[styles.vRefLine, { bottom: 42 + refBottom }]} />
           )}
           {items.map((item) => {
             const h = item.ratio > 0 ? Math.max(4, Math.round(Math.min(1, item.ratio) * BAR_MAX_H)) : 0;
             return (
-              <View key={item.key} style={styles.vCol}>
+              <View key={item.key} style={[styles.vCol, item.yearChange && styles.vColYearChange]}>
                 <Text style={styles.vAmt} numberOfLines={1}>{item.amount}</Text>
                 <Text style={styles.vPct} numberOfLines={1}>{item.percent}</Text>
                 <View style={styles.vTrack}>
@@ -156,6 +172,7 @@ export function VerticalBarChart({
                   )}
                 </View>
                 <Text style={styles.vLabel} numberOfLines={1}>{item.label}</Text>
+                <Text style={styles.vYear} numberOfLines={1}>{item.yearLabel ?? ' '}</Text>
               </View>
             );
           })}
@@ -218,6 +235,7 @@ export function StackedBarChart({ legend, rows }: { legend: StackedLegendItem[];
 export type DivergingRowItem = {
   key: string;
   label: string;
+  yearHeader?: string;
   status: string;
   over: boolean;
   ratio: number;
@@ -238,6 +256,7 @@ export function DivergingBarChart({ items, underLabel, overLabel }: { items: Div
         const pct = Math.max(item.ratio > 0 ? 4 : 0, Math.round(Math.min(1, item.ratio) * 100));
         return (
           <View key={item.key} style={styles.divRow}>
+            {item.yearHeader !== undefined && <Text style={styles.yearDivider}>{item.yearHeader}</Text>}
             <View style={styles.divHeader}>
               <Text style={styles.rowLabel} numberOfLines={1}>{item.label}</Text>
               <Text style={[styles.divStatus, { color: item.over ? colors.error : colors.positive }]}>{item.status}</Text>
@@ -259,14 +278,27 @@ export function DivergingBarChart({ items, underLabel, overLabel }: { items: Div
 }
 
 // ---------------------------------------------------------------------------------------------
-// Comparativa por categoría contra su promedio habitual (alerta a golpe de vista)
+// Banner de alertas + fila comparativa con UNA barra y marca vertical de promedio
 // ---------------------------------------------------------------------------------------------
+
+export function AlertBanner({ tone, lines }: { tone: 'warn' | 'ok'; lines: string[] }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const accent = tone === 'warn' ? colors.error : colors.positive;
+  return (
+    <View style={[styles.alertBanner, { borderLeftColor: accent }]}>
+      {lines.map((line) => (
+        <Text key={line} style={[styles.alertBannerText, { color: tone === 'warn' ? colors.text : colors.positive }]}>{line}</Text>
+      ))}
+    </View>
+  );
+}
 
 export type CategoryAlertRowProps = {
   label: string;
+  subtitle: string;
   amount: string;
-  percent: string;
-  deltaText: string;
+  badge: string;
   status: 'high' | 'low' | 'normal';
   currentRatio: number;
   averageRatio: number;
@@ -275,30 +307,26 @@ export type CategoryAlertRowProps = {
 };
 
 export function CategoryAlertRow({
-  label, amount, percent, deltaText, status, currentRatio, averageRatio, selected = false, onPress,
+  label, subtitle, amount, badge, status, currentRatio, averageRatio, selected = false, onPress,
 }: CategoryAlertRowProps) {
   const styles = useStyles();
   const { colors } = useTheme();
   const barColor = status === 'high' ? colors.error : status === 'low' ? colors.positive : colors.accent;
-  const deltaColor = status === 'high' ? colors.error : status === 'low' ? colors.positive : colors.muted;
+  const badgeColor = status === 'high' ? colors.error : status === 'low' ? colors.positive : colors.muted;
   const curPct = Math.max(currentRatio > 0 ? 4 : 0, Math.round(Math.min(1, currentRatio) * 100));
-  const avgPct = Math.max(averageRatio > 0 ? 4 : 0, Math.round(Math.min(1, averageRatio) * 100));
+  const avgPct = Math.round(Math.max(0, Math.min(1, averageRatio)) * 100);
 
   const body = (
     <View style={[styles.alertRow, selected && styles.alertRowSelected]}>
       <View style={styles.alertHeader}>
         <Text style={styles.rowLabel} numberOfLines={1}>{label}</Text>
-        <Text style={styles.rowPct}>{percent}</Text>
         <Text style={[styles.rowAmt, status === 'high' && { color: colors.error }]}>{amount}</Text>
+        <Text style={[styles.alertBadge, { color: badgeColor }]}>{badge}</Text>
       </View>
-      <Text style={[styles.alertDelta, { color: deltaColor }]} numberOfLines={1}>{deltaText}</Text>
-      <View style={styles.alertBars}>
-        <View style={styles.alertTrack}>
-          {curPct > 0 && <View style={[styles.alertBarMain, { width: `${curPct}%`, backgroundColor: barColor }]} />}
-        </View>
-        <View style={styles.alertTrackAvg}>
-          {avgPct > 0 && <View style={[styles.alertBarAvg, { width: `${avgPct}%` }]} />}
-        </View>
+      <Text style={styles.alertSubtitle} numberOfLines={1}>{subtitle}</Text>
+      <View style={styles.alertTrackSingle}>
+        {curPct > 0 && <View style={[styles.alertBarMain, { width: `${curPct}%`, backgroundColor: barColor }]} />}
+        {averageRatio > 0 && <View style={[styles.avgMarker, { left: `${avgPct}%` }]} />}
       </View>
     </View>
   );
@@ -311,7 +339,7 @@ export function CategoryAlertRow({
 }
 
 // ---------------------------------------------------------------------------------------------
-// Encabezado de tarjeta de transferencias por período (separación visual clara)
+// Transferencias agrupadas por persona emisora (tocable para ver el desglose mes a mes)
 // ---------------------------------------------------------------------------------------------
 
 export function PeriodCardHeader({ title, total }: { title: string; total: string }) {
@@ -320,6 +348,48 @@ export function PeriodCardHeader({ title, total }: { title: string; total: strin
     <View style={styles.periodHeader}>
       <Text style={styles.periodTitle} numberOfLines={1}>{title}</Text>
       <Text style={styles.periodTotal}>{total}</Text>
+    </View>
+  );
+}
+
+export function TransferPairRow({
+  recipient, amount, percent, ratio, expanded, onToggle, periods,
+}: {
+  recipient: string;
+  amount: string;
+  percent: string;
+  ratio: number;
+  expanded: boolean;
+  onToggle: () => void;
+  periods: { key: string; label: string; amount: string; percent: string }[];
+}) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const pct = Math.max(ratio > 0 ? 4 : 0, Math.round(Math.min(1, ratio) * 100));
+  return (
+    <View style={styles.transferWrap}>
+      <Pressable accessibilityRole="button" onPress={onToggle} style={({ pressed }) => [styles.transferMain, pressed && styles.pressed]}>
+        <View style={styles.alertHeader}>
+          <Text style={styles.rowLabel} numberOfLines={1}>→ {recipient}</Text>
+          <Text style={styles.rowPct}>{percent}</Text>
+          <Text style={styles.rowAmt}>{amount}</Text>
+          <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
+        </View>
+        <View style={styles.alertTrackSingle}>
+          {pct > 0 && <View style={[styles.alertBarMain, { width: `${pct}%`, backgroundColor: colors.accent }]} />}
+        </View>
+      </Pressable>
+      {expanded && (
+        <View style={styles.transferDetail}>
+          {periods.map((p) => (
+            <View key={p.key} style={styles.transferPeriodRow}>
+              <Text style={styles.transferPeriodLabel}>{p.label}</Text>
+              <Text style={styles.rowPct}>{p.percent}</Text>
+              <Text style={styles.transferPeriodAmt}>{p.amount}</Text>
+            </View>
+          ))}
+        </View>
+      )}
     </View>
   );
 }
@@ -355,11 +425,13 @@ const useStyles = makeStyles((c) => ({
   vPlot: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, position: 'relative', paddingTop: 4 },
   vRefLine: { position: 'absolute', left: 0, right: 0, height: 1.5, backgroundColor: c.muted, opacity: 0.7 },
   vCol: { width: 64, alignItems: 'center', gap: 2 },
+  vColYearChange: { borderLeftWidth: 1, borderLeftColor: c.line, paddingLeft: 6, width: 70 },
   vAmt: { fontSize: 11, fontWeight: '700', color: c.text, fontVariant: ['tabular-nums'] },
   vPct: { fontSize: 10, color: c.muted, fontVariant: ['tabular-nums'] },
   vTrack: { height: BAR_MAX_H, width: 28, justifyContent: 'flex-end', alignItems: 'center', backgroundColor: c.soft, borderRadius: 6, overflow: 'hidden' },
   vBar: { width: 28, borderTopLeftRadius: 6, borderTopRightRadius: 6 },
-  vLabel: { fontSize: 12, color: c.muted, fontWeight: '600', marginTop: 4 },
+  vLabel: { fontSize: 12, color: c.text, fontWeight: '600', marginTop: 4 },
+  vYear: { fontSize: 10, color: c.muted, fontWeight: '700', height: 14 },
 
   stackedWrap: { gap: 10 },
   legendChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
@@ -376,6 +448,7 @@ const useStyles = makeStyles((c) => ({
   divWrap: { gap: 10 },
   divLegend: { flexDirection: 'row', justifyContent: 'space-between', paddingBottom: 2 },
   divLegendText: { fontSize: 12, fontWeight: '700' },
+  yearDivider: { fontSize: 12, fontWeight: '800', color: c.muted, marginTop: 4, letterSpacing: 0.5 },
   divRow: { gap: 6 },
   divHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
   divStatus: { fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
@@ -386,17 +459,26 @@ const useStyles = makeStyles((c) => ({
   divBarLeft: { height: 12, borderTopLeftRadius: 6, borderBottomLeftRadius: 6 },
   divBarRight: { height: 12, borderTopRightRadius: 6, borderBottomRightRadius: 6 },
 
+  alertBanner: { backgroundColor: c.card, borderRadius: 12, borderLeftWidth: 4, paddingVertical: 10, paddingHorizontal: 12, gap: 4 },
+  alertBannerText: { fontSize: 13, fontWeight: '600', lineHeight: 18 },
+
   alertRow: { gap: 4, paddingVertical: 8, paddingHorizontal: 6, borderRadius: 12 },
   alertRowSelected: { backgroundColor: c.soft },
-  alertHeader: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  alertDelta: { fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  alertBars: { gap: 3, marginTop: 2 },
-  alertTrack: { height: 8, borderRadius: 4, backgroundColor: c.soft, overflow: 'hidden' },
+  alertHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  alertBadge: { fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  alertSubtitle: { fontSize: 12, color: c.muted },
+  alertTrackSingle: { height: 8, borderRadius: 4, backgroundColor: c.soft, overflow: 'visible', justifyContent: 'center', marginTop: 2 },
   alertBarMain: { height: 8, borderRadius: 4 },
-  alertTrackAvg: { height: 4, borderRadius: 2, backgroundColor: c.soft, overflow: 'hidden' },
-  alertBarAvg: { height: 4, borderRadius: 2, backgroundColor: c.muted, opacity: 0.7 },
+  avgMarker: { position: 'absolute', width: 2, height: 14, borderRadius: 1, backgroundColor: c.text, marginLeft: -1 },
 
   periodHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: c.line, marginBottom: 4 },
   periodTitle: { flex: 1, fontSize: 15, fontWeight: '700', color: c.text },
   periodTotal: { fontSize: 14, fontWeight: '700', color: c.muted, fontVariant: ['tabular-nums'] },
+
+  transferWrap: { paddingVertical: 4 },
+  transferMain: { gap: 6, paddingVertical: 4 },
+  transferDetail: { marginTop: 6, paddingLeft: 12, borderLeftWidth: 2, borderLeftColor: c.line, gap: 6 },
+  transferPeriodRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  transferPeriodLabel: { flex: 1, fontSize: 13, color: c.muted },
+  transferPeriodAmt: { fontSize: 13, fontWeight: '700', color: c.text, fontVariant: ['tabular-nums'] },
 }));
