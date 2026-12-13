@@ -114,7 +114,8 @@ begin
   perform tests.tx('1e', 3000000, 'personal', 'open', '{"1c":3000000}');                   -- pagó el fondo
   insert into public.settlement_payments (household_id, from_member_id, to_member_id, amount_minor, paid_on, created_by_member_id)
   values ('10000000-0000-0000-0000-000000000000', '1b000000-0000-0000-0000-000000000000',
-          '1a000000-0000-0000-0000-000000000000', 50000000, current_date, '1b000000-0000-0000-0000-000000000000');
+          '1a000000-0000-0000-0000-000000000000', 50000000, private.household_today('10000000-0000-0000-0000-000000000000'),
+          '1b000000-0000-0000-0000-000000000000');
 end $$;
 
 create function tests.confirm_payments() returns void language sql as $$

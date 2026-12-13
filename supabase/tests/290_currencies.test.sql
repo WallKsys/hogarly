@@ -68,7 +68,7 @@ select results_eq($$select currency_code, sum(amount_minor)::bigint from public.
 
 select tests.as_owner();
 insert into public.settlement_payments (household_id, from_member_id, to_member_id, amount_minor, paid_on, created_by_member_id, status, resolved_by_member_id, resolved_at, currency_code)
-values ('10000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000000', '1b000000-0000-0000-0000-000000000000', 400, current_date,
+values ('10000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000000', '1b000000-0000-0000-0000-000000000000', 400, private.household_today('10000000-0000-0000-0000-000000000000'),
         '1a000000-0000-0000-0000-000000000000', 'confirmed', '1b000000-0000-0000-0000-000000000000', now(), 'USD');
 select tests.as_user('00000000-0000-0000-0000-0000000000b1');
 select results_eq($$select currency_code, owed_minor from public.my_balances() where other_member_id = '1a000000-0000-0000-0000-000000000000' order by 1$$,
