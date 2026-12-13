@@ -18,21 +18,37 @@ type Row = {
 export const analysisKey = (userId: string | null, cycleIds: string[]) =>
   ['expenses', 'analysis', userId, ...cycleIds] as const;
 
-/** Gastos vivos de varios períodos (hasta los últimos 6), con sus partes y nombre de categoría. */
+/**
+ * La base devuelve como mucho 1.000 filas por consulta y varios períodos las superan: se pide de a
+ * partes hasta tener las que dice que hay. El orden fijo evita repetir o saltear entre partes.
+ */
+async function fetchRows(cycleIds: string[]): Promise<Row[]> {
+  const rows: Row[] = [];
+  for (;;) {
+    const { data, error, count } = await supabase
+      .from('transactions')
+      .select('cycle_id, category_id, amount_minor, currency_code, scope, paid_by_member_id, transaction_shares(member_id, amount_minor)', { count: 'exact' })
+      .in('cycle_id', cycleIds)
+      .is('deleted_at', null)
+      .order('id')
+      .range(rows.length, rows.length + 999);
+    if (error) throw error;
+    const batch = (data ?? []) as Row[];
+    rows.push(...batch);
+    if (batch.length === 0 || rows.length >= (count ?? 0)) return rows;
+  }
+}
+
+/** Gastos vivos de varios períodos, con sus partes y nombre de categoría. */
 export async function fetchAnalysisExpenses(cycleIds: string[]): Promise<AnalysisExpense[]> {
   if (cycleIds.length === 0) return [];
-  const [txs, categories] = await Promise.all([
-    supabase
-      .from('transactions')
-      .select('cycle_id, category_id, amount_minor, currency_code, scope, paid_by_member_id, transaction_shares(member_id, amount_minor)')
-      .in('cycle_id', cycleIds)
-      .is('deleted_at', null),
+  const [rows, categories] = await Promise.all([
+    fetchRows(cycleIds),
     supabase.from('categories').select('id, name'),
   ]);
-  if (txs.error) throw txs.error;
   if (categories.error) throw categories.error;
   const catNames = new Map((categories.data ?? []).map((c) => [c.id, c.name]));
-  return ((txs.data ?? []) as Row[]).map((r) => ({
+  return rows.map((r) => ({
     cycleId: r.cycle_id,
     categoryId: r.category_id,
     categoryName: catNames.get(r.category_id) ?? '',
