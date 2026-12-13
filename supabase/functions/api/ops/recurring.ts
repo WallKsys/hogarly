@@ -5,6 +5,7 @@ import type { z } from 'zod';
 import type { contract } from '@/domain/api/index.ts';
 import { addDays, sameRule, type DateRule } from '@/domain/dateRule.ts';
 import { DomainError } from '@/domain/errors.ts';
+import { splitByWeights } from '@/domain/expenseSplit.ts';
 import { canEditExpense } from '@/domain/permissions.ts';
 import type { Cycle } from '@/domain/cycles.ts';
 import { occurrenceDate, periodsDue } from '@/domain/recurring.ts';
@@ -140,15 +141,29 @@ async function openOccurrence(tx: Tx, occurrenceId: string): Promise<OccurrenceR
   return row;
 }
 
-/** A quién corresponde el gasto de un fijo: el reparto vigente del hogar, o el que el fijo guardó. */
-async function splitOf(tx: Tx, occurrence: OccurrenceRow): Promise<In<'createPurchase'>['split']> {
+/**
+ * A quién corresponde el gasto de un fijo: el reparto vigente del hogar, o el que el fijo guardó.
+ * Si en un reparto propio alguien ya salió, su parte se reparte entre los activos que quedan
+ * (en partes iguales, quedan los activos; en porcentajes, en proporción a lo que ya tenían).
+ */
+async function splitOf(tx: Tx, householdId: string, occurrence: OccurrenceRow): Promise<In<'createPurchase'>['split']> {
   if (occurrence.scope === 'common') return { scope: 'common' };
   const shares = await tx<{ memberId: string; weight: number }[]>`
     select member_id as "memberId", weight::float8 as weight from public.recurring_shares
      where recurring_id = ${occurrence.recurringId} order by member_id`;
   if (occurrence.scope === 'personal') return { scope: 'personal', memberId: shares[0]!.memberId };
   const basis = occurrence.basis!;
-  return { scope: 'partial', basis, parts: shares.map((s) => ({ memberId: s.memberId, value: fromWeight(basis, s.weight) })) };
+  const all = await householdMembers(tx, householdId);
+  const activeIds = new Set(all.filter((m) => m.active && m.kind === 'person').map((m) => m.id));
+  const active = shares.filter((s) => activeIds.has(s.memberId));
+  if (active.length === shares.length || active.length === 0) {
+    return { scope: 'partial', basis, parts: shares.map((s) => ({ memberId: s.memberId, value: fromWeight(basis, s.weight) })) };
+  }
+  if (basis === 'equal') {
+    return { scope: 'partial', basis, parts: active.map((s) => ({ memberId: s.memberId, value: 1 })) };
+  }
+  const redistributed = splitByWeights(10_000, active.map((s) => ({ memberId: s.memberId, weight: fromWeight(basis, s.weight) })));
+  return { scope: 'partial', basis, parts: redistributed.map((r) => ({ memberId: r.memberId, value: r.amountMinor })) };
 }
 
 /**
@@ -176,7 +191,7 @@ export async function confirmOne(
   const done = await createPurchase(ctx, {
     id: occurrenceId, purchasedOn: occurrence.expectedOn <= today ? occurrence.expectedOn : today, methodId: occurrence.methodId,
     cardId: occurrence.cardId, categoryId: occurrence.categoryId, concept: occurrence.concept, paidById: occurrence.paidById,
-    amount: { kind: 'total', minor }, currencyCode: currency, split: await splitOf(tx, occurrence),
+    amount: { kind: 'total', minor }, currencyCode: currency, split: await splitOf(tx, householdId, occurrence),
   });
   const [created] = await tx<{ id: string }[]>`select id from public.transactions where purchase_id = ${occurrenceId} limit 1`;
   await tx`update public.recurring_occurrences set status = 'confirmed', transaction_id = ${created!.id} where id = ${occurrenceId}`;
