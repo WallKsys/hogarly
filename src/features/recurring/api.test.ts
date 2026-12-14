@@ -1,7 +1,7 @@
 import { callApi } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 import {
-  confirmOccurrence, fetchOccurrence, fetchOccurrences, fetchPendingOccurrences, fetchRecurring, occurrencesKey, recurringKey, saveRecurring, skipOccurrence, syncRecurring,
+  confirmOccurrence, deleteRecurring, fetchOccurrence, fetchOccurrences, fetchPendingOccurrences, fetchRecurring, occurrencesKey, recurringKey, saveRecurring, skipOccurrence, syncRecurring,
 } from '@/features/recurring/api';
 
 jest.mock('@/lib/supabase', () => ({ supabase: { from: jest.fn() } }));
@@ -12,7 +12,7 @@ function query(result: { data: unknown; error: unknown }) {
   const q: Record<string, unknown> = {
     then: (ok: (r: unknown) => unknown, bad: (e: unknown) => unknown) => Promise.resolve(result).then(ok, bad),
   };
-  for (const name of ['select', 'eq', 'in', 'order']) q[name] = (...args: unknown[]) => { calls.push([name, args]); return q; };
+  for (const name of ['select', 'eq', 'in', 'is', 'order']) q[name] = (...args: unknown[]) => { calls.push([name, args]); return q; };
   return { q, calls };
 }
 function serve(tables: Record<string, { data: unknown; error: unknown }>) {
@@ -62,12 +62,20 @@ test('un error de la base se propaga', async () => {
   await expect(fetchRecurring()).rejects.toThrow('boom');
 });
 
+test('fetchRecurring no trae los borrados', async () => {
+  const made = serve({ recurring_expenses: { data: [], error: null }, ...lookups });
+  await fetchRecurring();
+  expect(made.recurring_expenses!.calls).toEqual(expect.arrayContaining([['is', ['deleted_at', null]]]));
+});
+
 test('las llamadas van a su operación', async () => {
   await saveRecurring({ id: 'r1' } as never);
   await confirmOccurrence({ occurrenceId: 'o1' });
   await skipOccurrence({ occurrenceId: 'o1' });
   await syncRecurring();
-  expect(jest.mocked(callApi).mock.calls.map(([op]) => op)).toEqual(['saveRecurring', 'confirmOccurrence', 'skipOccurrence', 'syncRecurring']);
+  await deleteRecurring({ id: 'r1', version: 1 });
+  expect(jest.mocked(callApi).mock.calls.map(([op]) => op))
+    .toEqual(['saveRecurring', 'confirmOccurrence', 'skipOccurrence', 'syncRecurring', 'deleteRecurring']);
 });
 
 test('fetchOccurrence devuelve esa ocurrencia o null', async () => {

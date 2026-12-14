@@ -5,10 +5,9 @@ import { formatPercent, fromWeight } from '@/domain/split';
 import { useSession } from '@/features/auth/SessionProvider';
 import { fetchHouseholdInfo, householdInfoKey } from '@/features/expenses/api';
 import { useMembers } from '@/features/members/useMembers';
-import { fetchRecurring, recurringKey, saveRecurring } from '@/features/recurring/api';
+import { deleteRecurring, fetchRecurring, recurringKey } from '@/features/recurring/api';
 import { RecurringForm } from '@/features/recurring/RecurringForm';
 import { ruleText } from '@/features/recurring/ruleText';
-import { toInput } from '@/features/recurring/split';
 import { es } from '@/i18n/es';
 import { formatDate, formatMoney } from '@/i18n/format';
 import { errorText } from '@/lib/api';
@@ -16,18 +15,19 @@ import { BigFigure, Button, ErrorText, Help, InfoRow, LinkButton } from '@/ui/co
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
 
-/** Un fijo: sus datos, y editarlo o terminarlo si quien mira puede. */
+/** Un fijo: sus datos, y editarlo o borrarlo si quien mira puede. */
 export function RecurringDetail({ id, onDone }: { id: string; onDone: () => void }) {
   const { userId } = useSession();
   const recurring = useQuery({ queryKey: recurringKey(userId), queryFn: fetchRecurring });
   const info = useQuery({ queryKey: householdInfoKey(userId), queryFn: fetchHouseholdInfo });
   const { query: members, me } = useMembers();
-  const [mode, setMode] = useState<'view' | 'edit' | 'end'>('view');
+  const [mode, setMode] = useState<'view' | 'edit' | 'remove'>('view');
   const fijo = recurring.data?.find((r) => r.id === id);
-  const end = useSave(() => saveRecurring(toInput(fijo!, { endsOn: info.data!.today })), onDone);
+  const remove = useSave(() => deleteRecurring({ id, version: fijo!.version }), onDone);
 
   if (!recurring.data || !info.data || !members.data) return <QueryStatus query={[recurring, info, members].find((q) => !q.data) ?? recurring} />;
-  if (!fijo) return <Help>{es.recurring.gone}</Help>;
+  // Recién borrado ya no viene: mientras se vuelve, no se avisa que no existe.
+  if (!fijo) return remove.isIdle || remove.isError ? <Help>{es.recurring.gone}</Help> : null;
   if (mode === 'edit') return <RecurringForm recurring={fijo} onDone={() => setMode('view')} />;
 
   const author = members.data.members.find((m) => m.id === fijo.createdById);
@@ -49,12 +49,12 @@ export function RecurringDetail({ id, onDone }: { id: string; onDone: () => void
       ))}
       {fijo.endsOn !== null && <Help>{es.recurring.endedOn(formatDate(fijo.endsOn))}</Help>}
       {canEdit && <Button label={es.recurring.edit} onPress={() => setMode('edit')} />}
-      {canEdit && fijo.endsOn === null && mode === 'view' && <LinkButton label={es.recurring.end} onPress={() => setMode('end')} />}
-      {mode === 'end' && (
+      {canEdit && mode === 'view' && <LinkButton label={es.recurring.remove} onPress={() => setMode('remove')} />}
+      {mode === 'remove' && (
         <>
-          <Help>{es.recurring.endAsk}</Help>
-          <ErrorText>{errorText(end.error)}</ErrorText>
-          <Button label={es.recurring.endYes} disabled={end.isPending} onPress={() => end.mutate(undefined)} />
+          <Help>{es.recurring.removeAsk}</Help>
+          <ErrorText>{errorText(remove.error)}</ErrorText>
+          <Button label={es.recurring.removeYes} disabled={remove.isPending} onPress={() => remove.mutate(undefined)} />
           <LinkButton label={es.expenses.cancel} onPress={() => setMode('view')} />
         </>
       )}

@@ -11,12 +11,3 @@ export function existingSplit(fijo: Recurring): Split {
   const basis = fijo.splitBasis;
   return { scope: 'partial', basis, parts: fijo.shares.map((s) => ({ memberId: s.memberId, value: fromWeight(basis, s.weight) })) };
 }
-
-/** Guardar el fijo tal cual está (con la versión abierta), cambiando solo lo que se pida. */
-export function toInput(fijo: Recurring, change: Partial<Input<'saveRecurring'>> = {}): Input<'saveRecurring'> {
-  return {
-    id: fijo.id, version: fijo.version, concept: fijo.concept, categoryId: fijo.categoryId, methodId: fijo.methodId,
-    ...(fijo.cardId && { cardId: fijo.cardId }), paidById: fijo.paidById, estimated: fijo.estimatedMinor, dateRule: fijo.dateRule,
-    autoConfirm: fijo.autoConfirm, split: existingSplit(fijo), startsOn: fijo.startsOn, ...(fijo.endsOn && { endsOn: fijo.endsOn }), ...change,
-  };
-}
