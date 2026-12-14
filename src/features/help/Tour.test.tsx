@@ -42,11 +42,21 @@ test('Seguir avanza y la última dice Listo', async () => {
   expect(onClose).toHaveBeenCalledTimes(1);
 });
 
-test.each([es.tour.skip, es.nav.close])('"%s" la cierra', async (name) => {
+test('la X la cierra, y no hay botón de saltar', async () => {
   const onClose = jest.fn();
   await renderScreen(() => <Tour cards={[...tour]} onClose={onClose} />);
-  await press(name);
+  expect(screen.queryByRole('button', { name: 'Saltar' })).toBeNull();
+  await press(es.nav.close);
   expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+test('las flechas van sin texto, para que la guía no quede alta', async () => {
+  await renderScreen(() => <Tour cards={[...tour]} onClose={() => {}} />);
+  await press(es.tour.next);
+  expect(screen.queryByText(es.tour.next)).toBeNull();
+  expect(screen.queryByText(es.tour.back)).toBeNull();
+  expect(screen.getByTestId('icono-chevron-left')).toBeTruthy();
+  expect(screen.getByTestId('icono-chevron-right')).toBeTruthy();
 });
 
 test('queda vista recién al marcarla, y es por persona', async () => {
