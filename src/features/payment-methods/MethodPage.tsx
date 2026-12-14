@@ -8,14 +8,15 @@ import { fetchPeriodSettings, periodKey } from '@/features/household/period';
 import { useMembers } from '@/features/members/useMembers';
 import { fetchMethods, methodsKey, type Method } from '@/features/payment-methods/api';
 import { es } from '@/i18n/es';
-import { Help, Screen } from '@/ui/controls';
+import { Screen } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
+import { Gone } from '@/ui/Gone';
 
 type Base = { members: Member[]; me: Member; today: LocalDate };
 type Page = Base & { method: Method };
 
 const pending = (query: UseQueryResult) => <Screen back title={es.methods.title}><QueryStatus query={query} /></Screen>;
-const unavailable = <Screen back title={es.methods.title}><Help>{es.members.unavailable}</Help></Screen>;
+const unavailable = <Screen back title={es.methods.title}><Gone>{es.members.unavailable}</Gone></Screen>;
 
 /** Lo que necesita cualquier pantalla de medios: quién es quién y la fecha de hoy. */
 function BaseLoader({ children }: { children: (base: Base) => ReactNode }) {

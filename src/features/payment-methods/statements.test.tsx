@@ -13,6 +13,7 @@ import { pickOn } from '@/test/form';
 import { ApiError } from '@/lib/api';
 import { renderScreen } from '@/test/renderScreen';
 
+import Tarjeta from '../../../app/configuracion/medio/[id]/tarjeta/[cardId]';
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/features/auth/SessionProvider', () => ({ useSession: jest.fn() }));
 jest.mock('@/features/members/api', () => ({ ...jest.requireActual('@/features/members/api'), fetchMembers: jest.fn() }));
@@ -106,6 +107,13 @@ test('quien no es titular ni responsable no ve para corregir', async () => {
   jest.mocked(fetchMethods).mockResolvedValue([{ ...visa, payerId: 'ana' }]);
   await open();
   expect(await screen.findByText(es.members.unavailable)).toBeTruthy();
+  expect(screen.getAllByRole('button', { name: es.nav.back })).toHaveLength(2);
+});
+
+test.each([['un resumen', '/configuracion/medio/visa/resumen/no-esta'], ['una tarjeta', '/configuracion/medio/visa/tarjeta/no-esta']])('%s que ya no está lo dice y deja volver', async (_name, url) => {
+  await renderScreen(Medios, { 'configuracion/medio/[id]/resumen/[statementId]': Resumen, 'configuracion/medio/[id]/tarjeta/[cardId]': Tarjeta }, url);
+  expect(await screen.findByText(es.members.unavailable)).toBeTruthy();
+  expect(screen.getAllByRole('button', { name: es.nav.back })).toHaveLength(2);
 });
 
 test('si alguien lo cambió, guardar avisa, muestra las fechas nuevas y la próxima vez manda la versión nueva', async () => {

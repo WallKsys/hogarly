@@ -9,6 +9,7 @@ import { Button, Chips, ErrorText, Field, Help, LinkButton } from '@/ui/controls
 import { useOpenedVersion } from '@/ui/useOpenedVersion';
 import { useSave } from '@/ui/useSave';
 import { InfoButton } from '@/ui/InfoButton';
+import { Gone } from '@/ui/Gone';
 
 const NEW = 'nueva';
 
@@ -72,7 +73,7 @@ export default function CardScreen() {
     <MethodPage title={cardId === NEW ? es.methods.newCard : es.methods.card}>
       {({ method, members }) => {
         const card = method.cards.find((c) => c.id === cardId) ?? null;
-        if (!card && cardId !== NEW) return <Help>{es.members.unavailable}</Help>;
+        if (!card && cardId !== NEW) return <Gone>{es.members.unavailable}</Gone>;
         const people = members.filter((m) => m.kind === 'person');
         return (
           <>

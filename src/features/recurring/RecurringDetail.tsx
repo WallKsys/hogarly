@@ -14,6 +14,7 @@ import { errorText } from '@/lib/api';
 import { BigFigure, Button, ErrorText, Help, InfoRow, LinkButton } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
+import { Gone } from '@/ui/Gone';
 
 /** Un fijo: sus datos, y editarlo o borrarlo si quien mira puede. */
 export function RecurringDetail({ id, onDone }: { id: string; onDone: () => void }) {
@@ -27,7 +28,7 @@ export function RecurringDetail({ id, onDone }: { id: string; onDone: () => void
 
   if (!recurring.data || !info.data || !members.data) return <QueryStatus query={[recurring, info, members].find((q) => !q.data) ?? recurring} />;
   // Recién borrado ya no viene: mientras se vuelve, no se avisa que no existe.
-  if (!fijo) return remove.isIdle || remove.isError ? <Help>{es.recurring.gone}</Help> : null;
+  if (!fijo) return remove.isIdle || remove.isError ? <Gone>{es.recurring.gone}</Gone> : null;
   if (mode === 'edit') return <RecurringForm recurring={fijo} onDone={() => setMode('view')} />;
 
   const author = members.data.members.find((m) => m.id === fijo.createdById);

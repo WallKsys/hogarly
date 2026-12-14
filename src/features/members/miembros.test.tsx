@@ -239,3 +239,9 @@ test('si el cambio propio llega antes que la respuesta del guardado, no se avisa
   await act(async () => { await jest.advanceTimersByTimeAsync(100); });
   expect(screen.queryByText(es.errors.stale)).toBeNull();
 });
+
+test('un miembro que ya no está lo dice y deja volver', async () => {
+  await openMember('no-esta');
+  expect(await screen.findByText(es.members.unavailable)).toBeTruthy();
+  expect(screen.getAllByRole('button', { name: es.nav.back })).toHaveLength(2);
+});

@@ -16,6 +16,7 @@ import { errorText } from '@/lib/api';
 import { Button, ErrorText, Help, InfoRow, LinkButton, Segmented, YES_NO } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
+import { Gone } from '@/ui/Gone';
 
 /** Confirmar la ocurrencia de un fijo: con la estimación o con otro monto, y si cambia la estimación futura. */
 export function ConfirmOccurrence({ occurrenceId, onDone }: { occurrenceId: string; onDone: () => void }) {
@@ -49,7 +50,7 @@ export function ConfirmOccurrence({ occurrenceId, onDone }: { occurrenceId: stri
   if (result) return <Saved countsIn={result.countsIn} onDone={onDone} />;
   const found = occurrence.data;
   const fijo = found ? recurring.data.find((r) => r.id === found.recurringId) : undefined;
-  if (!found || !fijo) return <Help>{es.recurring.gone}</Help>;
+  if (!found || !fijo) return <Gone>{es.recurring.gone}</Gone>;
   if (found.status !== 'pending') return <Help>{es.errors.reasons.occurrence_done}</Help>;
 
   const author = members.data.members.find((m) => m.id === fijo.createdById);

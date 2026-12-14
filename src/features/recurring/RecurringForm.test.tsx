@@ -303,5 +303,6 @@ describe('el detalle: editar y borrar', () => {
     jest.mocked(fetchRecurring).mockResolvedValue([]);
     await open();
     expect(await screen.findByText(es.recurring.gone)).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: es.nav.back })).toHaveLength(2);
   });
 });
