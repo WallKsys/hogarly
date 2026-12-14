@@ -7,7 +7,7 @@ import { renderRouter } from 'expo-router/testing-library';
 import NotFound from '../../../app/+not-found';
 import { es } from '@/i18n/es';
 import { resetReports, setErrorSender } from '@/lib/errorReport';
-import { Crashed, guardScreen } from '@/ui/Crashed';
+import { Crashed, guardScreen, guardScreenIn } from '@/ui/Crashed';
 
 const layout = () => <Stack screenOptions={{ headerShown: false }} />;
 const guarded = () => <Stack screenOptions={{ headerShown: false }} screenLayout={guardScreen} />;
@@ -43,10 +43,21 @@ test('si falla algo fuera de las pantallas, queda la red de la raíz', async () 
   expect(send).toHaveBeenCalledWith(expect.objectContaining({ message: 'rota', screen: 'raiz' }));
 });
 
-test('los navegadores de la app protegen cada pantalla', () => {
-  for (const file of ['app/_layout.tsx', 'app/(tabs)/_layout.tsx', 'app/(onboarding)/_layout.tsx', 'app/configuracion/_layout.tsx']) {
-    expect(readFileSync(join(__dirname, '../../..', file), 'utf8')).toContain('screenLayout={guardScreen}');
-  }
+test('en un navegador de adentro se informa con su carpeta: hay varias pantallas "index"', async () => {
+  const settings = () => <Stack screenOptions={{ headerShown: false }} screenLayout={guardScreenIn('configuracion')} />;
+  await renderRouter({ _layout: guarded, index: () => null, 'configuracion/_layout': settings, 'configuracion/index': broken });
+  await act(async () => router.push('/configuracion' as never));
+  expect(send).toHaveBeenCalledWith(expect.objectContaining({ screen: 'configuracion/index' }));
+});
+
+test('los navegadores de la app protegen cada pantalla, y dicen de qué carpeta es', () => {
+  const layouts = {
+    'app/_layout.tsx': 'screenLayout={guardScreen}',
+    'app/(tabs)/_layout.tsx': "screenLayout={guardScreenIn('(tabs)')}",
+    'app/(onboarding)/_layout.tsx': "screenLayout={guardScreenIn('(onboarding)')}",
+    'app/configuracion/_layout.tsx': "screenLayout={guardScreenIn('configuracion')}",
+  };
+  for (const [file, guard] of Object.entries(layouts)) expect(readFileSync(join(__dirname, '../../..', file), 'utf8')).toContain(guard);
 });
 
 test('una dirección desconocida ofrece ir a Inicio', async () => {

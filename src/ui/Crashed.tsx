@@ -38,5 +38,12 @@ class Guard extends Component<{ screen: string; children: ReactElement }, { fail
   }
 }
 
+type ScreenLayout = { children: ReactElement; route: { name: string } };
+
 /** `screenLayout` de cada navegador. La raíz además usa `Crashed` como `ErrorBoundary`, para lo que no es pantalla. */
-export const guardScreen = ({ children, route }: { children: ReactElement; route: { name: string } }) => <Guard screen={route.name}>{children}</Guard>;
+export const guardScreen = ({ children, route }: ScreenLayout) => <Guard screen={route.name}>{children}</Guard>;
+
+/** Para un navegador de adentro: su carpeta va delante del nombre, que solo vale dentro de él. */
+export const guardScreenIn = (folder: string) => ({ children, route }: ScreenLayout) => (
+  <Guard screen={`${folder}/${route.name}`}>{children}</Guard>
+);
