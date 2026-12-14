@@ -18,7 +18,7 @@ import SettingsLayout from '../../../app/configuracion/_layout';
 import Settings from '../../../app/configuracion/index';
 import Medios from '../../../app/configuracion/medios';
 import NuevoMedio from '../../../app/configuracion/medio/nuevo';
-import { signOut } from '@/features/auth/api';
+import { signInWithGoogle, signOut } from '@/features/auth/api';
 import { useSession } from '@/features/auth/SessionProvider';
 import { createHousehold, fetchMyHouseholdId } from '@/features/household/api';
 import { fetchHouseholdInfo, type HouseholdInfo } from '@/features/expenses/api';
@@ -491,4 +491,12 @@ test('la casilla de Cargar es más ancha que las otras, para que la pastilla no 
 
 test('la app entera tiene pantalla de falla', () => {
   expect(ErrorBoundary).toBe(Crashed);
+});
+
+test('con la sesión vencida lo dice y deja volver a entrar', async () => {
+  session.mockReturnValue({ status: 'expired', userId: null, retry: jest.fn() });
+  await open();
+  expect(screen.getByText(es.problem.expiredTitle)).toBeTruthy();
+  await act(async () => fireEvent.press(screen.getByRole('button', { name: es.problem.signInAgain })));
+  expect(signInWithGoogle).toHaveBeenCalledTimes(1);
 });

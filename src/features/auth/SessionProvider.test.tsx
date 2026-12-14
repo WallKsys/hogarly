@@ -4,6 +4,7 @@ import { act, render, screen } from '@testing-library/react-native';
 import { AuthRetryableFetchError } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import { SessionProvider, useSession } from '@/features/auth/SessionProvider';
+import { doneSigningOut, startSigningOut } from '@/lib/intent';
 
 jest.mock('@/lib/supabase', () => ({
   supabase: {
@@ -29,13 +30,17 @@ async function open() {
   return auth.onAuthStateChange.mock.calls[0]?.[0] as (event: string, current: unknown) => void;
 }
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  doneSigningOut();
+});
 
 test('pasa de cargando a conectado y a desconectado', async () => {
   const emit = await open();
   expect(screen.getByText('loading/null')).toBeTruthy();
   await act(async () => emit('INITIAL_SESSION', { user: { id: 'u1' } }));
   expect(screen.getByText('signed-in/u1')).toBeTruthy();
+  startSigningOut();
   await act(async () => emit('SIGNED_OUT', null));
   expect(screen.getByText('signed-out/null')).toBeTruthy();
   await screen.unmount();
@@ -84,7 +89,35 @@ describe('abrir sin señal con la sesión guardada', () => {
   test('un cierre de sesión de verdad no usa lo guardado', async () => {
     await AsyncStorage.setItem(STORED_KEY, JSON.stringify({ user: { id: 'u1' } }));
     const emit = await open();
+    startSigningOut();
     await act(async () => emit('SIGNED_OUT', null));
     expect(screen.getByText('signed-out/null')).toBeTruthy();
+  });
+});
+
+describe('la sesión venció', () => {
+  test('Supabase la cierra sin que nadie lo pida: se sabe, y volver a entrar la recupera', async () => {
+    const emit = await open();
+    await act(async () => emit('INITIAL_SESSION', { user: { id: 'u1' } }));
+    await act(async () => emit('SIGNED_OUT', null));
+    expect(screen.getByText('expired/null')).toBeTruthy();
+    await act(async () => emit('SIGNED_IN', { user: { id: 'u1' } }));
+    expect(screen.getByText('signed-in/u1')).toBeTruthy();
+  });
+
+  test('al abrir, con una sesión guardada que ya no sirve', async () => {
+    await AsyncStorage.setItem(STORED_KEY, JSON.stringify({ user: { id: 'u1' } }));
+    auth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+    const emit = await open();
+    await act(async () => emit('SIGNED_OUT', null));
+    await act(async () => emit('INITIAL_SESSION', null));
+    expect(await screen.findByText('expired/null')).toBeTruthy();
+  });
+
+  test('si al abrir renovarla falla por otra cosa que la señal', async () => {
+    auth.getSession.mockResolvedValue({ data: { session: null }, error: new Error('token revocado') } as never);
+    const emit = await open();
+    await act(async () => emit('INITIAL_SESSION', null));
+    expect(await screen.findByText('expired/null')).toBeTruthy();
   });
 });

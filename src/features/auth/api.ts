@@ -1,5 +1,6 @@
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { AuthError } from '@supabase/supabase-js';
+import { doneSigningOut, startSigningOut } from '@/lib/intent';
 import { supabase } from '@/lib/supabase';
 
 export type SignInResult = 'signed-in' | 'cancelled';
@@ -31,7 +32,11 @@ export async function signInWithGoogle(): Promise<SignInResult> {
 /** Cierra este celular, no los demás de la misma persona. */
 export async function signOut(): Promise<void> {
   // Si Google falla, igual se sale: solo implica que no vuelve a preguntar qué cuenta usar.
+  startSigningOut();
   await GoogleSignin.signOut().catch(() => null);
   const { error } = await supabase.auth.signOut({ scope: 'local' });
-  if (error) throw error;
+  if (error) {
+    doneSigningOut(); // sigue adentro: si después vence, tiene que avisar
+    throw error;
+  }
 }

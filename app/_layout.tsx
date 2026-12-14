@@ -4,6 +4,8 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
+import { checkSessionIfRejected } from '@/features/auth/checkSession';
+import { SessionExpired } from '@/features/auth/SessionExpired';
 import { SignOutButton } from '@/features/auth/SignOutButton';
 import { SessionProvider, useSession } from '@/features/auth/SessionProvider';
 import { nextRoute, type Invitations } from '@/features/household/nextRoute';
@@ -82,7 +84,8 @@ function Routes() {
 
   // Lo leído por una persona no queda en memoria para la siguiente.
   useEffect(() => {
-    if (session.status === 'signed-out') {
+    // La cola sin enviar no se toca: solo la borra cerrar sesión a propósito.
+    if (session.status === 'signed-out' || session.status === 'expired') {
       queryClient.clear();
       void clearCache();
     }
@@ -102,6 +105,7 @@ function Routes() {
   const retry = <Retry onRetry={session.status === 'signed-in' ? retryMissing : session.retry} />;
   if (route === 'splash') return <Splash slow={retry} />;
   if (route === 'retry') return retry;
+  if (route === 'expired') return <SessionExpired />;
   if (route === 'invited') {
     return <Invited userId={session.userId} invitations={invitations.data ?? []} onCreateMine={() => setCreateMine(true)} />;
   }
@@ -135,11 +139,15 @@ function Themed({ children }: { children: ReactNode }) {
 }
 
 function newQueryClient(): QueryClient {
+  const failed = (error: unknown) => {
+    rereadIfNoHousehold(client, error);
+    checkSessionIfRejected(error);
+  };
   const client: QueryClient = new QueryClient({
     // La lectura guardada en el celular vive 7 días: en memoria tiene que aguantar lo mismo.
     defaultOptions: { queries: { retry: false, gcTime: CACHE_MAX_AGE } },
-    queryCache: new QueryCache({ onError: (error) => rereadIfNoHousehold(client, error) }),
-    mutationCache: new MutationCache({ onError: (error) => rereadIfNoHousehold(client, error) }),
+    queryCache: new QueryCache({ onError: failed }),
+    mutationCache: new MutationCache({ onError: failed }),
   });
   return client;
 }
