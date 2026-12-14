@@ -1,6 +1,6 @@
 export const es = {
   appName: 'Hogarly',
-  theme: { title: 'Tema', system: 'Como el celular', light: 'Claro', dark: 'Oscuro' },
+  theme: { useLight: 'Usar modo claro', useDark: 'Usar modo oscuro' },
   pagination: {
     page: (page: number, total: number) => `Página ${page} de ${total}`,
     previous: 'Página anterior',

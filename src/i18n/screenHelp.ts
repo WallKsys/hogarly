@@ -128,7 +128,7 @@ export const screenHelp: Record<ScreenId, ScreenHelpEntry> = {
   ),
   configuracion: entry(es.settings.title, 'Tus datos y cómo funciona el hogar.',
     item('Mi perfil', 'Tu nombre, quién ve tus gastos personales, los avisos y borrar tu cuenta.'),
-    item('Tema', 'Claro, oscuro o como esté el celular.'),
+    item('Sol o luna', 'Arriba: cambia entre modo claro y oscuro en este celular.'),
     item(es.leave.title, 'Deja este hogar. Con saldos o pagos pendientes puede que no se pueda, o que se salga con un aviso.'),
     item('Miembros', 'Quiénes son parte del hogar.'),
     item('Reparto, Invitaciones, Período y Tope', 'Cómo se divide lo común, a quién invitar, cuándo empieza el período y cuánto se quiere gastar.', 'admin'),
