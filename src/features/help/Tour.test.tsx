@@ -60,3 +60,15 @@ test('si no se puede leer, se da por vista: mejor no mostrarla que mostrarla sie
   jest.spyOn(AsyncStorage, 'getItem').mockRejectedValueOnce(new Error('disco'));
   await expect(wasTourSeen('u1')).resolves.toBe(true);
 });
+
+const textOf = (id: string) => tour.find((c) => c.id === id)!.paragraphs.join(' ');
+
+test('lo de las deudas va en la tarjeta de saldos, que sin saldos no sale', () => {
+  expect(textOf('alcance')).not.toContain('debe');
+  expect(textOf('saldos')).toContain('te lo debe');
+});
+
+test('confirmar un fijo no se ofrece a cualquiera', () => {
+  expect(textOf('fijos')).toContain('quien lo cargó');
+  expect(textOf('fijos')).toContain('quien administra');
+});

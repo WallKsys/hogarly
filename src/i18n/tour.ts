@@ -50,7 +50,7 @@ export const tour: readonly TourCard[] = [
     title: 'A quién le toca',
     paragraphs: [
       'Común es del hogar y se divide con el reparto. Algunas personas, solo entre las que elijas. Personal, de una sola.',
-      'Quién paga y a quién le toca son cosas distintas: si pagás algo de otra persona, te lo debe.',
+      'Quién paga y a quién le toca son cosas distintas: podés cargar algo que pagaste vos y le toca a otra persona.',
     ],
   },
   {
@@ -58,7 +58,7 @@ export const tour: readonly TourCard[] = [
     title: 'Gasto o fijo',
     paragraphs: [
       'Un gasto es algo que ya pagaste. Un fijo es algo que se repite, como el alquiler o internet: se crea con el +, eligiendo Fijo.',
-      'En cada período, en Gastos → Fijos, lo confirmás con el monto real o lo salteás.',
+      'En cada período, en Gastos → Fijos, quien lo cargó lo confirma con el monto real o lo saltea. Si es común, quien administra también puede.',
     ],
   },
   {
@@ -74,7 +74,7 @@ export const tour: readonly TourCard[] = [
     title: 'Saldos y pagos',
     only: 'settlement',
     paragraphs: [
-      'En Saldos ves quién le debe a quién, sumando todos los períodos.',
+      'Si pagás algo que le toca a otra persona, te lo debe. En Saldos ves quién le debe a quién, sumando todos los períodos.',
       'Para saldar, tocá a la persona y registrá el pago. La deuda baja cuando quien cobra lo confirma.',
     ],
   },

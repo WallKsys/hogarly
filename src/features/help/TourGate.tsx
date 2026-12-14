@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { useSession } from '@/features/auth/SessionProvider';
 import { Tour } from '@/features/help/Tour';
 import { markTourSeen, wasTourSeen } from '@/features/help/tourSeen';
@@ -19,18 +20,26 @@ function useWho(enabled: boolean) {
   return { userId, known: me !== undefined, isAdmin, settlement };
 }
 
-/** La primera vez que se llega a Inicio: espera a saber quién mira antes de abrirse. */
+/**
+ * La primera vez que se llega a Inicio: espera a saber quién mira antes de abrirse. La hoja se dibuja
+ * encima de cualquier pantalla, así que solo se abre estando en Inicio.
+ */
 export function TourGate() {
   const [seen, setSeen] = useState<boolean>();
+  const [open, setOpen] = useState(false);
   const { userId, known, isAdmin, settlement } = useWho(seen === false);
-  useEffect(() => {
-    if (userId) void wasTourSeen(userId).then(setSeen);
-  }, [userId]);
-  if (seen !== false || !userId || !known || settlement.data === undefined) return null;
+  // Se relee en cada vuelta: pudo verse desde Ayuda.
+  useFocusEffect(useCallback(() => {
+    let here = true;
+    if (userId) void wasTourSeen(userId).then((value) => here && setSeen(value));
+    return () => { here = false; setSeen(undefined); };
+  }, [userId]));
+  if (!open && seen === false && known && settlement.data !== undefined) setOpen(true);
+  if (!open || !userId || settlement.data === undefined) return null;
   return (
     <Tour
       cards={cardsFor({ admin: isAdmin, settlement: settlement.data })}
-      onClose={() => { setSeen(true); void markTourSeen(userId); }}
+      onClose={() => { setOpen(false); setSeen(true); void markTourSeen(userId); }}
     />
   );
 }
@@ -39,13 +48,13 @@ export function TourGate() {
 export function TourRow() {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
-  const { known, isAdmin, settlement } = useWho(open);
+  const { userId, known, isAdmin, settlement } = useWho(open);
   // Si los saldos no se pueden leer, a pedido se muestra igual, sin esa tarjeta.
   const ready = open && known && (settlement.data !== undefined || settlement.isError);
   return (
     <>
       <Row label={es.tour.again} leading={<Circle><Icon name="map-outline" color={colors.accent} /></Circle>} onPress={() => setOpen(true)} />
-      {ready && <Tour cards={cardsFor({ admin: isAdmin, settlement: settlement.data === true })} onClose={() => setOpen(false)} />}
+      {ready && <Tour cards={cardsFor({ admin: isAdmin, settlement: settlement.data === true })} onClose={() => { setOpen(false); if (userId) void markTourSeen(userId); }} />}
     </>
   );
 }

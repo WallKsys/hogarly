@@ -1,4 +1,5 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import { useSession } from '@/features/auth/SessionProvider';
 import { TourGate, TourRow } from '@/features/help/TourGate';
 import { markTourSeen, wasTourSeen } from '@/features/help/tourSeen';
@@ -99,4 +100,31 @@ test('si no se pueden leer los saldos, a pedido se muestra igual, sin esa tarjet
   await press(es.tour.again);
   await settle();
   expect(await walk()).not.toContain(title('saldos'));
+});
+
+test('si los datos llegan cuando ya no se está en Inicio, espera a volver', async () => {
+  let answer: (value: boolean) => void = () => {};
+  jest.mocked(fetchSettlement).mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+  await renderScreen(() => <TourGate />, { otra: () => null });
+  await settle();
+  await act(async () => router.push('/otra'));
+  await act(async () => answer(true));
+  await settle();
+  // En el celular la hoja se dibuja encima de cualquier pantalla: se mira también lo tapado.
+  expect(screen.queryByRole('header', { name: title('hogar'), includeHiddenElements: true })).toBeNull();
+  await act(async () => router.back());
+  await settle();
+  expect(shown()).toBe(true);
+});
+
+test('vista a pedido también cuenta: al volver a Inicio no se abre sola', async () => {
+  jest.mocked(fetchSettlement).mockRejectedValue(new Error('sin señal'));
+  await renderScreen(() => <TourGate />, { ayuda: () => <TourRow /> });
+  await settle();
+  await act(async () => router.push('/ayuda'));
+  await settle();
+  await press(es.tour.again);
+  await settle();
+  await press(es.nav.close);
+  await expect(wasTourSeen('u1')).resolves.toBe(true);
 });
