@@ -6,7 +6,8 @@ import type { contract } from '@/contract/index.ts';
 import { addDays, sameRule, type DateRule } from '@/domain/dateRule.ts';
 import { DomainError } from '@/domain/errors.ts';
 import { splitByWeights } from '@/domain/expenseSplit.ts';
-import { canEditExpense } from '@/domain/permissions.ts';
+import { canEditRecord } from '@/domain/permissions.ts';
+import { payerFor } from '@/domain/purchase.ts';
 import type { Cycle } from '@/domain/cycles.ts';
 import { occurrenceDate, periodsDue } from '@/domain/recurring.ts';
 import { fromWeight } from '@/domain/split.ts';
@@ -40,9 +41,7 @@ export async function saveRecurring(ctx: Ctx, input: In<'saveRecurring'>): Promi
   const all = await householdMembers(tx, householdId);
   if (input.version !== undefined) {
     if (!existing) throw new DomainError('not_found');
-    const caller = all.find((m) => m.id === memberId)!;
-    const author = all.find((m) => m.id === existing.createdBy);
-    if (!author || !canEditExpense(caller, author, existing.scope)) throw new DomainError('no_permission');
+    if (!canEditRecord(all, memberId, existing.createdBy, existing.scope)) throw new DomainError('no_permission');
     if (existing.version !== input.version) throw new DomainError('stale');
   }
 
@@ -65,9 +64,7 @@ export async function saveRecurring(ctx: Ctx, input: In<'saveRecurring'>): Promi
     if (!card) throw new DomainError('not_found');
     if (card.archived) throw rule('archived');
   }
-  if (method.payerId !== null && input.paidById !== undefined && input.paidById !== method.payerId) throw rule('payer_invalid');
-  const paidById = method.payerId ?? input.paidById ?? memberId;
-  if (!all.some((m) => m.id === paidById && m.active)) throw rule('payer_invalid');
+  const paidById = payerFor({ methodPayerId: method.payerId, chosenId: input.paidById, callerId: memberId, members: all });
 
   // Lo común sigue la regla vigente del hogar al confirmar; "algunas personas" y "personal" guardan la suya.
   const plan = await planSplit(tx, householdId, input.split);
@@ -202,9 +199,7 @@ export async function confirmOne(
 
 async function mustEditRecurring(tx: Tx, householdId: string, memberId: string, occurrence: OccurrenceRow): Promise<void> {
   const all = await householdMembers(tx, householdId);
-  const caller = all.find((m) => m.id === memberId)!;
-  const author = all.find((m) => m.id === occurrence.createdBy);
-  if (!author || !canEditExpense(caller, author, occurrence.scope)) throw new DomainError('no_permission');
+  if (!canEditRecord(all, memberId, occurrence.createdBy, occurrence.scope)) throw new DomainError('no_permission');
 }
 
 export function confirmOccurrence(ctx: Ctx, input: In<'confirmOccurrence'>): Promise<Out<'confirmOccurrence'>> {

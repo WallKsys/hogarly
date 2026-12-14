@@ -60,6 +60,13 @@ export function canEditExpense(me: Member, createdBy: Member, scope: Scope): boo
   return me.id === createdBy.id || (me.role === 'admin' && (scope === 'common' || createdBy.userId === null));
 }
 
+/** `canEditExpense` a partir de los miembros del hogar. Sin el autor entre ellos, no. */
+export function canEditRecord(members: Member[], callerId: string, createdById: string, scope: Scope): boolean {
+  const caller = members.find((m) => m.id === callerId)!;
+  const author = members.find((m) => m.id === createdById);
+  return author !== undefined && canEditExpense(caller, author, scope);
+}
+
 export type ExitBalancePolicy = 'clear' | 'needs_warning' | 'blocked';
 
 /**

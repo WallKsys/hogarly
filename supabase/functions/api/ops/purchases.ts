@@ -7,8 +7,8 @@ import type { contract } from '@/contract/index.ts';
 import type { LocalDate } from '@/domain/dateRule.ts';
 import { DomainError } from '@/domain/errors.ts';
 import { splitByWeights, splitMoney, visibilityFor, type Part, type Scope } from '@/domain/expenseSplit.ts';
-import { amountFits, installmentAmounts, installmentNumbers, installmentSeq } from '@/domain/purchase.ts';
-import { canEditExpense } from '@/domain/permissions.ts';
+import { amountFits, installmentAmounts, installmentNumbers, installmentSeq, payerFor } from '@/domain/purchase.ts';
+import { canEditRecord } from '@/domain/permissions.ts';
 import { fromWeight, type SplitBasis } from '@/domain/split.ts';
 import type { AnyDateRule } from '@/domain/dateRule.ts';
 import type { Ctx } from '../db.ts';
@@ -144,9 +144,7 @@ export async function createPurchase(ctx: Ctx, input: In<'createPurchase'>): Pro
   if (!amountFits(input.amount, count)) throw rule('amount_too_small');
 
   const all = await householdMembers(tx, householdId);
-  if (method.payerId !== null && input.paidById !== undefined && input.paidById !== method.payerId) throw rule('payer_invalid');
-  const paidById = method.payerId ?? input.paidById ?? memberId;
-  if (!all.some((m) => m.id === paidById && m.active)) throw rule('payer_invalid');
+  const paidById = payerFor({ methodPayerId: method.payerId, chosenId: input.paidById, callerId: memberId, members: all });
 
   const plan = await planSplit(tx, householdId, input.split);
   const numbers = installmentNumbers(count, first);
@@ -206,9 +204,7 @@ export async function createRefund(ctx: Ctx, input: In<'createRefund'>): Promise
     if (card.archived) throw rule('archived');
   }
   const all = await householdMembers(tx, householdId);
-  if (method.payerId !== null && input.paidById !== undefined && input.paidById !== method.payerId) throw rule('payer_invalid');
-  const paidById = method.payerId ?? input.paidById ?? memberId;
-  if (!all.some((m) => m.id === paidById && m.active)) throw rule('payer_invalid');
+  const paidById = payerFor({ methodPayerId: method.payerId, chosenId: input.paidById, callerId: memberId, members: all });
 
   let categoryId: string;
   let scope: Scope;
@@ -291,11 +287,7 @@ const reached = (installments: Installment[], scope: 'this' | 'following' | 'all
 
 /** Quien llama puede editar cada cuota (src/domain/permissions.ts). */
 function mustEdit(all: Row[], callerId: string, installments: Installment[]): void {
-  const caller = all.find((m) => m.id === callerId)!;
-  for (const i of installments) {
-    const author = all.find((m) => m.id === i.createdBy);
-    if (!author || !canEditExpense(caller, author, i.scope)) throw new DomainError('no_permission');
-  }
+  if (installments.some((i) => !canEditRecord(all, callerId, i.createdBy, i.scope))) throw new DomainError('no_permission');
 }
 
 const versionOf = async (tx: Tx, purchaseId: string): Promise<number> =>
@@ -391,11 +383,7 @@ export async function deletePurchase(ctx: Ctx, input: In<'deletePurchase'>): Pro
     const refunds = await tx<{ id: string; scope: Scope; createdBy: string }[]>`
       select id, scope::text as scope, created_by_member_id as "createdBy" from public.transactions
        where refund_of_purchase_id = ${input.purchaseId} and deleted_at is null`;
-    const caller_ = members.find((m) => m.id === caller.memberId)!;
-    const mine = refunds.filter((r) => {
-      const author = members.find((m) => m.id === r.createdBy);
-      return author !== undefined && canEditExpense(caller_, author, r.scope);
-    });
+    const mine = refunds.filter((r) => canEditRecord(members, caller.memberId, r.createdBy, r.scope));
     if (mine.length > 0) {
       await tx`update public.transactions set deleted_by_member_id = ${caller.memberId}, deleted_at = ${now}
                 where id = any(${mine.map((r) => r.id)}::uuid[])`;

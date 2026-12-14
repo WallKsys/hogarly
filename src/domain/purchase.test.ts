@@ -1,4 +1,4 @@
-import { amountFits, formatAmount, installmentAmounts, installmentNumbers, installmentSeq, parseAmount } from '@/domain/purchase';
+import { amountFits, formatAmount, installmentAmounts, installmentNumbers, installmentSeq, parseAmount, payerFor } from '@/domain/purchase';
 
 test.each([
   ['1.250,50', 2, 125050], ['1250.5', 2, 125050], ['1250,5', 2, 125050], ['1250', 2, 125000], ['1 250,50', 2, 125050],
@@ -51,5 +51,25 @@ describe('amountFits', () => {
   });
   test('lo que vale cada cuota siempre alcanza', () => {
     expect(amountFits({ kind: 'perInstallment', minor: 1 }, 12)).toBe(true);
+  });
+});
+
+describe('payerFor', () => {
+  const members = [{ id: 'ana', active: true }, { id: 'beto', active: true }, { id: 'caro', active: true }, { id: 'dora', active: false }];
+  const pay = (methodPayerId: string | null, chosenId?: string) => payerFor({ methodPayerId, chosenId, callerId: 'beto', members });
+  const invalid = expect.objectContaining({ key: 'rule', data: { reason: 'payer_invalid' } });
+
+  test('el medio con pagador manda: sin elegir o eligiendo el mismo', () => {
+    expect(pay('ana')).toBe('ana');
+    expect(pay('ana', 'ana')).toBe('ana');
+    expect(() => pay('ana', 'beto')).toThrow(invalid);
+  });
+  test('en efectivo, el elegido o quien carga', () => {
+    expect(pay(null, 'caro')).toBe('caro');
+    expect(pay(null)).toBe('beto');
+  });
+  test('quien salió o no es del hogar no puede pagar', () => {
+    expect(() => pay('dora')).toThrow(invalid);
+    expect(() => pay(null, 'otro')).toThrow(invalid);
   });
 });

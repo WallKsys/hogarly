@@ -107,6 +107,13 @@ describe('createPurchase: lo básico', () => {
     });
   });
 
+  test('con pagador y reparto inválidos a la vez, avisa el del pagador', async () => {
+    await as(BETO, async (ctx) => {
+      const split = { scope: 'personal', memberId: '00000000-0000-4000-8000-000000000000' } as const;
+      expect(await failure(create(ctx, { methodId: VISA, paidById: CARO_M, split }))).toEqual(rule('payer_invalid'));
+    });
+  });
+
   test('el fondo común puede pagar', async () => {
     const [row] = await as(ANA, async (ctx) => rows(ctx.tx, (await create(ctx, { paidById: FONDO_M })).purchaseId));
     expect(row!.paid_by).toBe(FONDO_M);
