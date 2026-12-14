@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import Carga from '../../../app/carga/index';
 import type { Member } from '@/domain/permissions';
 import { useSession } from '@/features/auth/SessionProvider';
@@ -10,6 +11,7 @@ import { fetchCategories, saveCategory } from '@/features/household/categories';
 import { fetchMembers } from '@/features/members/api';
 import { fetchMethods, type Method } from '@/features/payment-methods/api';
 import { es } from '@/i18n/es';
+import { formatDate } from '@/i18n/format';
 import { ApiError } from '@/lib/api';
 import { openRow, pick, pickDay } from '@/test/form';
 import { readInScreenHelp } from '@/test/info';
@@ -108,6 +110,16 @@ test('con un medio con cuotas se ven los montos de cada una (33,33 + 33,33 + 33,
   expect(sent()).toMatchObject({ methodId: 'visa', amount: { kind: 'total', minor: 10000 }, installments: { count: 3, first: 1 } });
 });
 
+test('si se empieza por una cuota del medio, la fila lo dice', async () => {
+  await renderScreen(Carga);
+  await pick(es.expenses.paidWith, 'Visa');
+  await type(es.expenses.amount, '100');
+  await openRow(es.expenses.installments);
+  await type(es.expenses.installments, '6');
+  await type(es.expenses.firstInstallment, '3');
+  expect(await screen.findByRole('button', { name: `${es.expenses.installments}: ${es.expenses.installmentsFrom(6, 3)}` })).toBeTruthy();
+});
+
 test('un total que no alcanza para un centavo por cuota no deja guardar', async () => {
   await renderScreen(Carga);
   await pick(es.expenses.paidWith, 'Visa');
@@ -170,11 +182,38 @@ test('una fecha de un período anterior avisa antes de guardar', async () => {
   expect(await screen.findByText(es.expenses.pastPeriod)).toBeTruthy();
 });
 
-test('al guardar dice en qué período cuenta', async () => {
+test('al guardar vuelve solo, con un aviso que se va', async () => {
   await renderScreen(Carga);
   await type(es.expenses.amount, '10');
   await save();
-  expect(await screen.findByText(es.expenses.countsIn('25 nov 2026', '24 dic 2026'))).toBeTruthy();
+  expect(await screen.findByText(es.expenses.saved)).toBeTruthy();
+  expect(screen).toHavePathname('/');
+  expect(screen.queryByRole('button', { name: es.expenses.done })).toBeNull();
+  await act(async () => { await jest.advanceTimersByTimeAsync(5000); });
+  expect(screen.queryByText(es.expenses.saved)).toBeNull();
+});
+
+test('si se sale mientras guarda, avisa igual y no retrocede otra pantalla más', async () => {
+  let answer: () => void = () => {};
+  jest.mocked(createPurchase).mockReturnValue(new Promise((resolve) => {
+    answer = () => resolve({ purchaseId: 'p', version: 1, countsIn: { startsOn: '2026-11-25', endsOn: '2026-12-24' } });
+  }));
+  await renderScreen(() => null, { carga: Carga });
+  await act(async () => router.push('/carga'));
+  await type(es.expenses.amount, '10');
+  await save();
+  await press(es.nav.back);
+  await act(async () => answer());
+  expect(await screen.findByText(es.expenses.saved)).toBeTruthy();
+  expect(screen).toHavePathname('/pantalla');
+});
+
+test('si cuenta en otro período, el aviso lo dice', async () => {
+  jest.mocked(createPurchase).mockResolvedValue({ purchaseId: 'p', version: 1, countsIn: { startsOn: '2026-12-25', endsOn: '2027-01-24' } });
+  await renderScreen(Carga);
+  await type(es.expenses.amount, '10');
+  await save();
+  expect(await screen.findByText(es.expenses.savedIn(formatDate('2026-12-25'), formatDate('2027-01-24')))).toBeTruthy();
 });
 
 test('al reintentar tras un error se manda el mismo id', async () => {
@@ -507,11 +546,13 @@ describe('reintegro', () => {
     expect(jest.mocked(createRefund).mock.calls[1]![0].id).toBe(jest.mocked(createRefund).mock.calls[0]![0].id);
   });
 
-  test('al guardar dice en qué período cuenta', async () => {
+  test('al guardar vuelve con el aviso, y dice el período si es otro', async () => {
+    jest.mocked(createRefund).mockResolvedValue({ purchaseId: 'r', version: 1, countsIn: { startsOn: '2026-12-25', endsOn: '2027-01-24' } });
     await asRefund();
     await type(es.expenses.amount, '10');
     await save();
-    expect(await screen.findByText(es.expenses.countsIn('25 nov 2026', '24 dic 2026'))).toBeTruthy();
+    expect(await screen.findByText(es.expenses.savedIn(formatDate('2026-12-25'), formatDate('2027-01-24')))).toBeTruthy();
+    expect(screen).toHavePathname('/');
   });
 });
 

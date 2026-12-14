@@ -72,3 +72,19 @@ test('confirmar un fijo no se ofrece a cualquiera', () => {
   expect(textOf('fijos')).toContain('quien lo cargó');
   expect(textOf('fijos')).toContain('quien administra');
 });
+
+test('se puede volver a la tarjeta anterior, y cada una se lee desde arriba', async () => {
+  const cards = tour.slice(0, 3);
+  await renderScreen(() => <Tour cards={cards} onClose={() => {}} />);
+  expect(screen.queryByRole('button', { name: es.tour.back })).toBeNull();
+  const first = screen.getByTestId('hoja-cuerpo');
+  await press(es.tour.next);
+  // Otra lista que se desplaza: no arrastra la posición de la anterior.
+  expect(screen.getByTestId('hoja-cuerpo')).not.toBe(first);
+  await press(es.tour.back);
+  expect(screen.getByRole('header', { name: cards[0]!.title })).toBeTruthy();
+});
+
+test('dice dónde está Configuración', () => {
+  expect(textOf('hogar')).toContain('engranaje');
+});

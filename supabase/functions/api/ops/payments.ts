@@ -28,7 +28,7 @@ export async function registerPayment(ctx: Ctx, input: In<'registerPayment'>): P
   // Dos envíos a la vez con el mismo id esperan uno al otro: el segundo encuentra lo guardado.
   await tx`select pg_advisory_xact_lock(hashtextextended(${input.id}, 0))`;
   const [existing] = await find(tx, input.id);
-  if (existing) return { paymentId: input.id, version: existing.version, status: existing.status };
+  if (existing) return resend(ctx, householdId, memberId, existing, input);
   checkCurrency(input.currencyCode);
 
   const [home] = await tx<{ on: boolean }[]>`select settlement_enabled as on from public.households where id = ${householdId}`;
@@ -47,6 +47,28 @@ export async function registerPayment(ctx: Ctx, input: In<'registerPayment'>): P
       ${memberId}, ${resolved && memberId}, ${resolved && ctx.now}, ${resolved?.onBehalf ?? false}, ${resolved?.byPayer ?? false},
       ${input.currencyCode ?? null})`;
   return { paymentId: input.id, version: 1, status };
+}
+
+/**
+ * El mismo registro otra vez: se perdió la respuesta. Si vuelve con otros datos, se corrige lo que entró,
+ * mientras quien lo manda todavía pueda; si no, no se le dice que quedó guardado.
+ */
+async function resend(ctx: Ctx, householdId: string, memberId: string, payment: Payment, input: In<'registerPayment'>): Promise<Out<'registerPayment'>> {
+  const { tx } = ctx;
+  if (payment.status === 'rejected' || payment.status === 'cancelled') throw rule('payment_state');
+  const [saved] = await tx<{ same: boolean; mine: boolean }[]>`
+    select amount_minor = ${input.amount} and paid_on = ${input.paidOn}::date and coalesce(note, '') = ${input.note ?? ''} as same,
+           created_by_member_id = ${memberId} as mine
+      from public.settlement_payments where id = ${input.id}`;
+  if (saved!.same) return { paymentId: input.id, version: payment.version, status: payment.status };
+  // Confirmado solo lo cambia quien lo confirmó al cargarlo.
+  const people = await householdMembers(tx, householdId);
+  if (!saved!.mine || (payment.status === 'confirmed' && registration(memberId, payment.fromId, payment.toId, people) !== 'confirmed')) throw rule('payment_state');
+  await notFuture(ctx, householdId, input.paidOn);
+  await tx`
+    update public.settlement_payments set amount_minor = ${input.amount}, paid_on = ${input.paidOn}, note = ${input.note || null}
+     where id = ${input.id}`;
+  return { paymentId: input.id, status: payment.status, ...await versionOf(tx, input.id) };
 }
 
 /** El pago a cambiar, bloqueado, si sigue como se abrió, el paso existe desde su estado y quien llama puede darlo. */

@@ -306,3 +306,15 @@ describe('el detalle: editar y borrar', () => {
     expect(screen.getAllByRole('button', { name: es.nav.back })).toHaveLength(2);
   });
 });
+
+test('un fijo cuya categoría se archivó lo dice y no guarda hasta elegir otra', async () => {
+  jest.mocked(fetchRecurring).mockResolvedValue([{ ...alquiler, categoryId: 'vieja', categoryName: 'Vieja' }]);
+  await renderScreen(Carga, { 'fijo/[id]': Detalle }, '/fijo/r1');
+  await press(es.recurring.edit);
+  expect(await screen.findByText(es.recurring.archivedCategory('Vieja'))).toBeTruthy();
+  expect(screen.getByRole('button', { name: es.recurring.save })).toBeDisabled();
+  await choose(/Comida/);
+  expect(screen.queryByText(es.recurring.archivedCategory('Vieja'))).toBeNull();
+  await press(es.recurring.save);
+  await waitFor(() => expect(sent()).toMatchObject({ categoryId: 'comida' }));
+});

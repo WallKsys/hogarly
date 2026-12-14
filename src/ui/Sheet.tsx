@@ -7,12 +7,14 @@ import { Icon } from '@/ui/Icon';
 import { makeStyles, useTheme } from '@/ui/theme';
 
 /** Una hoja que sube desde abajo sobre la pantalla: para elegir sin salir de donde se está. */
-export function Sheet({ title, visible, onClose, tall = false, children }: {
+export function Sheet({ title, visible, onClose, tall = false, page, children }: {
   title: string;
   visible: boolean;
   onClose: () => void;
   /** Para hojas con campos: quedan arriba y el teclado no los tapa. */
   tall?: boolean;
+  /** Cuando el contenido pasa de página: se vuelve a leer desde arriba. */
+  page?: string;
   children: ReactNode;
 }) {
   const styles = useStyles();
@@ -28,7 +30,7 @@ export function Sheet({ title, visible, onClose, tall = false, children }: {
               <Icon name="close" size={24} color={colors.text} />
             </Pressable>
           </View>
-          <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+          <ScrollView key={page} testID="hoja-cuerpo" contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
             <OutsideCards>{children}</OutsideCards>
           </ScrollView>
         </SafeAreaView>

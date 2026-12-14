@@ -23,6 +23,7 @@ import { Button, Help, Screen, Spinner } from '@/ui/controls';
 import { Crashed, guardScreen } from '@/ui/Crashed';
 import { Problem } from '@/ui/Problem';
 import { useTheme } from '@/ui/theme';
+import { NoticeHost } from '@/ui/notice';
 import { loadTheme } from '@/ui/themeChoice';
 
 rememberStoredSession();
@@ -198,6 +199,7 @@ export default function RootLayout() {
           <StatusBar style="auto" />
           <Themed>
             <Routes />
+            <NoticeHost />
           </Themed>
         </OutboxProvider>
       </SessionProvider>
