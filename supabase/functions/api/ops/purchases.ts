@@ -6,10 +6,10 @@ import type { z } from 'zod';
 import type { contract } from '@/contract/index.ts';
 import type { LocalDate } from '@/domain/dateRule.ts';
 import { DomainError } from '@/domain/errors.ts';
-import { splitByWeights, splitMoney, visibilityFor, type Part, type Scope } from '@/domain/expenseSplit.ts';
+import { splitByWeights, splitMoney, splitPlan, type Scope, type SplitChoice, type SplitPlan } from '@/domain/expenseSplit.ts';
 import { amountFits, installmentAmounts, installmentNumbers, installmentSeq, payerFor } from '@/domain/purchase.ts';
 import { canEditRecord } from '@/domain/permissions.ts';
-import { fromWeight, type SplitBasis } from '@/domain/split.ts';
+import type { SplitBasis } from '@/domain/split.ts';
 import type { AnyDateRule } from '@/domain/dateRule.ts';
 import type { Ctx } from '../db.ts';
 import { rule } from './access.ts';
@@ -27,39 +27,17 @@ type Method = {
   id: string; payerId: string | null; installments: boolean; closing: AnyDateRule | null; archived: boolean;
 };
 
-/** La parte de cada persona de una compra, con la visibilidad que le toca. */
-export type Plan = { scope: Scope; basis: SplitBasis; parts: Part[]; visibility: 'open' | 'private' };
-
-/**
- * A quién corresponde el gasto: lo común usa el reparto del hogar; "algunas personas" y "personal",
- * las personas elegidas. Solo cuentan personas activas del hogar, sin repetir (nunca el fondo).
- */
-export async function planSplit(tx: Tx, householdId: string, split: Split): Promise<Plan> {
+/** Lee lo que hace falta para repartir; a quién le toca y qué se ve lo decide `splitPlan`. */
+export async function planSplit(tx: Tx, householdId: string, split: Split): Promise<SplitPlan> {
   const all = await householdMembers(tx, householdId);
-  const people = new Map(all.filter((m) => m.active && m.kind === 'person').map((m) => [m.id, m]));
   const visibilities = new Map((await tx<{ id: string; visibility: 'open' | 'private' }[]>`
     select id, visibility::text as visibility from public.household_members where household_id = ${householdId}`).map((v) => [v.id, v.visibility]));
-
-  let basis: SplitBasis;
-  let parts: Part[];
+  let choice: SplitChoice;
   if (split.scope === 'common') {
     const [home] = await tx<{ split_basis: SplitBasis }[]>`select split_basis from public.households where id = ${householdId}`;
-    basis = home!.split_basis;
-    parts = [...people.values()].map((m) => ({ memberId: m.id, value: fromWeight(basis, m.weight) }));
-  } else if (split.scope === 'personal') {
-    basis = 'equal';
-    parts = [{ memberId: split.memberId, value: 1 }];
-  } else {
-    basis = split.basis;
-    parts = split.parts;
-  }
-  const chosen = split.scope === 'common' ? parts.filter((p) => p.value > 0) : parts;
-  if (new Set(chosen.map((p) => p.memberId)).size !== chosen.length || chosen.some((p) => !people.has(p.memberId))) {
-    throw rule('split_invalid');
-  }
-  if (basis === 'equal' && parts.some((p) => p.value > 1)) throw rule('split_invalid');
-  const visibility = visibilityFor(split.scope, chosen.filter((p) => p.value > 0).map((p) => ({ visibility: visibilities.get(p.memberId)! })));
-  return { scope: split.scope, basis, parts, visibility };
+    choice = { scope: 'common', basis: home!.split_basis };
+  } else choice = split;
+  return splitPlan(choice, all.map((m) => ({ ...m, visibility: visibilities.get(m.id)! })));
 }
 
 export async function methodOf(tx: Tx, householdId: string, id: string): Promise<Method> {

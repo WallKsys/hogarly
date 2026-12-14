@@ -5,12 +5,11 @@ import type { z } from 'zod';
 import type { contract } from '@/contract/index.ts';
 import { addDays, sameRule, type DateRule } from '@/domain/dateRule.ts';
 import { DomainError } from '@/domain/errors.ts';
-import { splitByWeights } from '@/domain/expenseSplit.ts';
+import { survivingParts } from '@/domain/expenseSplit.ts';
 import { canEditRecord } from '@/domain/permissions.ts';
 import { payerFor } from '@/domain/purchase.ts';
 import type { Cycle } from '@/domain/cycles.ts';
 import { occurrenceDate, periodsDue } from '@/domain/recurring.ts';
-import { fromWeight } from '@/domain/split.ts';
 import type { Ctx } from '../db.ts';
 import { rule } from './access.ts';
 import { ensureCycleForDate } from './cycles.ts';
@@ -137,11 +136,7 @@ async function openOccurrence(tx: Tx, occurrenceId: string): Promise<OccurrenceR
   return row;
 }
 
-/**
- * A quién corresponde el gasto de un fijo: el reparto vigente del hogar, o el que el fijo guardó.
- * Si en un reparto propio alguien ya salió, su parte se reparte entre los activos que quedan
- * (en partes iguales, quedan los activos; en porcentajes, en proporción a lo que ya tenían).
- */
+/** A quién corresponde el gasto de un fijo: el reparto vigente del hogar, o el que el fijo guardó (`survivingParts`). */
 async function splitOf(tx: Tx, householdId: string, occurrence: OccurrenceRow): Promise<In<'createPurchase'>['split']> {
   if (occurrence.scope === 'common') return { scope: 'common' };
   const shares = await tx<{ memberId: string; weight: number }[]>`
@@ -151,15 +146,7 @@ async function splitOf(tx: Tx, householdId: string, occurrence: OccurrenceRow): 
   const basis = occurrence.basis!;
   const all = await householdMembers(tx, householdId);
   const activeIds = new Set(all.filter((m) => m.active && m.kind === 'person').map((m) => m.id));
-  const active = shares.filter((s) => activeIds.has(s.memberId));
-  if (active.length === shares.length || active.length === 0) {
-    return { scope: 'partial', basis, parts: shares.map((s) => ({ memberId: s.memberId, value: fromWeight(basis, s.weight) })) };
-  }
-  if (basis === 'equal') {
-    return { scope: 'partial', basis, parts: active.map((s) => ({ memberId: s.memberId, value: 1 })) };
-  }
-  const redistributed = splitByWeights(10_000, active.map((s) => ({ memberId: s.memberId, weight: fromWeight(basis, s.weight) })));
-  return { scope: 'partial', basis, parts: redistributed.map((r) => ({ memberId: r.memberId, value: r.amountMinor })) };
+  return { scope: 'partial', basis, parts: survivingParts(basis, shares, activeIds) };
 }
 
 /**
