@@ -2,7 +2,7 @@
 // fechas salen de src/domain/statement.ts. Orden de bloqueo: el hogar, el medio y sus resúmenes.
 import type { z } from 'zod';
 import type { contract } from '@/contract/index.ts';
-import { addDays, sameRule, todayIn, type AnyDateRule, type LocalDate } from '@/domain/dateRule.ts';
+import { addDays, sameRule, type AnyDateRule, type LocalDate } from '@/domain/dateRule.ts';
 import { DomainError } from '@/domain/errors.ts';
 import { installmentSeq } from '@/domain/purchase.ts';
 import {
@@ -12,6 +12,7 @@ import type { Ctx } from '../db.ts';
 import { membersOf, methodOf, mustManage, rule, type MethodRow } from './access.ts';
 import { ensureCycleForDate, ensureCycleForSeq } from './cycles.ts';
 import { me } from './me.ts';
+import { householdToday } from './shared.ts';
 
 type Tx = Ctx['tx'];
 type In<O extends keyof typeof contract> = z.output<(typeof contract)[O]['input']>;
@@ -19,11 +20,6 @@ type Out<O extends keyof typeof contract> = z.output<(typeof contract)[O]['outpu
 
 /** Cuántos tiene que haber por vencer, para confirmarlos o corregirlos. */
 const UPCOMING = 3;
-
-export async function householdToday({ tx, now }: Ctx, householdId: string): Promise<LocalDate> {
-  const [home] = await tx<{ time_zone: string }[]>`select time_zone from public.households where id = ${householdId}`;
-  return todayIn(home!.time_zone, now);
-}
 
 const saved = (tx: Tx, methodId: string) => tx<SavedStatement[]>`
   select s.id, c.seq, s.closes_on::text as "closesOn", s.due_on::text as "dueOn", s.status = 'confirmed' as confirmed

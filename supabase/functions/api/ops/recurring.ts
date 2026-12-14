@@ -14,9 +14,8 @@ import type { Ctx } from '../db.ts';
 import { rule } from './access.ts';
 import { ensureCycleForDate } from './cycles.ts';
 import { me } from './me.ts';
-import { householdMembers } from './members.ts';
-import { checkCurrency, createPurchase, methodOf, planSplit, savedResult } from './purchases.ts';
-import { householdToday } from './statements.ts';
+import { createPurchase, methodOf, planSplit, savedResult } from './purchases.ts';
+import { checkCurrency, householdMembers, householdToday } from './shared.ts';
 
 type Tx = Ctx['tx'];
 type In<O extends keyof typeof contract> = z.output<(typeof contract)[O]['input']>;

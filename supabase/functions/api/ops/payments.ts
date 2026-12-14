@@ -7,9 +7,7 @@ import { marks, nextStatus, paymentActions, registration, type PaymentAction, ty
 import type { Ctx } from '../db.ts';
 import { rule } from './access.ts';
 import { me } from './me.ts';
-import { householdMembers } from './members.ts';
-import { checkCurrency } from './purchases.ts';
-import { householdToday } from './statements.ts';
+import { checkCurrency, householdMembers, householdToday } from './shared.ts';
 
 type In<O extends keyof typeof contract> = z.output<(typeof contract)[O]['input']>;
 type Out<O extends keyof typeof contract> = z.output<(typeof contract)[O]['output']>;

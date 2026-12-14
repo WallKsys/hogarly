@@ -3,7 +3,7 @@ import type { z } from 'zod';
 import type { contract } from '@/contract/index.ts';
 import type { Ctx } from '../db.ts';
 import { admin } from './me.ts';
-import { checkCurrency } from './purchases.ts';
+import { checkCurrency } from './shared.ts';
 
 export async function setBudget({ tx }: Ctx, input: z.output<typeof contract.setBudget.input>): Promise<null> {
   const { householdId } = await admin(tx);

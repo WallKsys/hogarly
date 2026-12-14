@@ -4,7 +4,6 @@
 // devuelve lo ya guardado, sin duplicar.
 import type { z } from 'zod';
 import type { contract } from '@/contract/index.ts';
-import { currencyExponent } from '@/domain/currencies.ts';
 import type { LocalDate } from '@/domain/dateRule.ts';
 import { DomainError } from '@/domain/errors.ts';
 import { splitByWeights, splitMoney, visibilityFor, type Part, type Scope } from '@/domain/expenseSplit.ts';
@@ -16,8 +15,8 @@ import type { Ctx } from '../db.ts';
 import { rule } from './access.ts';
 import { ensureCycleForDate, ensureCycleForSeq } from './cycles.ts';
 import { me } from './me.ts';
-import { householdMembers, type Row } from './members.ts';
-import { ensureStatement, ensureStatementForSeq, householdToday } from './statements.ts';
+import { checkCurrency, householdMembers, householdToday, type Row } from './shared.ts';
+import { ensureStatement, ensureStatementForSeq } from './statements.ts';
 
 type Tx = Ctx['tx'];
 type In<O extends keyof typeof contract> = z.output<(typeof contract)[O]['input']>;
@@ -61,10 +60,6 @@ export async function planSplit(tx: Tx, householdId: string, split: Split): Prom
   if (basis === 'equal' && parts.some((p) => p.value > 1)) throw rule('split_invalid');
   const visibility = visibilityFor(split.scope, chosen.filter((p) => p.value > 0).map((p) => ({ visibility: visibilities.get(p.memberId)! })));
   return { scope: split.scope, basis, parts, visibility };
-}
-
-export function checkCurrency(code: string | undefined): void {
-  if (code !== undefined && currencyExponent(code) === undefined) throw new DomainError('bad_input');
 }
 
 export async function methodOf(tx: Tx, householdId: string, id: string): Promise<Method> {
