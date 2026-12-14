@@ -12,6 +12,7 @@ import { fetchMemberExitStatus, fetchMyProfile, myProfileKey, saveMyProfile, typ
 import { useMembers } from '@/features/members/useMembers';
 import { getPushPermission, registerPushToken, type PushPermission } from '@/features/notifications/push';
 import { es } from '@/i18n/es';
+import { doneLeavingHousehold, startLeavingHousehold } from '@/lib/intent';
 import { errorText } from '@/lib/api';
 import { useOutbox } from '@/features/outbox/OutboxProvider';
 import { Button, Chips, ErrorText, Field, Help, LinkButton, Screen, SectionTitle } from '@/ui/controls';
@@ -113,11 +114,13 @@ function DeleteAccountSection() {
   async function confirmDelete() {
     setBusy(true);
     setError(null);
+    startLeavingHousehold(); // la baja llega en vivo antes de que se cierre la sesión
     try {
       await deleteMyAccount(balance === 'needs_warning');
       await wipe().catch(() => {});
       await signOut().catch(() => {});
     } catch (e) {
+      doneLeavingHousehold();
       setError(e);
       setBusy(false);
     }

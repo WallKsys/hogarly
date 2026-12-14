@@ -312,6 +312,7 @@ test('un miembro no entra al medio que paga otro', async () => {
   asBeto();
   await openAt('visa');
   expect(await screen.findByText(es.members.unavailable)).toBeTruthy();
+  expect(screen.getAllByRole('button', { name: es.nav.back })).toHaveLength(2);
 });
 
 test('ni a sus datos o tarjetas', async () => {

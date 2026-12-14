@@ -156,3 +156,10 @@ test('un miembro común no confirma el fijo de otro', async () => {
   await screen.findByText('Alquiler');
   expect(screen.queryByRole('button', { name: es.recurring.confirmNow })).toBeNull();
 });
+
+test('un pendiente que ya no está lo dice y deja volver', async () => {
+  jest.mocked(fetchOccurrence).mockResolvedValue(null);
+  await open();
+  expect(await screen.findByText(es.recurring.gone)).toBeTruthy();
+  expect(screen.getAllByRole('button', { name: es.nav.back })).toHaveLength(2);
+});

@@ -56,6 +56,10 @@ export async function callApi<O extends Op>(op: O, input: Input<O>): Promise<Out
 /** La llamada no llegó a una respuesta del servidor (sin red o cortada): se puede reintentar. */
 export const isNoSignal = (error: unknown): boolean => error instanceof ApiError && error.data.noSignal === true;
 
+/** Sin red. Las lecturas de Supabase no lanzan `ApiError`: se reconocen por el mensaje de `fetch`. */
+export const isOffline = (error: unknown): boolean =>
+  isNoSignal(error) || /network request failed|failed to fetch/i.test(String((error as { message?: unknown } | null)?.message ?? ''));
+
 /** El texto de un error para mostrar; si es una regla, el del motivo cuando lo tiene. */
 export const errorText = (error: unknown): string | undefined => {
   if (!error) return undefined;

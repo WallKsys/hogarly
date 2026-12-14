@@ -3,6 +3,7 @@ import { Tabs } from 'expo-router';
 import { useSession } from '@/features/auth/SessionProvider';
 import { fetchSettlement, settlementKey } from '@/features/household/settlement';
 import { es } from '@/i18n/es';
+import { guardScreen } from '@/ui/Crashed';
 import { Icon, type IconName } from '@/ui/Icon';
 import { LoadButton } from '@/ui/LoadButton';
 import { useTheme } from '@/ui/theme';
@@ -15,7 +16,7 @@ export default function TabsLayout() {
   // Saldos solo si el hogar divide gastos. Mientras no se sabe, no se ofrece.
   const settlement = useQuery({ queryKey: settlementKey(userId), queryFn: fetchSettlement });
   return (
-    <Tabs screenOptions={{
+    <Tabs screenLayout={guardScreen} screenOptions={{
       headerShown: false,
       tabBarActiveTintColor: colors.accent,
       tabBarInactiveTintColor: colors.muted,

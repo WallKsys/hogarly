@@ -1,5 +1,5 @@
 import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js';
-import { ApiError, callApi, errorText, isNoSignal } from '@/lib/api';
+import { ApiError, callApi, errorText, isNoSignal, isOffline } from '@/lib/api';
 import { es } from '@/i18n/es';
 import { supabase } from '@/lib/supabase';
 
@@ -80,4 +80,11 @@ describe('sin señal', () => {
     expect(errorText(new ApiError('unexpected', { noSignal: true }))).toBe(es.errors.noSignal);
     expect(es.errors.noSignal).toMatch(/señal/);
   });
+});
+
+test('isOffline reconoce también cómo falla una lectura sin red', () => {
+  expect(isOffline({ message: 'TypeError: Network request failed' })).toBe(true);
+  expect(isOffline(new ApiError('unexpected', { noSignal: true }))).toBe(true);
+  expect(isOffline({ message: 'permission denied', code: '42501' })).toBe(false);
+  expect(isOffline(null)).toBe(false);
 });

@@ -449,3 +449,9 @@ test.each([
   await renderScreen(() => <PairDetail memberId={memberId} otherId={otherId} />);
   expect(await screen.findByRole('button', { name: label })).toBeTruthy();
 });
+
+test('el saldo con alguien que no es ni fue del hogar lo dice y deja volver', async () => {
+  await renderScreen(() => <PairDetail memberId="m-ana" otherId="m-nadie" />);
+  expect(await screen.findByText(es.members.unavailable)).toBeTruthy();
+  expect(screen.getAllByRole('button', { name: es.nav.back })).toHaveLength(2);
+});

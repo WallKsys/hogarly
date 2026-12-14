@@ -15,5 +15,5 @@ export function useRoster() {
     ...(members.data?.members ?? []).map((m) => ({ id: m.id, name: m.name, guardianId: m.guardianId, userId: m.userId, active: true })),
     ...(former.data ?? []).map((m) => ({ id: m.id, name: m.name, guardianId: m.guardianId, userId: null, active: false })),
   ];
-  return { me, members, people, former: former.data ?? [] };
+  return { me, members, people, former: former.data ?? [], formerQuery: former };
 }

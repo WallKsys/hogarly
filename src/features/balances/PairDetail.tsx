@@ -11,15 +11,17 @@ import type { Payment } from '@/features/payments/api';
 import { usePayments } from '@/features/payments/usePayments';
 import { es } from '@/i18n/es';
 import { formatMoney } from '@/i18n/format';
+import { isOffline } from '@/lib/api';
 import { Help, Screen } from '@/ui/controls';
 import { Hero } from '@/ui/Hero';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useRefresh } from '@/features/recurring/useRefresh';
+import { Gone } from '@/ui/Gone';
 
 /** Lo que `memberId` y `otherId` se deben, renglón por renglón y sin mezclar monedas. Los pagos sin confirmar van aparte y no suman. */
 export function PairDetail({ memberId, otherId }: { memberId: string; otherId: string }) {
   const { userId } = useSession();
-  const { me, members, people } = useRoster();
+  const { me, members, people, formerQuery: former } = useRoster();
   const info = useQuery({ queryKey: householdInfoKey(userId), queryFn: fetchHouseholdInfo });
   const lines = useQuery({ queryKey: detailKey(userId, memberId, otherId), queryFn: () => fetchDetail(memberId, otherId) });
   const payments = usePayments();
@@ -34,6 +36,14 @@ export function PairDetail({ memberId, otherId }: { memberId: string; otherId: s
     return (
       <Screen back title={es.balances.tab} refresh={refresh}>
         <QueryStatus query={[members, info, lines].find((q) => !q.data) ?? lines} />
+      </Screen>
+    );
+  }
+  // Un ex miembro sigue teniendo saldo; alguien que nunca estuvo, no.
+  if (former.data !== undefined && !people.some((p) => p.id === otherId)) {
+    return (
+      <Screen back title={es.balances.tab}>
+        <Gone>{es.members.unavailable}</Gone>
       </Screen>
     );
   }
@@ -79,7 +89,7 @@ export function PairDetail({ memberId, otherId }: { memberId: string; otherId: s
 
   return (
     <Screen back hero={hero} refresh={refresh}>
-      {lines.isError && <Help>{es.offline.title}</Help>}
+      {lines.isError && <Help>{isOffline(lines.error) ? es.problem.noSignal : es.problem.loadFailed}</Help>}
       {sections.map((s) => (
         <CurrencySection
           key={s.currencyCode} {...s} titled={several} memberId={memberId} otherId={otherId} meId={me.id} people={people} nameOf={nameOf}

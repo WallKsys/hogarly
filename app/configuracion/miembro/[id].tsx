@@ -13,6 +13,7 @@ import { errorText } from '@/lib/api';
 import { Button, Chips, ErrorText, Field, Help, LinkButton, Screen } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
+import { Gone } from '@/ui/Gone';
 
 const asOptions = (members: Member[]) => members.map((m) => ({ value: m.id, label: m.name }));
 
@@ -129,7 +130,7 @@ export default function MemberScreen() {
       {query.data && me && member && isAdmin ? (
         <MemberForm key={member.id} member={member} household={query.data} me={me} />
       ) : query.data ? (
-        <Help>{es.members.unavailable}</Help>
+        <Gone>{es.members.unavailable}</Gone>
       ) : (
         <QueryStatus query={query} />
       )}
