@@ -112,6 +112,13 @@ describe('Fijos: para confirmar', () => {
     expect(screen.getByText('USD 50,00')).toBeTruthy();
   });
 
+  test('lo confirmado muestra lo que se pagó y no lo estimado', async () => {
+    jest.mocked(fetchOccurrences).mockResolvedValue([pending({ status: 'confirmed', transactionId: 't1', paid: { amountMinor: 123400, currencyCode: 'ARS' } })]);
+    jest.mocked(fetchPendingOccurrences).mockResolvedValue([]);
+    await openFijos();
+    expect(await screen.findByText('ARS 1.234,00')).toBeTruthy();
+  });
+
   test('cada pendiente trae su importe aparte y sus acciones', async () => {
     await openFijos();
     expect((await screen.findAllByText('ARS 1.000,00')).length).toBeGreaterThan(0);

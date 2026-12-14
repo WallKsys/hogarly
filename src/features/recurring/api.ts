@@ -34,6 +34,8 @@ export type Recurring = {
 
 /** Lo que toca a un fijo en un período: pendiente hasta confirmarlo (se vuelve un gasto) o saltearlo. */
 export type Occurrence = {
+  /** Lo confirmado: el importe del gasto que se cargó, que puede no ser el estimado. */
+  paid?: { amountMinor: number; currencyCode: string };
   id: string;
   recurringId: string;
   cycleId: string;
@@ -92,14 +94,18 @@ type RecurringRow = {
   ends_on: string | null; version: number; recurring_shares: { member_id: string; weight: number }[];
 };
 
-const OCCURRENCE_COLUMNS = 'id, recurring_id, cycle_id, expected_on, estimated_minor, currency_code, status, transaction_id';
+const OCCURRENCE_COLUMNS = 'id, recurring_id, cycle_id, expected_on, estimated_minor, currency_code, status, transaction_id, '
+  + 'transactions!recurring_occurrences_household_id_transaction_id_fkey(amount_minor, currency_code, deleted_at)';
 type OccurrenceRow = {
   id: string; recurring_id: string; cycle_id: string; expected_on: string; estimated_minor: number; currency_code: string;
   status: Occurrence['status']; transaction_id: string | null;
+  transactions?: { amount_minor: number; currency_code: string; deleted_at: string | null } | null;
 };
 const occurrenceOf = (o: OccurrenceRow): Occurrence => ({
   id: o.id, recurringId: o.recurring_id, cycleId: o.cycle_id, expectedOn: o.expected_on, estimatedMinor: o.estimated_minor,
   currencyCode: o.currency_code, status: o.status, transactionId: o.transaction_id,
+  // Lo pagado de verdad, si ese gasto sigue vivo.
+  ...(o.transactions && !o.transactions.deleted_at && { paid: { amountMinor: o.transactions.amount_minor, currencyCode: o.transactions.currency_code } }),
 });
 
 /** Las ocurrencias de un período, de la más nueva a la más vieja. */
@@ -107,7 +113,7 @@ export async function fetchOccurrences(cycleId: string): Promise<Occurrence[]> {
   const { data, error } = await supabase.from('recurring_occurrences').select(OCCURRENCE_COLUMNS)
     .eq('cycle_id', cycleId).order('expected_on', { ascending: false });
   if (error) throw error;
-  return data.map(occurrenceOf);
+  return (data as unknown as OccurrenceRow[]).map(occurrenceOf);
 }
 
 /** Las pendientes de todos los períodos, de la más nueva a la más vieja. */
@@ -115,14 +121,14 @@ export async function fetchPendingOccurrences(): Promise<Occurrence[]> {
   const { data, error } = await supabase.from('recurring_occurrences').select(OCCURRENCE_COLUMNS)
     .eq('status', 'pending').order('expected_on', { ascending: false });
   if (error) throw error;
-  return data.map(occurrenceOf);
+  return (data as unknown as OccurrenceRow[]).map(occurrenceOf);
 }
 
 /** Una ocurrencia, o `null` si no existe o quien llama no la ve. */
 export async function fetchOccurrence(id: string): Promise<Occurrence | null> {
   const { data, error } = await supabase.from('recurring_occurrences').select(OCCURRENCE_COLUMNS).eq('id', id);
   if (error) throw error;
-  return data[0] ? occurrenceOf(data[0]) : null;
+  return data[0] ? occurrenceOf(data[0] as unknown as OccurrenceRow) : null;
 }
 
 export const saveRecurring = (input: Input<'saveRecurring'>) => callApi('saveRecurring', input);

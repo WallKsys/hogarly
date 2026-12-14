@@ -115,7 +115,8 @@ export function RecurringList() {
             const status = o.status === 'confirmed' ? es.recurring.confirmed : es.recurring.skipped;
             return (
               <Row
-                key={o.id} label={fijo.concept} detail={status} amount={formatMoney(o.estimatedMinor, o.currencyCode)} leading={mark(fijo)}
+                key={o.id} label={fijo.concept} detail={status} leading={mark(fijo)}
+                amount={formatMoney(o.paid?.amountMinor ?? o.estimatedMinor, o.paid?.currencyCode ?? o.currencyCode)}
                 onPress={() => router.push(`/fijo/${fijo.id}`)}
               />
             );
