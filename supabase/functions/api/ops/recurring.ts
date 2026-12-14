@@ -85,7 +85,7 @@ export async function saveRecurring(ctx: Ctx, input: In<'saveRecurring'>): Promi
                currency_code = coalesce(${input.currencyCode ?? null}, currency_code)
              where id = ${input.id}`;
     await tx`delete from public.recurring_shares where recurring_id = ${input.id}`;
-    await refreshPending(tx, input, sameRule(existing.dateRule, input.dateRule));
+    await refreshPending(tx, input, sameRule(existing.dateRule, input.dateRule), today);
   }
   if (own.length > 0) await tx`insert into public.recurring_shares ${tx(own)}`;
 
@@ -116,14 +116,15 @@ export async function deleteRecurring(ctx: Ctx, input: In<'deleteRecurring'>): P
 }
 
 /**
- * Lo pendiente sigue al fijo: toma la estimación nueva y, si cambió la regla, la fecha nueva; si esa
- * fecha queda fuera de lo que el fijo cubre (antes de su inicio o después de su fin), se saltea.
+ * Lo pendiente del período en curso en adelante sigue al fijo: toma la estimación nueva y, si cambió
+ * la regla, la fecha nueva; si esa fecha queda fuera de lo que el fijo cubre (antes de su inicio o
+ * después de su fin), se saltea. Lo de períodos que ya terminaron queda como estaba.
  */
-async function refreshPending(tx: Tx, input: In<'saveRecurring'>, sameDates: boolean): Promise<void> {
+async function refreshPending(tx: Tx, input: In<'saveRecurring'>, sameDates: boolean, today: string): Promise<void> {
   const pending = await tx<{ id: string; expectedOn: string; startsOn: string; endsOn: string }[]>`
     select o.id, o.expected_on::text as "expectedOn", c.starts_on::text as "startsOn", c.ends_on::text as "endsOn"
       from public.recurring_occurrences o join public.billing_cycles c on c.id = o.cycle_id
-     where o.recurring_id = ${input.id} and o.status = 'pending'`;
+     where o.recurring_id = ${input.id} and o.status = 'pending' and c.ends_on >= ${today}`;
   for (const o of pending) {
     const expectedOn = sameDates ? o.expectedOn : occurrenceDate(input.dateRule, { seq: 0, startsOn: o.startsOn, endsOn: o.endsOn });
     const outside = expectedOn < input.startsOn || (input.endsOn != null && expectedOn > input.endsOn);

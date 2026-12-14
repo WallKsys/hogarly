@@ -202,6 +202,22 @@ describe('saveRecurring: las ocurrencias pendientes', () => {
       expect(await occurrences(ctx.tx, created.recurringId)).toEqual([{ expected_on: addDays(TODAY, 2), estimated: '200000', status: 'pending' }]);
     });
   });
+
+  // Un alquiler que sube: el mes que quedó sin confirmar sigue valiendo lo de entonces.
+  test('lo pendiente de un período que ya terminó queda como estaba', async () => {
+    const created = await kept(ANA, (ctx) => save(ctx));
+    await asOwner(async (tx) => {
+      await pending(tx, created.recurringId, addDays(TODAY, 1));
+      await tx`insert into public.billing_cycles (id, household_id, seq, starts_on, ends_on)
+               values ('c9000000-0000-0000-0000-000000000000', ${HH}, -1, current_date - 50, current_date - 21)`;
+      await tx`insert into public.recurring_occurrences (household_id, recurring_id, cycle_id, expected_on, estimated_minor)
+               values (${HH}, ${created.recurringId}, 'c9000000-0000-0000-0000-000000000000', current_date - 30, 100000)`;
+    });
+    await as(ANA, async (ctx) => {
+      await edit(ctx, created, { estimated: 200000, endsOn: TODAY });
+      expect((await occurrences(ctx.tx, created.recurringId)).map((o) => [o.estimated, o.status])).toEqual([['100000', 'pending'], ['100000', 'skipped']]);
+    });
+  });
 });
 
 // ---------------------------------------------------------------------------------------------
