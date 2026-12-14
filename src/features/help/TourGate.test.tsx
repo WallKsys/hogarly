@@ -46,7 +46,7 @@ beforeEach(() => {
 test('se abre la primera vez y no la segunda', async () => {
   await open();
   expect(shown()).toBe(true);
-  await press(es.tour.skip);
+  await press(es.nav.close);
   expect(shown()).toBe(false);
   await expect(wasTourSeen('u1')).resolves.toBe(true);
   await screen.unmount();

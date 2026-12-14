@@ -2,7 +2,6 @@ export const es = {
   appName: 'Hogarly',
   tour: {
     next: 'Seguir',
-    skip: 'Saltar',
     back: 'Anterior',
     done: 'Listo',
     again: 'Ver la guía',
