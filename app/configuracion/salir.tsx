@@ -11,6 +11,7 @@ import { ResourceList } from '@/features/members/ResourceList';
 import { useMembers } from '@/features/members/useMembers';
 import { es } from '@/i18n/es';
 import { errorText } from '@/lib/api';
+import { doneLeavingHousehold, startLeavingHousehold } from '@/lib/intent';
 import { Button, CheckRow, ErrorText, Field, Group, Help, Screen } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 
@@ -19,6 +20,9 @@ function useLeave() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: leaveHousehold,
+    // Salir es a propósito: que no se avise como si me hubieran sacado.
+    onMutate: startLeavingHousehold,
+    onError: doneLeavingHousehold,
     onSuccess: () => changeMyHousehold(queryClient, userId, null),
   });
 }

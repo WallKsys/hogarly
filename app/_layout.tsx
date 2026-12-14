@@ -15,11 +15,13 @@ import { rereadIfNoHousehold, useMyHousehold } from '@/features/household/useMyH
 import { fetchMyProfile, myProfileKey } from '@/features/members/api';
 import { useNotifications } from '@/features/notifications/useNotifications';
 import { es } from '@/i18n/es';
+import { doneLeavingHousehold, leavingHousehold } from '@/lib/intent';
 import { useHouseholdChanges } from '@/lib/realtime';
 import { OutboxProvider } from '@/features/outbox/OutboxProvider';
 import { CACHE_MAX_AGE, clearCache, persistOptions } from '@/offline/persist';
 import { Button, Help, Screen, Spinner } from '@/ui/controls';
 import { Crashed, guardScreen } from '@/ui/Crashed';
+import { Problem } from '@/ui/Problem';
 import { useTheme } from '@/ui/theme';
 import { loadTheme } from '@/ui/themeChoice';
 
@@ -77,6 +79,22 @@ function Routes() {
     canNavigate: route === 'home',
   });
 
+  // Tenía hogar y dejó de tenerlo sin pedirlo: se dice antes de ofrecer otro.
+  const household = membership.status === 'ready' ? membership.householdId : undefined;
+  const [seen, setSeen] = useState<{ userId: string | null; householdId: string } | null>(null);
+  const [removed, setRemoved] = useState(false);
+  if (household && (seen?.householdId !== household || seen.userId !== session.userId)) {
+    setSeen({ userId: session.userId, householdId: household });
+    setRemoved(false);
+  }
+  if (household === null && seen !== null) {
+    setSeen(null);
+    setRemoved(seen.userId === session.userId && !leavingHousehold());
+  }
+  useEffect(() => {
+    if (household === null) doneLeavingHousehold();
+  }, [household]);
+
   function invitationState(): Invitations {
     if (invitations.data) return invitations.data.length > 0 && !createMine ? 'some' : 'none';
     return invitations.isError && !invitations.isFetching ? 'error' : 'loading';
@@ -106,6 +124,9 @@ function Routes() {
   if (route === 'splash') return <Splash slow={retry} />;
   if (route === 'retry') return retry;
   if (route === 'expired') return <SessionExpired />;
+  if (removed && household === null) {
+    return <Problem title={es.problem.removedTitle} detail={es.problem.removedDetail} label={es.problem.carryOn} onPress={() => setRemoved(false)} />;
+  }
   if (route === 'invited') {
     return <Invited userId={session.userId} invitations={invitations.data ?? []} onCreateMine={() => setCreateMine(true)} />;
   }

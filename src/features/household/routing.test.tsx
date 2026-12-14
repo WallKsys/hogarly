@@ -28,6 +28,7 @@ import { fetchMembers } from '@/features/members/api';
 import { fetchMethods, type Method } from '@/features/payment-methods/api';
 import { es } from '@/i18n/es';
 import { ApiError } from '@/lib/api';
+import { doneLeavingHousehold, startLeavingHousehold } from '@/lib/intent';
 import { Crashed } from '@/ui/Crashed';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
@@ -182,6 +183,7 @@ test('si api responde que ya no hay hogar (lo sacaron), relee el hogar y lleva a
     throw new ApiError('no_household');
   });
   await open();
+  await press(es.problem.carryOn);
   expect(await screen.findByText(es.onboarding.householdTitle)).toBeTruthy();
 });
 
@@ -446,6 +448,7 @@ test('a quien sacan del hogar le aparece la invitación nueva, no la que ya usó
   householdId.mockResolvedValue(null);
   invitations.mockResolvedValue([{ id: 'i2', householdName: 'Casa de Eva', invitedBy: 'Eva' }]);
   await returnToApp();
+  await press(es.problem.carryOn);
   expect(await screen.findByText(es.invitations.from('Eva', 'Casa de Eva'))).toBeTruthy();
   expect(screen.queryByText(es.invitations.from('Ana', 'Casa de Ana'))).toBeNull();
 });
@@ -499,4 +502,30 @@ test('con la sesión vencida lo dice y deja volver a entrar', async () => {
   expect(screen.getByText(es.problem.expiredTitle)).toBeTruthy();
   await act(async () => fireEvent.press(screen.getByRole('button', { name: es.problem.signInAgain })));
   expect(signInWithGoogle).toHaveBeenCalledTimes(1);
+});
+
+// La primera lectura encuentra el hogar; la pantalla de Inicio choca con que ya no está y se relee.
+const loseHousehold = () => {
+  session.mockReturnValue({ status: 'signed-in', userId: 'u1', retry: jest.fn() });
+  householdId.mockResolvedValueOnce('h1').mockResolvedValue(null);
+  invitations.mockResolvedValue([]);
+  jest.mocked(fetchHouseholdInfo).mockRejectedValue(new ApiError('no_household'));
+};
+
+test('si me sacan del hogar lo dice antes de ofrecer crear otro', async () => {
+  doneLeavingHousehold();
+  loseHousehold();
+  await open();
+  expect(await screen.findByText(es.problem.removedTitle)).toBeTruthy();
+  await act(async () => fireEvent.press(screen.getByRole('button', { name: es.problem.carryOn })));
+  expect(await screen.findByText(es.onboarding.householdTitle)).toBeTruthy();
+  expect(screen.queryByText(es.problem.removedTitle)).toBeNull();
+});
+
+test('si salgo yo no hay ningún aviso', async () => {
+  startLeavingHousehold();
+  loseHousehold();
+  await open();
+  expect(await screen.findByText(es.onboarding.householdTitle)).toBeTruthy();
+  expect(screen.queryByText(es.problem.removedTitle)).toBeNull();
 });
