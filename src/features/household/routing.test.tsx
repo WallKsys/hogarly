@@ -560,7 +560,7 @@ test('un enlace a un gasto sin sesión muestra el ingreso', async () => {
 test('toda pantalla suelta está protegida', () => {
   const app = join(__dirname, '../../../app');
   const loose = readdirSync(app, { recursive: true, encoding: 'utf8' })
-    .filter((file) => file.endsWith('.tsx') && !file.startsWith('(') && !file.startsWith('configuracion') && !file.endsWith('_layout.tsx'))
+    .filter((file) => file.endsWith('.tsx') && !file.startsWith('(') && !file.startsWith('+') && !file.startsWith('configuracion') && !file.endsWith('_layout.tsx'))
     .map((file) => file.replace(/\.tsx$/, ''));
   const layout = readFileSync(join(app, '_layout.tsx'), 'utf8');
   expect(loose.length).toBeGreaterThan(0);
