@@ -12,7 +12,7 @@ export const guide: readonly Topic[] = [
       'Al cargar elegís a quién le toca el gasto. Común: es del hogar y se divide según el reparto del hogar. Algunas personas: solo entre las que elijas. Personal: le toca a una sola.',
       'Quién paga y a quién le toca son cosas distintas: si pagás algo que le toca a otra persona, esa persona te lo debe.',
       'Solo lo común cuenta para el tope. Lo de algunas personas y lo personal, no.',
-      'Cada medio de pago puede proponer un reparto: el del hogar, el de una persona o preguntarte. Siempre lo podés cambiar antes de guardar.',
+      'Cada medio de pago puede proponer un reparto: el del hogar, el de quien lo usa, el de una persona o preguntarte. Siempre lo podés cambiar antes de guardar.',
     ],
   },
   {
@@ -50,7 +50,7 @@ export const guide: readonly Topic[] = [
     title: 'Tarjetas, cuotas y resúmenes',
     paragraphs: [
       'Una compra entra en el primer resumen que cierra ese día o después. Ese resumen cuenta en un período del hogar, y ahí aparece el gasto.',
-      'Las fechas de cierre y vencimiento son estimadas hasta que las confirmes. Corregir un cierre vale para lo que cargues después: las compras ya cargadas no cambian de resumen.',
+      'Las fechas de cierre y vencimiento son estimadas hasta que las confirmes. Corregir un cierre mueve las compras que quedan entre la fecha anterior y la nueva, con sus cuotas.',
       'Las cuotas, en los medios que las permiten, van una en cada resumen. Podés cargar el total o el valor de cada una, y empezar por la mitad.',
       'Si el banco pasó una compra al resumen siguiente, abrila y tocá Mover al próximo resumen.',
     ],
@@ -79,7 +79,7 @@ export const guide: readonly Topic[] = [
     paragraphs: [
       'Es cuánto quiere gastar el hogar en común en cada período. Lo pone quien administra.',
       'Cuenta lo gastado en común. Lo de algunas personas y lo personal no entra, y los fijos sin confirmar se muestran aparte.',
-      'El bloque de Inicio se pone ámbar desde el 75 % del tope y rojo cuando llegás. Es solo una señal: se puede seguir cargando.',
+      'El bloque de Inicio se pone ámbar al llegar al primer porcentaje de aviso (75 % si no lo cambiás) y rojo cuando llegás al tope. Es solo una señal: se puede seguir cargando.',
       'Los gastos comunes en otra moneda se muestran al lado, sin sumarlos.',
     ],
   },
@@ -108,7 +108,7 @@ export const guide: readonly Topic[] = [
     paragraphs: [
       'Un gasto cargado sin señal queda guardado en el celular y se envía solo cuando vuelve. Si alguno no se puede guardar, queda en Sin enviar para reintentar o descartar.',
       'Lo demás necesita conexión: reintegros, pagos, editar, borrar y confirmar fijos. Si cerrás sesión con gastos sin enviar, se pierden.',
-      'Para traer lo que cargaron en otros celulares, arrastrá hacia abajo en Inicio, Gastos o Saldos. También se actualiza al volver a la app.',
+      'Para traer lo que cargaron en otros celulares, arrastrá hacia abajo en Inicio, Gastos, Saldos o Análisis. También se actualiza al volver a la app.',
     ],
   },
   {

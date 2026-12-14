@@ -10,7 +10,7 @@ import {
 import { fetchSettlement, setSettlement } from '@/features/household/settlement';
 import { es } from '@/i18n/es';
 import { ApiError } from '@/lib/api';
-import { readBehindInfo } from '@/test/info';
+import { readInScreenHelp } from '@/test/info';
 import { renderScreen } from '@/test/renderScreen';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
@@ -102,10 +102,10 @@ test('si no se pudieron leer sus recursos, no deja confirmar', async () => {
   expect(screen.queryByRole('button', { name: es.members.confirmRemove })).toBeNull();
 });
 
-test('Reparto: que lo cargado no cambia está detrás de la i', async () => {
+test('Reparto: que lo cargado no cambia está en la ayuda', async () => {
   household([ana, beto]);
   await renderScreen(Reparto);
-  await readBehindInfo(es.info.split, es.settings.splitHelp);
+  await readInScreenHelp(es.settings.splitHelp);
 });
 
 test('el reparto no se guarda con 60/30 y sí con 60/40', async () => {

@@ -85,8 +85,9 @@ test('la guía dice lo que la app hace hoy', () => {
   expect(textOf('avisos')).toContain('Mi perfil');
 });
 
-test('dónde cae la plata: un cierre corregido no mueve compras, y con tarjeta manda el resumen', () => {
-  expect(textOf('tarjetas')).toContain('las compras ya cargadas no cambian de resumen');
+test('dónde cae la plata: un cierre corregido mueve las compras, y con tarjeta manda el resumen', () => {
+  expect(guide.flatMap((t) => t.paragraphs).join(' ')).not.toContain('las compras ya cargadas no cambian de resumen');
+  expect(textOf('tarjetas')).toContain('Corregir un cierre mueve las compras que quedan entre la fecha anterior y la nueva, con sus cuotas.');
   expect(textOf('periodos')).toContain('Con tarjeta de crédito, en cambio, cuenta en el período de su resumen');
 });
 
@@ -101,4 +102,9 @@ test('dice que los saldos se pueden apagar', () => {
 test('el color es del bloque de Inicio, y para salir no se puede tener gente a cargo', () => {
   expect(textOf('tope')).toContain('El bloque de Inicio se pone ámbar');
   expect(textOf('miembros')).toContain('si respondés por alguien');
+});
+
+test('el ámbar empieza en el primer porcentaje de aviso, y un medio puede proponer a quien lo usa', () => {
+  expect(textOf('tope')).toContain('primer porcentaje de aviso');
+  expect(textOf('alcance')).toContain('el de quien lo usa');
 });

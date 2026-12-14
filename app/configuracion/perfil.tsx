@@ -19,6 +19,7 @@ import { Button, Chips, ErrorText, Field, Help, LinkButton, Screen, SectionTitle
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
 import { InfoButton } from '@/ui/InfoButton';
+import { ScreenHelp } from '@/features/help/ScreenHelp';
 
 const VISIBILITIES = [
   { value: 'open', label: es.onboarding.visibilityOpen },
@@ -158,7 +159,7 @@ export default function ProfileScreen() {
     enabled: userId !== null,
   });
   return (
-    <Screen back title={es.settings.profile}>
+    <Screen back title={es.settings.profile} action={<ScreenHelp id="perfil" />}>
       {profile.data ? <ProfileForm initial={profile.data} /> : <QueryStatus query={profile} />}
     </Screen>
   );

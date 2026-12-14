@@ -6,6 +6,7 @@ import { toDraft, useOnboardingForm } from '@/features/household/OnboardingForm'
 import { useSearchInvitations } from '@/features/invitations/useMyInvitations';
 import { es } from '@/i18n/es';
 import { Button, Chips, Field, Help, LinkButton, Screen } from '@/ui/controls';
+import { ScreenHelp } from '@/features/help/ScreenHelp';
 
 const VISIBILITIES = [
   { value: 'open', label: es.onboarding.visibilityOpen },
@@ -26,7 +27,7 @@ export default function HouseholdStep() {
   }
 
   return (
-    <Screen title={es.onboarding.householdTitle}>
+    <Screen title={es.onboarding.householdTitle} action={<ScreenHelp id="crear-hogar" />}>
       <Field label={es.onboarding.name} value={form.name} onChangeText={(value) => update({ name: value })} maxLength={60} error={errors.name} />
       <Field label={es.onboarding.displayName} value={form.displayName} onChangeText={(value) => update({ displayName: value })} maxLength={40} error={errors.displayName} />
       <Field

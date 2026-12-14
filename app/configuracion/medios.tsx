@@ -10,6 +10,7 @@ import { Circle, Group, Help, InfoRow, LinkButton, Row, Screen } from '@/ui/cont
 import { Icon } from '@/ui/Icon';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useTheme } from '@/ui/theme';
+import { ScreenHelp } from '@/features/help/ScreenHelp';
 
 export default function MethodsScreen() {
   const router = useRouter();
@@ -18,7 +19,7 @@ export default function MethodsScreen() {
   const { query, me, isAdmin } = useMembers();
   const methods = useQuery({ queryKey: methodsKey(userId), queryFn: fetchMethods });
   if (!query.data || !me || !methods.data) {
-    return <Screen back title={es.methods.title}><QueryStatus query={query.data ? methods : query} /></Screen>;
+    return <Screen back title={es.methods.title} action={<ScreenHelp id="medios" />}><QueryStatus query={query.data ? methods : query} /></Screen>;
   }
   const { members } = query.data;
   const payer = (id: string | null) => es.methods.paidBy(members.find((m) => m.id === id)?.name ?? es.methods.whoLoads);
@@ -30,7 +31,7 @@ export default function MethodsScreen() {
     <Circle><Icon name={methodKind(method) === 'cash' ? 'cash' : 'credit-card-outline'} color={colors.accent} /></Circle>
   );
   return (
-    <Screen back title={es.methods.title}>
+    <Screen back title={es.methods.title} action={<ScreenHelp id="medios" />}>
       {methods.data.length > 0 && (
         <Group>
           {methods.data.map((method) =>

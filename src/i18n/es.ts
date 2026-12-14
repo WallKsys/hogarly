@@ -1,6 +1,6 @@
 export const es = {
   appName: 'Hogarly',
-  theme: { title: 'Tema', system: 'Como el celular', light: 'Claro', dark: 'Oscuro' },
+  theme: { useLight: 'Usar modo claro', useDark: 'Usar modo oscuro' },
   pagination: {
     page: (page: number, total: number) => `Página ${page} de ${total}`,
     previous: 'Página anterior',
@@ -19,13 +19,7 @@ export const es = {
   },
   info: {
     about: (title: string) => `Más información sobre ${title}`,
-    editPurchase: 'Qué se puede cambiar',
-    copies: 'Qué copia',
-    budget: 'Qué cuenta para el tope',
-    outbox: 'Sin señal',
-    split: 'Qué cambia',
-    period: 'Qué cambia',
-    invitations: 'Cómo les llega',
+    screen: 'Ayuda de esta pantalla',
     claim: 'Alguien de la lista',
     extraCards: 'Tarjetas adicionales',
     auto: 'Confirmar solo',

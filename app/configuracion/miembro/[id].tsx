@@ -14,6 +14,7 @@ import { Button, Chips, ErrorText, Field, Help, LinkButton, Screen } from '@/ui/
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
 import { Gone } from '@/ui/Gone';
+import { ScreenHelp } from '@/features/help/ScreenHelp';
 
 const asOptions = (members: Member[]) => members.map((m) => ({ value: m.id, label: m.name }));
 
@@ -126,7 +127,7 @@ export default function MemberScreen() {
   const { query, me, isAdmin } = useMembers();
   const member = query.data?.members.find((m) => m.id === id);
   return (
-    <Screen back title={member?.name ?? es.members.title}>
+    <Screen back title={member?.name ?? es.members.title} action={<ScreenHelp id="miembro" />}>
       {query.data && me && member && isAdmin ? (
         <MemberForm key={member.id} member={member} household={query.data} me={me} />
       ) : query.data ? (

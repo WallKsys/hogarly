@@ -26,11 +26,9 @@ const scopeLabel: Record<EditScope, string> = { this: es.expenses.scopeThis, fol
 const scopeOptions = (choices: EditScope[]) => choices.map((value) => ({ value, label: scopeLabel[value] }));
 
 /** Una compra con sus cuotas: quién la cargó, cómo se reparte, y editarla, borrarla o moverla de resumen. */
-export function ExpenseDetail({ purchaseId, onDone, onEditing }: {
+export function ExpenseDetail({ purchaseId, onDone }: {
   purchaseId: string;
   onDone: () => void;
-  /** Para que el encabezado, que es de la pantalla, sepa que se está editando. */
-  onEditing?: (editing: boolean) => void;
 }) {
   const router = useRouter();
   const { userId } = useSession();
@@ -43,8 +41,7 @@ export function ExpenseDetail({ purchaseId, onDone, onEditing }: {
   // Solo para el ícono: sin ellas la fila se ve igual, con la inicial.
   const categories = useQuery({ queryKey: categoriesKey(userId), queryFn: fetchCategories });
   const { colors } = useTheme();
-  const [mode, setModeState] = useState<'view' | 'edit' | 'delete'>('view');
-  const setMode = (next: typeof mode) => { setModeState(next); onEditing?.(next === 'edit'); };
+  const [mode, setMode] = useState<'view' | 'edit' | 'delete'>('view');
   const [picked, setPicked] = useState<number | null>(null);
   const [scope, setScope] = useState<EditScope | null>(null);
   const remove = useSave((input: Parameters<typeof deletePurchase>[0]) => deletePurchase(input), () => onDone());

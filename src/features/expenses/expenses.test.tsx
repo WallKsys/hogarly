@@ -13,7 +13,7 @@ import { fetchMethods, type Method } from '@/features/payment-methods/api';
 import { es } from '@/i18n/es';
 import { ApiError } from '@/lib/api';
 import { openRow, pick } from '@/test/form';
-import { readBehindInfo } from '@/test/info';
+import { readInScreenHelp } from '@/test/info';
 import { renderScreen } from '@/test/renderScreen';
 import { palettes } from '@/ui/theme';
 
@@ -163,12 +163,10 @@ describe('la lista', () => {
 });
 
 describe('el detalle', () => {
-  test('la i de editar explica qué no se cambia, y solo está al editar', async () => {
+  test('la ayuda del detalle explica qué no se cambia al editar', async () => {
     await openDetail();
-    const edit = await screen.findByRole('button', { name: es.expenses.edit });
-    expect(screen.queryByRole('button', { name: es.info.about(es.info.editPurchase) })).toBeNull();
-    await fireEvent.press(edit);
-    await readBehindInfo(es.info.editPurchase, es.expenses.editHelp);
+    await screen.findByRole('button', { name: es.expenses.edit });
+    await readInScreenHelp(es.expenses.editHelp);
     expect(es.expenses.editHelp).toContain('el medio de pago');
   });
 

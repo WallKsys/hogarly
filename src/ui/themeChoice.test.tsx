@@ -10,7 +10,9 @@ import { clearOutbox } from '@/offline/storage';
 import { clearCache } from '@/offline/persist';
 import { renderScreen } from '@/test/renderScreen';
 import { chooseTheme, loadTheme } from '@/ui/themeChoice';
+import { useScheme } from '@/ui/useScheme';
 
+jest.mock('@/ui/useScheme', () => ({ useScheme: jest.fn(() => 'light') }));
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/features/auth/api', () => ({ signOut: jest.fn() }));
 jest.mock('@/features/outbox/OutboxProvider', () => ({ ...jest.requireActual('@/features/outbox/OutboxProvider'), useOutbox: () => ({ waiting: 0, rejected: 0, wipe: async () => {} }) }));
@@ -61,20 +63,14 @@ test('cerrar sesión no la borra', async () => {
   await expect(stored()).resolves.toBe('dark');
 });
 
-test('en Tu cuenta se elige y se aplica al tocar, sin Guardar, y queda marcada', async () => {
-  const view = await renderScreen(Configuracion);
-  void view;
-  const radio = (name: string) => screen.findByRole('radio', { name });
-  expect(await radio(es.theme.system)).toBeChecked();
-  await fireEvent.press(await radio(es.theme.light));
-  expect(apply).toHaveBeenLastCalledWith('light');
-  await expect(stored()).resolves.toBe('light');
-  expect(screen.getByRole('radio', { name: es.theme.light })).toBeChecked();
-  expect(screen.queryByRole('button', { name: es.settings.save })).toBeNull();
-});
-
-test('al volver a abrir sigue marcada', async () => {
-  await AsyncStorage.setItem('hogarly-theme', 'dark');
+test.each([
+  ['light', es.theme.useDark, 'dark'],
+  ['dark', es.theme.useLight, 'light'],
+] as const)('con la app en %s, el ícono de Configuración la pasa al otro modo y lo guarda', async (scheme, label, next) => {
+  jest.mocked(useScheme).mockReturnValue(scheme);
   await renderScreen(Configuracion);
-  expect(await screen.findByRole('radio', { name: es.theme.dark, checked: true })).toBeTruthy();
+  await fireEvent.press(await screen.findByRole('button', { name: label }));
+  expect(apply).toHaveBeenLastCalledWith(next);
+  await expect(stored()).resolves.toBe(next);
+  expect(screen.queryByRole('radio')).toBeNull();
 });

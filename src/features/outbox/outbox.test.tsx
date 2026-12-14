@@ -8,7 +8,7 @@ import { OutboxBanner } from '@/features/outbox/OutboxBanner';
 import { es } from '@/i18n/es';
 import { ApiError } from '@/lib/api';
 import { saveOutbox } from '@/offline/storage';
-import { readBehindInfo } from '@/test/info';
+import { readInScreenHelp } from '@/test/info';
 import { renderScreen } from '@/test/renderScreen';
 import { Screen } from '@/ui/controls';
 
@@ -43,9 +43,9 @@ beforeEach(() => {
 // La cola termina de guardar en segundo plano: que no pise lo que siembra la prueba siguiente.
 afterEach(async () => { for (let i = 0; i < 50; i++) await Promise.resolve(); });
 
-test('cómo se envía lo cargado sin señal está detrás de la i', async () => {
+test('cómo se envía lo cargado sin señal está en la ayuda', async () => {
   await renderScreen(Lista);
-  await readBehindInfo(es.info.outbox, es.outbox.help);
+  await readInScreenHelp(es.outbox.help);
 });
 
 describe('el aviso', () => {

@@ -16,6 +16,7 @@ import { Chips, Empty, Group, Help, InfoRow, Initial, Row, Screen } from '@/ui/c
 import { Hero } from '@/ui/Hero';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useRefresh } from '@/features/recurring/useRefresh';
+import { ScreenHelp } from '@/features/help/ScreenHelp';
 
 /** Quién le debe a quién, con cada persona; tocar una abre el detalle. Si el hogar es abierto, también cómo saldar todo. */
 export function Saldos() {
@@ -32,7 +33,7 @@ export function Saldos() {
 
   if (!members.data || !me || !info.data || !pairs.data) {
     return (
-      <Screen tab title={es.balances.tab} refresh={refresh}>
+      <Screen tab title={es.balances.tab} action={<ScreenHelp id="saldos" />} refresh={refresh}>
         <OutboxBanner />
         <QueryStatus query={[members, info, pairs].find((q) => !q.data) ?? pairs} />
       </Screen>
@@ -75,6 +76,7 @@ export function Saldos() {
       tab
       hero={(
         <Hero
+          action={<ScreenHelp id="saldos" onHero />}
           {...first!}
           more={more}
           caption={`${es.balances.title} · ${formatDate(startsOn)} – ${formatDate(endsOn)}`}

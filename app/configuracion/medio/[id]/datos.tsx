@@ -33,7 +33,7 @@ function EditMethod({ method, members, me, today }: { method: Method; members: M
 
 export default function MethodDataScreen() {
   return (
-    <MethodPage title={es.methods.data}>
+    <MethodPage help="medio-datos" title={es.methods.data}>
       {({ method, members, me, today }) => <EditMethod key={method.id} method={method} members={members} me={me} today={today} />}
     </MethodPage>
   );

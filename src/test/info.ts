@@ -9,3 +9,10 @@ export async function readBehindInfo(title: string, text: string) {
   expect(screen.getByText(text)).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: es.nav.close }));
 }
+
+/** Abre el ? de la pantalla y comprueba que ahí se lee ese texto. Deja la hoja cerrada. */
+export async function readInScreenHelp(text: string) {
+  await fireEvent.press(await screen.findByRole('button', { name: es.info.screen }));
+  expect(screen.getByText(text, { exact: false })).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: es.nav.close }));
+}

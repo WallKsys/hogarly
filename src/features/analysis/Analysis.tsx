@@ -24,6 +24,7 @@ import { QueryStatus } from '@/ui/QueryStatus';
 import { SheetRow } from '@/ui/Sheet';
 import { useTheme } from '@/ui/theme';
 import { useRefresh } from '@/features/recurring/useRefresh';
+import { ScreenHelp } from '@/features/help/ScreenHelp';
 
 type SubView = 'summary' | 'categories' | 'transfers';
 type RangeChoice = '6' | '12' | 'all' | 'custom';
@@ -113,7 +114,7 @@ export function Analysis() {
 
   if (!info.data || !cycles.data) {
     return (
-      <Screen tab title={es.analysis.tab} refresh={refresh}>
+      <Screen tab title={es.analysis.tab} action={<ScreenHelp id="analisis" />} refresh={refresh}>
         <QueryStatus query={info.data ? cycles : info} />
       </Screen>
     );
@@ -121,7 +122,7 @@ export function Analysis() {
 
   if (windowCycles.length === 0) {
     return (
-      <Screen tab title={es.analysis.tab} refresh={refresh}>
+      <Screen tab title={es.analysis.tab} action={<ScreenHelp id="analisis" />} refresh={refresh}>
         <Empty>{es.analysis.emptyHistory}</Empty>
       </Screen>
     );
@@ -242,7 +243,7 @@ export function Analysis() {
   });
 
   return (
-    <Screen tab title={es.analysis.tab} refresh={refresh}>
+    <Screen tab title={es.analysis.tab} action={<ScreenHelp id="analisis" />} refresh={refresh}>
       <Segmented<SubView> label={es.analysis.section} options={subViews} value={activeView} onChange={setView} />
 
       <Group>
