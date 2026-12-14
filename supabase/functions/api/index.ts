@@ -5,7 +5,7 @@ import { verify } from './auth.ts';
 import { asUser, openDatabase } from './db.ts';
 import { toFailure } from './errors.ts';
 import { parseCall, runCall } from './ops/index.ts';
-import { notifies } from './notifying.ts';
+import { notifies, sendTrigger } from './notifying.ts';
 
 const env = (name: string) => {
   const value = Deno.env.get(name);
@@ -23,11 +23,8 @@ function triggerNotifications(): void {
   const secret = Deno.env.get('NOTIFY_SECRET') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   const baseUrl = Deno.env.get('SUPABASE_URL');
   if (!secret || !baseUrl) return;
-  void fetch(`${baseUrl}/functions/v1/send-notifications`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ checkStatements: false }),
-  }).catch(() => {});
+  // Sin esto la función puede apagarse al responder, con el pedido a medio salir.
+  EdgeRuntime.waitUntil(sendTrigger(baseUrl, secret));
 }
 
 Deno.serve(async (req) => {
