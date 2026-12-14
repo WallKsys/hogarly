@@ -2,6 +2,7 @@
 // función (Deno), por eso los imports llevan la extensión.
 import type { z } from 'zod';
 import { categories } from './categories.ts';
+import { diagnostics } from './diagnostics.ts';
 import { household } from './household.ts';
 import { invitations } from './invitations.ts';
 import { members } from './members.ts';
@@ -21,6 +22,7 @@ export const contract = {
   ...purchases,
   ...recurring,
   ...payments,
+  ...diagnostics,
 } satisfies { [op: string]: { input: z.ZodType; output: z.ZodType } };
 
 export type Op = keyof typeof contract;

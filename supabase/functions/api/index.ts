@@ -2,6 +2,7 @@
 // como quien llama y responde { ok: true, result } o { ok: false, error: { key, ...datos } }.
 import { createClient } from '@supabase/supabase-js';
 import { verify } from './auth.ts';
+import { callLine } from './callLog.ts';
 import { asUser, openDatabase } from './db.ts';
 import { toFailure } from './errors.ts';
 import { parseCall, runCall } from './ops/index.ts';
@@ -28,14 +29,19 @@ function triggerNotifications(): void {
 }
 
 Deno.serve(async (req) => {
+  const started = performance.now();
+  let op = 'desconocida';
   try {
     const claims = await verify(req.headers.get('Authorization'), getClaims);
     const call = parseCall(await req.json().catch(() => undefined));
+    op = call.op;
     const result = await asUser(claims, (ctx) => runCall(ctx, call));
     if (notifies(call.op)) triggerNotifications();
+    console.log(callLine(op, performance.now() - started, 'ok'));
     return Response.json({ ok: true, result });
   } catch (e) {
     const { status, error } = toFailure(e);
+    console.log(callLine(op, performance.now() - started, error.key));
     return Response.json({ ok: false, error }, { status });
   }
 });
