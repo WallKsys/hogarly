@@ -11,7 +11,7 @@ import {
 } from '@/features/expenses/api';
 import { DateFields, PeriodNote, useDateChoice } from '@/features/expenses/DateChoice';
 import { OptionalConcept } from '@/features/expenses/OptionalConcept';
-import { Saved } from '@/features/expenses/Saved';
+import { useSaved } from '@/features/expenses/useSaved';
 import { MethodPicker } from '@/features/expenses/MethodPicker';
 import { SplitSheetRow } from '@/features/expenses/SplitChoice';
 import { gridCategories } from '@/features/household/categoryUsage';
@@ -55,8 +55,8 @@ function RefundFields({ data, title, top, onDone, refundOf }: Props & { data: Fo
   const [picked, setPicked] = useState<string | null>(refundOf ?? null);
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
-  const [result, setResult] = useState<Output<'createRefund'> | null>(null);
-  const save = useSave((input: Input<'createRefund'>) => createRefund(input), setResult);
+  const saved = useSaved(onDone);
+  const save = useSave((input: Input<'createRefund'>) => createRefund(input), (result) => saved(result.countsIn));
 
   // La búsqueda espera a que se deje de escribir.
   useEffect(() => {
@@ -74,7 +74,6 @@ function RefundFields({ data, title, top, onDone, refundOf }: Props & { data: Fo
   const split = useSplitChoice({ household, me, method, card });
   const date = useDateChoice(info);
   const persons = household.members.filter((m) => m.kind === 'person');
-  if (result) return <Screen back {...(title && { title })} action={<ScreenHelp id="cargar-reintegro" />}><Saved countsIn={result.countsIn} onDone={onDone} /></Screen>;
 
   // Vinculado, la moneda es la de la compra; suelto, se elige como en un gasto.
   const currency = from?.currencyCode ?? chosen;

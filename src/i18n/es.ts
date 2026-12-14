@@ -237,7 +237,7 @@ export const es = {
     saveExpense: 'Guardar gasto',
     saveRefund: 'Guardar reintegro',
     saved: 'Guardado.',
-    countsIn: (from: string, to: string) => `Cuenta en ${from} – ${to}`,
+    savedIn: (from: string, to: string) => `Guardado. Cuenta en ${from} – ${to}.`,
     done: 'Listo',
     cancel: 'Cancelar',
     private: 'Privado',

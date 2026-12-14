@@ -6,7 +6,7 @@ import { amountFits, formatAmount, installmentAmounts, parseAmount } from '@/dom
 import { DateFields, PeriodNote, useDateChoice } from '@/features/expenses/DateChoice';
 import { OptionalConcept } from '@/features/expenses/OptionalConcept';
 import { RefundForm } from '@/features/expenses/RefundForm';
-import { Saved, SavedOffline } from '@/features/expenses/Saved';
+import { useSaved } from '@/features/expenses/useSaved';
 import { MethodPicker } from '@/features/expenses/MethodPicker';
 import { SplitSheetRow } from '@/features/expenses/SplitChoice';
 import { gridCategories } from '@/features/household/categoryUsage';
@@ -85,14 +85,14 @@ function PurchaseFields({ data, title, top, onDone }: PurchaseProps & { data: Fo
   const [kind, setKind] = useState<'total' | 'perInstallment'>('total');
   const [firstText, setFirstText] = useState('1');
   const [paidById, setPaidById] = useState<string | null>(null);
-  const [result, setResult] = useState<{ kind: 'sent'; countsIn: Output<'createPurchase'>['countsIn'] } | { kind: 'queued' } | null>(null);
+  const saved = useSaved(onDone);
   const outbox = useOutbox();
   const save = useSave(async (input: Input<'createPurchase'>) => {
     // Con señal sale al instante; sin señal queda guardada en el celular y se envía sola.
     const sent = await outbox.submit({ op: 'createPurchase', input });
     if (sent.kind === 'rejected') throw sent.error;
     return sent.kind === 'sent' ? { kind: 'sent' as const, countsIn: (sent.output as Output<'createPurchase'>).countsIn } : sent;
-  }, setResult);
+  }, (result) => saved(result.kind === 'sent' ? result.countsIn : null));
 
   const method = methods.find((m) => m.id === methodId) ?? methods[0]!;
   const card = method.cards.find((c) => c.id === cardId) ?? null;
@@ -101,13 +101,6 @@ function PurchaseFields({ data, title, top, onDone }: PurchaseProps & { data: Fo
   const split = useSplitChoice({ household, me, method, card });
   const date = useDateChoice(info);
   const persons = household.members.filter((m) => m.kind === 'person');
-  if (result) {
-    return (
-      <Screen back {...(title && { title })} action={<ScreenHelp id="cargar-gasto" />}>
-        {result.kind === 'sent' ? <Saved countsIn={result.countsIn} onDone={onDone} /> : <SavedOffline onDone={onDone} />}
-      </Screen>
-    );
-  }
 
   const exponent = currencyExponent(currency) ?? 2;
   const amountMinor = parseAmount(amountText, exponent);

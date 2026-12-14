@@ -100,11 +100,12 @@ test('volver a la moneda del fijo repone la estimación', async () => {
   await waitFor(() => expect(confirmOccurrence).toHaveBeenCalledWith({ occurrenceId: 'o1', amount: 100000, currencyCode: 'ARS' }));
 });
 
-test('confirmar sin tocar nada manda lo que se ve y muestra en qué período cuenta', async () => {
+test('confirmar sin tocar nada manda lo que se ve, vuelve y avisa', async () => {
   await open();
   await press(es.recurring.confirmNow);
   await waitFor(() => expect(confirmOccurrence).toHaveBeenCalledWith({ occurrenceId: 'o1', amount: 100000, currencyCode: 'ARS' }));
-  expect(await screen.findByText(es.expenses.countsIn(formatDate('2026-11-25'), formatDate('2026-12-24')))).toBeTruthy();
+  expect(await screen.findByText(es.expenses.saved)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: es.expenses.done })).toBeNull();
 });
 
 test('con otro monto pregunta si cambia la estimación (por defecto no) y lo manda', async () => {

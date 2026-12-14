@@ -6,7 +6,7 @@ import { canEditExpense } from '@/domain/permissions';
 import { formatAmount, parseAmount } from '@/domain/purchase';
 import { useSession } from '@/features/auth/SessionProvider';
 import { fetchHouseholdInfo, householdInfoKey } from '@/features/expenses/api';
-import { Saved } from '@/features/expenses/Saved';
+import { useSaved } from '@/features/expenses/useSaved';
 import { CurrencyAmountField } from '@/features/household/CurrencyAmountField';
 import { useMembers } from '@/features/members/useMembers';
 import { confirmOccurrence, fetchOccurrence, fetchRecurring, occurrenceKey, recurringKey } from '@/features/recurring/api';
@@ -28,7 +28,7 @@ export function ConfirmOccurrence({ occurrenceId, onDone }: { occurrenceId: stri
   const [amountText, setAmountText] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const [updateEstimate, setUpdateEstimate] = useState(false);
-  const [result, setResult] = useState<Output<'confirmOccurrence'> | null>(null);
+  const saved = useSaved(onDone);
   // Si mientras tanto cambian la moneda del fijo, lo escrito era de la anterior: se descarta y se avisa.
   const [seenCurrency, setSeenCurrency] = useState<string>();
   const [switched, setSwitched] = useState(false);
@@ -42,12 +42,11 @@ export function ConfirmOccurrence({ occurrenceId, onDone }: { occurrenceId: stri
       setSwitched(true);
     }
   }
-  const save = useSave((input: Input<'confirmOccurrence'>) => confirmOccurrence(input), setResult);
+  const save = useSave((input: Input<'confirmOccurrence'>) => confirmOccurrence(input), (result) => saved(result.countsIn));
 
   if (!recurring.data || !info.data || !members.data || occurrence.data === undefined) {
     return <QueryStatus query={[occurrence, recurring, info, members].find((q) => q.data === undefined) ?? occurrence} />;
   }
-  if (result) return <Saved countsIn={result.countsIn} onDone={onDone} />;
   const found = occurrence.data;
   const fijo = found ? recurring.data.find((r) => r.id === found.recurringId) : undefined;
   if (!found || !fijo) return <Gone>{es.recurring.gone}</Gone>;
