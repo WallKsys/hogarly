@@ -7,6 +7,7 @@ import { AppState } from 'react-native';
 import { checkSessionIfRejected } from '@/features/auth/checkSession';
 import { SessionExpired } from '@/features/auth/SessionExpired';
 import { SignOutButton } from '@/features/auth/SignOutButton';
+import { startErrorReporting } from '@/features/diagnostics/start';
 import { rememberStoredSession, SessionProvider, useSession } from '@/features/auth/SessionProvider';
 import { nextRoute, type Invitations } from '@/features/household/nextRoute';
 import { Invited } from '@/features/invitations/Invited';
@@ -27,6 +28,8 @@ import { NoticeHost } from '@/ui/notice';
 import { loadTheme } from '@/ui/themeChoice';
 
 rememberStoredSession();
+
+startErrorReporting();
 
 /** Si algo falla al dibujar, en vez de cerrarse la app. */
 export const ErrorBoundary = Crashed;
