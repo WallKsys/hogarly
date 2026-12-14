@@ -170,6 +170,18 @@ describe('Fijos: pendientes de varios períodos', () => {
   });
 });
 
+describe('Fijos: borrados', () => {
+  test('lo confirmado de un fijo borrado ya no viene en la lista, y la pantalla sigue andando', async () => {
+    jest.mocked(fetchRecurring).mockResolvedValue([internet]);
+    jest.mocked(fetchOccurrences).mockResolvedValue([pending({ status: 'confirmed', transactionId: 't1' })]);
+    jest.mocked(fetchPendingOccurrences).mockResolvedValue([]);
+    await openFijos();
+    expect(await screen.findByText(es.recurring.nothingToConfirm)).toBeTruthy();
+    expect(await screen.findByText(/Internet/)).toBeTruthy();
+    expect(screen.queryByText('Alquiler')).toBeNull();
+  });
+});
+
 describe('Fijos: todos', () => {
   test('lista cada fijo con su estimación, su regla en palabras, si es automático y el candado de lo privado', async () => {
     await openFijos();
