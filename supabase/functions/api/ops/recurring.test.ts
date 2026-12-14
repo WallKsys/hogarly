@@ -657,3 +657,86 @@ describe('fijo con reparto propio cuando sale un participante', () => {
       .toEqual({ key: 'rule', reason: 'split_invalid' });
   });
 });
+
+// ---------------------------------------------------------------------------------------------
+// Borrar: lógico. Sale de la lista y no se repite; lo cargado queda
+// ---------------------------------------------------------------------------------------------
+const remove = (ctx: Ctx, id: string, version = 1) => run(ctx, 'deleteRecurring', { id, version });
+const mark = (tx: Tx, id: string) => tx<{ deleted: boolean; by: string | null }[]>`
+  select deleted_at is not null as deleted, deleted_by_member_id as by from public.recurring_expenses where id = ${id}`;
+/** Una ocurrencia más de un fijo, en un período anterior. */
+async function pastOccurrence(recurringId: string): Promise<string> {
+  const id = crypto.randomUUID();
+  await asOwner(async (tx) => {
+    await tx`insert into public.billing_cycles (id, household_id, seq, starts_on, ends_on)
+             values (${C_PAST}, ${HH}, -1, current_date - 40, current_date - 11) on conflict (id) do nothing`;
+    await tx`insert into public.recurring_occurrences (id, household_id, recurring_id, cycle_id, expected_on, estimated_minor)
+             values (${id}, ${HH}, ${recurringId}, ${C_PAST}, current_date - 20, 100000)`;
+  });
+  return id;
+}
+
+describe('deleteRecurring', () => {
+  test('lo marca borrado, saltea lo pendiente de cualquier período y deja lo confirmado con su gasto', async () => {
+    const { recurringId, occurrenceId } = await withOccurrence();
+    const past = await pastOccurrence(recurringId);
+    await as(ANA, async (ctx) => {
+      await confirm(ctx, occurrenceId);
+      const [row] = await ctx.tx<{ version: number }[]>`select version from public.recurring_expenses where id = ${recurringId}`;
+      expect(await remove(ctx, recurringId, row!.version)).toBeNull();
+      expect((await mark(ctx.tx, recurringId))[0]).toEqual({ deleted: true, by: ANA_M });
+      expect((await occurrenceRow(ctx.tx, past))[0]!.status).toBe('skipped');
+      expect((await occurrenceRow(ctx.tx, occurrenceId))[0]).toMatchObject({ status: 'confirmed' });
+      expect(await expense(ctx.tx, occurrenceId)).toHaveLength(1);
+    });
+  });
+
+  test('borrar dos veces no falla', async () => {
+    const id = await owned();
+    await as(ANA, async (ctx) => {
+      expect(await remove(ctx, id)).toBeNull();
+      expect(await remove(ctx, id)).toBeNull();
+    });
+  });
+
+  test('si alguien lo cambió antes, stale; uno que no existe, not_found', async () => {
+    const id = await owned();
+    await as(ANA, async (ctx) => expect(await failure(remove(ctx, id, 7))).toEqual({ key: 'stale' }));
+    await as(ANA, async (ctx) => expect(await failure(remove(ctx, crypto.randomUUID()))).toEqual({ key: 'not_found' }));
+  });
+
+  test('un miembro común no borra el fijo de otro; uno terminado se borra', async () => {
+    const other = await owned();
+    await as(CARO, async (ctx) => expect(await failure(remove(ctx, other))).toEqual({ key: 'no_permission' }));
+    const ended = await owned({ starts_on: addDays(TODAY, -40), ends_on: addDays(TODAY, -10) });
+    await as(ANA, async (ctx) => {
+      expect(await remove(ctx, ended)).toBeNull();
+      expect((await mark(ctx.tx, ended))[0]!.deleted).toBe(true);
+    });
+  });
+
+  test('borrado, sincronizar no le crea ocurrencias ni confirma el automático de hoy', async () => {
+    const without = await owned({ rule: dayOf(TODAY), auto: true });
+    const withOne = await owned({ rule: dayOf(TODAY), auto: true });
+    const pendingId = await pastOccurrence(withOne);
+    await as(ANA, async (ctx) => {
+      await remove(ctx, without);
+      await remove(ctx, withOne);
+      expect(await sync(ctx)).toEqual({ created: 0, confirmed: 0 });
+      expect(await allOccurrences(ctx.tx, without)).toEqual([]);
+      expect((await occurrenceRow(ctx.tx, pendingId))[0]!.status).toBe('skipped');
+    });
+  });
+
+  test('desde una pantalla vieja, editarlo es not_found y confirmar su pendiente dice que ya se salteó', async () => {
+    const { recurringId, occurrenceId } = await withOccurrence();
+    await as(ANA, async (ctx) => {
+      await remove(ctx, recurringId);
+      expect(await failure(edit(ctx, { recurringId, version: 1 }))).toEqual({ key: 'not_found' });
+    });
+    await as(ANA, async (ctx) => {
+      await remove(ctx, recurringId);
+      expect(await failure(confirm(ctx, occurrenceId))).toEqual(rule('occurrence_done'));
+    });
+  });
+});
