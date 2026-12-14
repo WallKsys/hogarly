@@ -1,4 +1,4 @@
-import { occurrenceDate, periodsDue } from '@/domain/recurring';
+import { occurrenceDate, periodsDue, startAllowed } from '@/domain/recurring';
 import type { Cycle } from '@/domain/cycles';
 
 const cycle = (startsOn: string, endsOn: string, seq = 0): Cycle => ({ seq, startsOn, endsOn });
@@ -33,4 +33,13 @@ describe('periodsDue', () => {
   test('con ends_on no entran los períodos posteriores', () => {
     expect(periodsDue({ ...base, endsOn: '2026-12-20' }).map((p) => p.expectedOn)).toEqual(['2026-11-10', '2026-12-10']);
   });
+});
+
+test.each([
+  ['antes del período en curso', '2026-11-30', false],
+  ['desde que empieza el período en curso', '2026-12-01', true],
+  ['366 días hacia adelante', '2027-12-14', true],
+  ['más lejos', '2027-12-15', false],
+])('un fijo puede empezar %s: %s → %s', (_case, startsOn, allowed) => {
+  expect(startAllowed(startsOn, { currentStartsOn: '2026-12-01', today: '2026-12-13' })).toBe(allowed);
 });

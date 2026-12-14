@@ -1,5 +1,5 @@
 import { DomainError } from '@/domain/errors';
-import { proposeParticipants, splitByWeights, splitMoney, visibilityFor } from '@/domain/expenseSplit';
+import { proposeParticipants, splitByWeights, splitMoney, splitPlan, survivingParts, visibilityFor, type SplitPerson } from '@/domain/expenseSplit';
 
 const equal = (...ids: string[]) => ids.map((memberId) => ({ memberId, value: 1 }));
 
@@ -130,5 +130,63 @@ describe('splitByWeights (cambiar el monto sin tocar quiénes participan ni cuá
   });
   test('sin pesos es split_total', () => {
     expect(() => splitByWeights(100, [{ memberId: 'a', weight: 0 }])).toThrow(DomainError);
+  });
+});
+
+describe('splitPlan', () => {
+  const person = (id: string, change: Partial<SplitPerson> = {}): SplitPerson => ({ id, active: true, kind: 'person', weight: 1, visibility: 'open', ...change });
+  const members = [
+    person('ana', { weight: 60 }), person('beto', { weight: 40, visibility: 'private' }),
+    person('dora', { active: false }), person('fondo', { kind: 'fund' }),
+  ];
+  const invalid = expect.objectContaining({ key: 'rule', data: { reason: 'split_invalid' } });
+
+  test('lo común en partes iguales: las personas activas, sin el fondo ni quien salió', () => {
+    expect(splitPlan({ scope: 'common', basis: 'equal' }, [person('ana'), person('beto'), members[2]!, members[3]!])).toEqual({
+      scope: 'common', basis: 'equal', visibility: 'open', parts: [{ memberId: 'ana', value: 1 }, { memberId: 'beto', value: 1 }],
+    });
+  });
+  test('lo común en porcentajes usa el peso de cada persona', () => {
+    expect(splitPlan({ scope: 'common', basis: 'percentage' }, members).parts).toEqual([{ memberId: 'ana', value: 6000 }, { memberId: 'beto', value: 4000 }]);
+  });
+  test('quien pesa 0 figura con 0', () => {
+    const parts = splitPlan({ scope: 'common', basis: 'equal' }, [person('ana'), person('beto', { weight: 0 })]).parts;
+    expect(parts).toEqual([{ memberId: 'ana', value: 1 }, { memberId: 'beto', value: 0 }]);
+  });
+  test('personal: solo esa persona, y es privado si ella lo es', () => {
+    expect(splitPlan({ scope: 'personal', memberId: 'beto' }, members)).toEqual({
+      scope: 'personal', basis: 'equal', visibility: 'private', parts: [{ memberId: 'beto', value: 1 }],
+    });
+  });
+  test('en un reparto parcial, quien pesa 0 no lo vuelve privado', () => {
+    const parts = [{ memberId: 'ana', value: 1 }, { memberId: 'beto', value: 0 }];
+    expect(splitPlan({ scope: 'partial', basis: 'equal', parts }, members).visibility).toBe('open');
+  });
+  test.each([
+    ['persona repetida', ['ana', 'ana']], ['quien salió', ['ana', 'dora']], ['el fondo', ['ana', 'fondo']], ['alguien de otro hogar', ['otro']],
+  ])('no admite %s', (_case, ids) => {
+    expect(() => splitPlan({ scope: 'partial', basis: 'equal', parts: equal(...ids) }, members)).toThrow(invalid);
+  });
+  test('en partes iguales nadie vale más de 1', () => {
+    expect(() => splitPlan({ scope: 'partial', basis: 'equal', parts: [{ memberId: 'ana', value: 2 }] }, members)).toThrow(invalid);
+  });
+});
+
+describe('survivingParts', () => {
+  const saved = (...weights: [string, number][]) => weights.map(([memberId, weight]) => ({ memberId, weight }));
+
+  test('si nadie salió, queda lo guardado', () => {
+    expect(survivingParts('percentage', saved(['ana', 50], ['beto', 50]), new Set(['ana', 'beto'])))
+      .toEqual([{ memberId: 'ana', value: 5000 }, { memberId: 'beto', value: 5000 }]);
+  });
+  test('en partes iguales quedan quienes siguen', () => {
+    expect(survivingParts('equal', saved(['ana', 1], ['beto', 1], ['dora', 1]), new Set(['ana', 'beto']))).toEqual(equal('ana', 'beto'));
+  });
+  test('en porcentajes, la parte de quien salió se reparte en proporción', () => {
+    expect(survivingParts('percentage', saved(['ana', 50], ['beto', 30], ['dora', 20]), new Set(['ana', 'beto'])))
+      .toEqual([{ memberId: 'ana', value: 6250 }, { memberId: 'beto', value: 3750 }]);
+  });
+  test('si salieron todos, queda lo guardado (y el reparto después lo rechaza)', () => {
+    expect(survivingParts('equal', saved(['dora', 1]), new Set(['ana']))).toEqual(equal('dora'));
   });
 });

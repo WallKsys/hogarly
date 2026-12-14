@@ -5,7 +5,7 @@ import { DomainError, type RuleReason } from '@/domain/errors.ts';
 import { canManage } from '@/domain/permissions.ts';
 import type { Ctx } from '../db.ts';
 import type { Me } from './me.ts';
-import { householdMembers, type Row } from './members.ts';
+import { householdMembers, type Row } from './shared.ts';
 
 type Tx = Ctx['tx'];
 

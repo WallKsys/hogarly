@@ -3,6 +3,13 @@
 import type { Cycle } from './cycles.ts';
 import { addDays, nextOccurrence, type DateRule, type LocalDate } from './dateRule.ts';
 
+/** Un año y un día hacia adelante: más lejos, el inicio de un fijo no tiene sentido. */
+const MAX_AHEAD_DAYS = 366;
+
+/** Un fijo empieza desde el período en curso en adelante, y no más de un año lejos. */
+export const startAllowed = (startsOn: LocalDate, { currentStartsOn, today }: { currentStartsOn: LocalDate; today: LocalDate }): boolean =>
+  startsOn >= currentStartsOn && startsOn <= addDays(today, MAX_AHEAD_DAYS);
+
 /** La primera fecha de la regla dentro del período; si no cae ninguna, el último día del período. */
 export function occurrenceDate(rule: DateRule, cycle: Cycle): LocalDate {
   const first = nextOccurrence(rule, addDays(cycle.startsOn, -1));

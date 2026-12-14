@@ -503,11 +503,11 @@ describe('salida con saldos y cuotas futuras', () => {
   const seedTx = async (opts: { id: string; cycleId: string; paidBy: string; amount: number; shares: [string, number][] }) => {
     await asOwner(async (tx) => {
       await tx`insert into public.purchases (id, household_id, payment_method_id, purchased_on, first_installment, installment_count, created_by_member_id)
-               values (${opts.id}, ${CASA}, ${VISA}, current_date, 1, 1, ${opts.paidBy})`;
+               values (${opts.id}, ${CASA}, ${VISA}, private.household_today(${CASA}), 1, 1, ${opts.paidBy})`;
       const [row] = await tx<{ id: string }[]>`
         insert into public.transactions (household_id, purchase_id, cycle_id, category_id, payment_method_id, paid_by_member_id,
           purchased_on, amount_minor, scope, visibility, created_by_member_id)
-        values (${CASA}, ${opts.id}, ${opts.cycleId}, ${CAT}, ${VISA}, ${opts.paidBy}, current_date, ${opts.amount}, 'common', 'open', ${opts.paidBy})
+        values (${CASA}, ${opts.id}, ${opts.cycleId}, ${CAT}, ${VISA}, ${opts.paidBy}, private.household_today(${CASA}), ${opts.amount}, 'common', 'open', ${opts.paidBy})
         returning id`;
       for (const [memberId, shareAmt] of opts.shares) {
         await tx`insert into public.transaction_shares (transaction_id, household_id, member_id, amount_minor)
@@ -528,7 +528,7 @@ describe('salida con saldos y cuotas futuras', () => {
   test('con pago pendiente por confirmar: rechaza con has_pending_payments si no hay permiso', async () => {
     await asOwner((tx) => tx`
       insert into public.settlement_payments (id, household_id, from_member_id, to_member_id, amount_minor, paid_on, status, created_by_member_id)
-      values (${m('f1')}, ${CASA}, ${beto}, ${caro}, 2_000, current_date, 'pending', ${beto})`);
+      values (${m('f1')}, ${CASA}, ${beto}, ${caro}, 2_000, private.household_today(${CASA}), 'pending', ${beto})`);
     expect(await failure(call(BETO, 'leaveHousehold', { successors: [], archive: true })))
       .toEqual({ key: 'rule', reason: 'has_pending_payments' });
   });

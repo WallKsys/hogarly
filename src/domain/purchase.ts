@@ -2,6 +2,8 @@
 // leen del texto, sin pasar por números de punto flotante. Los imports llevan la extensión porque
 // Deno también carga este archivo.
 
+import { DomainError } from './errors.ts';
+
 /** El monto que se carga: el total de la compra o lo que vale cada cuota. */
 export type AmountInput = { kind: 'total' | 'perInstallment'; minor: number };
 
@@ -64,4 +66,20 @@ export function installmentNumbers(count: number, first: number): number[] {
 /** El período (por orden) de la cuota `number`, si la cuota `first` cae en `firstSeq`. */
 export function installmentSeq(firstSeq: number, first: number, number: number): number {
   return firstSeq + (number - first);
+}
+
+/**
+ * Quién pagó: el pagador del medio; si no tiene (efectivo), el elegido o quien carga. Elegir otro que el
+ * del medio, o alguien que no está en el hogar, es `payer_invalid`.
+ */
+export function payerFor({ methodPayerId, chosenId, callerId, members }: {
+  methodPayerId: string | null;
+  chosenId: string | undefined;
+  callerId: string;
+  members: { id: string; active: boolean }[];
+}): string {
+  const payerId = methodPayerId ?? chosenId ?? callerId;
+  const other = methodPayerId !== null && chosenId !== undefined && chosenId !== methodPayerId;
+  if (other || !members.some((m) => m.id === payerId && m.active)) throw new DomainError('rule', { reason: 'payer_invalid' });
+  return payerId;
 }

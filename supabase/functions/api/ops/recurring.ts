@@ -3,27 +3,23 @@
 // privado que no ve, no existe.
 import type { z } from 'zod';
 import type { contract } from '@/contract/index.ts';
-import { addDays, sameRule, type DateRule } from '@/domain/dateRule.ts';
+import { sameRule, type DateRule } from '@/domain/dateRule.ts';
 import { DomainError } from '@/domain/errors.ts';
-import { splitByWeights } from '@/domain/expenseSplit.ts';
-import { canEditExpense } from '@/domain/permissions.ts';
+import { survivingParts } from '@/domain/expenseSplit.ts';
+import { canEditRecord } from '@/domain/permissions.ts';
+import { payerFor } from '@/domain/purchase.ts';
 import type { Cycle } from '@/domain/cycles.ts';
-import { occurrenceDate, periodsDue } from '@/domain/recurring.ts';
-import { fromWeight } from '@/domain/split.ts';
+import { occurrenceDate, periodsDue, startAllowed } from '@/domain/recurring.ts';
 import type { Ctx } from '../db.ts';
 import { rule } from './access.ts';
 import { ensureCycleForDate } from './cycles.ts';
 import { me } from './me.ts';
-import { householdMembers } from './members.ts';
-import { checkCurrency, createPurchase, methodOf, planSplit, savedResult } from './purchases.ts';
-import { householdToday } from './statements.ts';
+import { createPurchase, methodOf, planSplit, savedResult } from './purchases.ts';
+import { checkCurrency, householdMembers, householdToday } from './shared.ts';
 
 type Tx = Ctx['tx'];
 type In<O extends keyof typeof contract> = z.output<(typeof contract)[O]['input']>;
 type Out<O extends keyof typeof contract> = z.output<(typeof contract)[O]['output']>;
-
-/** Un año y un día hacia adelante: más lejos, el inicio de un fijo no tiene sentido. */
-const MAX_AHEAD_DAYS = 366;
 
 type Existing = { version: number; scope: 'common' | 'partial' | 'personal'; createdBy: string; startsOn: string; dateRule: DateRule };
 
@@ -41,9 +37,7 @@ export async function saveRecurring(ctx: Ctx, input: In<'saveRecurring'>): Promi
   const all = await householdMembers(tx, householdId);
   if (input.version !== undefined) {
     if (!existing) throw new DomainError('not_found');
-    const caller = all.find((m) => m.id === memberId)!;
-    const author = all.find((m) => m.id === existing.createdBy);
-    if (!author || !canEditExpense(caller, author, existing.scope)) throw new DomainError('no_permission');
+    if (!canEditRecord(all, memberId, existing.createdBy, existing.scope)) throw new DomainError('no_permission');
     if (existing.version !== input.version) throw new DomainError('stale');
   }
 
@@ -51,7 +45,7 @@ export async function saveRecurring(ctx: Ctx, input: In<'saveRecurring'>): Promi
   if (existing === undefined || existing.startsOn !== input.startsOn) {
     const [current] = await tx<{ startsOn: string }[]>`
       select starts_on::text as "startsOn" from public.billing_cycles where id = ${await ensureCycleForDate(ctx, householdId, today)}`;
-    if (input.startsOn < current!.startsOn || input.startsOn > addDays(today, MAX_AHEAD_DAYS)) throw rule('date_too_far');
+    if (!startAllowed(input.startsOn, { currentStartsOn: current!.startsOn, today })) throw rule('date_too_far');
   }
 
   const method = await methodOf(tx, householdId, input.methodId);
@@ -66,9 +60,7 @@ export async function saveRecurring(ctx: Ctx, input: In<'saveRecurring'>): Promi
     if (!card) throw new DomainError('not_found');
     if (card.archived) throw rule('archived');
   }
-  if (method.payerId !== null && input.paidById !== undefined && input.paidById !== method.payerId) throw rule('payer_invalid');
-  const paidById = method.payerId ?? input.paidById ?? memberId;
-  if (!all.some((m) => m.id === paidById && m.active)) throw rule('payer_invalid');
+  const paidById = payerFor({ methodPayerId: method.payerId, chosenId: input.paidById, callerId: memberId, members: all });
 
   // Lo común sigue la regla vigente del hogar al confirmar; "algunas personas" y "personal" guardan la suya.
   const plan = await planSplit(tx, householdId, input.split);
@@ -141,11 +133,7 @@ async function openOccurrence(tx: Tx, occurrenceId: string): Promise<OccurrenceR
   return row;
 }
 
-/**
- * A quién corresponde el gasto de un fijo: el reparto vigente del hogar, o el que el fijo guardó.
- * Si en un reparto propio alguien ya salió, su parte se reparte entre los activos que quedan
- * (en partes iguales, quedan los activos; en porcentajes, en proporción a lo que ya tenían).
- */
+/** A quién corresponde el gasto de un fijo: el reparto vigente del hogar, o el que el fijo guardó (`survivingParts`). */
 async function splitOf(tx: Tx, householdId: string, occurrence: OccurrenceRow): Promise<In<'createPurchase'>['split']> {
   if (occurrence.scope === 'common') return { scope: 'common' };
   const shares = await tx<{ memberId: string; weight: number }[]>`
@@ -155,15 +143,7 @@ async function splitOf(tx: Tx, householdId: string, occurrence: OccurrenceRow): 
   const basis = occurrence.basis!;
   const all = await householdMembers(tx, householdId);
   const activeIds = new Set(all.filter((m) => m.active && m.kind === 'person').map((m) => m.id));
-  const active = shares.filter((s) => activeIds.has(s.memberId));
-  if (active.length === shares.length || active.length === 0) {
-    return { scope: 'partial', basis, parts: shares.map((s) => ({ memberId: s.memberId, value: fromWeight(basis, s.weight) })) };
-  }
-  if (basis === 'equal') {
-    return { scope: 'partial', basis, parts: active.map((s) => ({ memberId: s.memberId, value: 1 })) };
-  }
-  const redistributed = splitByWeights(10_000, active.map((s) => ({ memberId: s.memberId, weight: fromWeight(basis, s.weight) })));
-  return { scope: 'partial', basis, parts: redistributed.map((r) => ({ memberId: r.memberId, value: r.amountMinor })) };
+  return { scope: 'partial', basis, parts: survivingParts(basis, shares, activeIds) };
 }
 
 /**
@@ -203,9 +183,7 @@ export async function confirmOne(
 
 async function mustEditRecurring(tx: Tx, householdId: string, memberId: string, occurrence: OccurrenceRow): Promise<void> {
   const all = await householdMembers(tx, householdId);
-  const caller = all.find((m) => m.id === memberId)!;
-  const author = all.find((m) => m.id === occurrence.createdBy);
-  if (!author || !canEditExpense(caller, author, occurrence.scope)) throw new DomainError('no_permission');
+  if (!canEditRecord(all, memberId, occurrence.createdBy, occurrence.scope)) throw new DomainError('no_permission');
 }
 
 export function confirmOccurrence(ctx: Ctx, input: In<'confirmOccurrence'>): Promise<Out<'confirmOccurrence'>> {

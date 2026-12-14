@@ -10,20 +10,13 @@ import { isEqualValues, type SplitBasis } from '@/domain/split.ts';
 import { initialWeight, planSplitChange, type SplitValue } from '@/domain/splitChange.ts';
 import type { Ctx } from '../db.ts';
 import { admin, lockedAdmin, lockedCaller, type Me } from './me.ts';
+import { householdMembers, type Row } from './shared.ts';
 
 type Tx = Ctx['tx'];
 type In<O extends keyof typeof contract> = z.output<(typeof contract)[O]['input']>;
 type Out<O extends keyof typeof contract> = z.output<(typeof contract)[O]['output']>;
 
-export type Row = Member & { active: boolean };
-
 const rule = (reason: RuleReason, data: Record<string, unknown> = {}) => new DomainError('rule', { reason, ...data });
-
-/** Los miembros del hogar, también los que salieron. */
-export const householdMembers = (tx: Tx, householdId: string) => tx<Row[]>`
-  select id, display_name as name, kind::text as kind, user_id as "userId", role::text as role,
-         guardian_member_id as "guardianId", split_weight::float8 as weight, status = 'active' as active
-    from public.household_members where household_id = ${householdId} order by created_at, id`;
 
 async function splitBasis(tx: Tx, householdId: string): Promise<SplitBasis> {
   const [home] = await tx<{ split_basis: SplitBasis }[]>`select split_basis from public.households where id = ${householdId}`;
