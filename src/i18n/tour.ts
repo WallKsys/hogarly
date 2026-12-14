@@ -58,7 +58,7 @@ export const tour: readonly TourCard[] = [
     title: 'Gasto o fijo',
     paragraphs: [
       'Un gasto es algo que ya pagaste. Un fijo es algo que se repite, como el alquiler o internet: se crea con el +, eligiendo Fijo.',
-      'En cada período, en Gastos → Fijos, quien lo cargó lo confirma con el monto real o lo saltea. Si es común, quien administra también puede.',
+      'En cada período, en Gastos → Fijos, quien lo cargó lo confirma con el monto real o marca Esta vez no. Si es común, quien administra también puede.',
     ],
   },
   {

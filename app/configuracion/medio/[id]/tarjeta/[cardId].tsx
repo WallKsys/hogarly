@@ -6,6 +6,7 @@ import { MethodPage } from '@/features/payment-methods/MethodPage';
 import { es } from '@/i18n/es';
 import { errorText } from '@/lib/api';
 import { Button, Chips, ErrorText, Field, Help, LinkButton } from '@/ui/controls';
+import { Action, ActionBar } from '@/ui/ActionBar';
 import { useOpenedVersion } from '@/ui/useOpenedVersion';
 import { useSave } from '@/ui/useSave';
 import { InfoButton } from '@/ui/InfoButton';
@@ -16,7 +17,9 @@ const NEW = 'nueva';
 function ArchiveCard({ card, onDone }: { card: Card; onDone: () => void }) {
   const [asking, setAsking] = useState(false);
   const archive = useSave(archiveCard, onDone);
-  if (!asking) return <LinkButton label={es.methods.archiveCard} onPress={() => setAsking(true)} />;
+  if (!asking) {
+    return <ActionBar><Action icon="archive-outline" label={es.actions.archive} name={es.methods.archiveCard} onPress={() => setAsking(true)} /></ActionBar>;
+  }
   return (
     <>
       <Help>{es.methods.archiveCardHelp}</Help>

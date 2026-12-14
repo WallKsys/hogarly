@@ -17,6 +17,7 @@ import { formatDate, formatMoney } from '@/i18n/format';
 import { errorText } from '@/lib/api';
 import { CategoryMark } from '@/ui/CategoryMark';
 import { BigFigure, Button, Chips, Circle, Empty, ErrorText, Group, Help, InfoRow, Initial, LinkButton } from '@/ui/controls';
+import { Action, ActionBar } from '@/ui/ActionBar';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { Icon, type IconName } from '@/ui/Icon';
 import { useTheme } from '@/ui/theme';
@@ -148,19 +149,18 @@ export function ExpenseDetail({ purchaseId, onDone }: {
           {refundExceeds(cost, refundList.map((e) => -e.amountMinor), 0) && <Help>{es.expenses.refundsExceed}</Help>}
         </>
       )}
-      {canEdit && <Button label={es.expenses.edit} onPress={() => setMode('edit')} />}
-      {!first.isRefund && <LinkButton label={es.expenses.registerRefund} onPress={() => router.push(`/carga?refundOf=${purchaseId}`)} />}
-      {canEdit && (
-        <>
-          {hasStatements && (
-            <LinkButton
-              label={first.shifted ? es.expenses.moveBack : es.expenses.moveNext} disabled={move.isPending}
-              onPress={() => move.mutate({ purchaseId, version: first.version, shifted: !first.shifted })}
-            />
-          )}
-          <LinkButton label={es.expenses.delete} onPress={() => setMode('delete')} />
-        </>
-      )}
+      <ActionBar>
+        {canEdit && <Action icon="pencil-outline" label={es.actions.edit} name={es.expenses.edit} onPress={() => setMode('edit')} />}
+        {!first.isRefund && <Action icon="cash-refund" label={es.actions.refund} name={es.expenses.registerRefund} onPress={() => router.push(`/carga?refundOf=${purchaseId}`)} />}
+        {canEdit && hasStatements && (
+          <Action
+            icon={first.shifted ? 'calendar-arrow-left' : 'calendar-arrow-right'} disabled={move.isPending}
+            label={first.shifted ? es.actions.moveBack : es.actions.moveNext} name={first.shifted ? es.expenses.moveBack : es.expenses.moveNext}
+            onPress={() => move.mutate({ purchaseId, version: first.version, shifted: !first.shifted })}
+          />
+        )}
+        {canEdit && <Action icon="trash-can-outline" label={es.actions.delete} name={es.expenses.delete} danger onPress={() => setMode('delete')} />}
+      </ActionBar>
       <ErrorText>{errorText(move.error)}</ErrorText>
     </>
   );

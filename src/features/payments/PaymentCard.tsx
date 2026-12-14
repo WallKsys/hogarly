@@ -6,6 +6,7 @@ import { es } from '@/i18n/es';
 import { formatDate, formatMoney } from '@/i18n/format';
 import { errorText, isNoSignal } from '@/lib/api';
 import { Button, Card, ErrorText, Field, Help, InfoRow, LinkButton } from '@/ui/controls';
+import { Action, ActionBar } from '@/ui/ActionBar';
 import { useSave } from '@/ui/useSave';
 
 type Props = {
@@ -67,13 +68,13 @@ export function PaymentCard({ payment, meId, people, shownMinor }: Props) {
           <LinkButton label={es.payments.back} onPress={() => setOpen(null)} />
         </>
       ) : (
-        <>
-          {actions.includes('confirm') && <Button label={es.payments.confirm(collector)} disabled={busy} onPress={() => save.mutate(() => confirmPayment(version))} />}
-          {actions.includes('reject') && <LinkButton label={es.payments.reject(collector)} onPress={() => start('reject')} />}
-          {actions.includes('edit') && <LinkButton label={es.payments.edit} onPress={() => start('edit')} />}
-          {actions.includes('cancel') && <LinkButton label={es.payments.cancel} onPress={() => start('cancel')} />}
-          {actions.includes('undo') && <LinkButton label={es.payments.undo} disabled={busy} onPress={() => save.mutate(() => undoConfirmation(version))} />}
-        </>
+        <ActionBar>
+          {actions.includes('confirm') && <Action icon="check" label={es.payments.confirm(collector)} disabled={busy} onPress={() => save.mutate(() => confirmPayment(version))} />}
+          {actions.includes('reject') && <Action icon="close" label={es.payments.reject(collector)} danger onPress={() => start('reject')} />}
+          {actions.includes('edit') && <Action icon="pencil-outline" label={es.actions.edit} name={es.payments.edit} onPress={() => start('edit')} />}
+          {actions.includes('cancel') && <Action icon="trash-can-outline" label={es.actions.delete} name={es.payments.cancel} danger onPress={() => start('cancel')} />}
+          {actions.includes('undo') && <Action icon="undo" label={es.actions.undo} name={es.payments.undo} disabled={busy} onPress={() => save.mutate(() => undoConfirmation(version))} />}
+        </ActionBar>
       )}
       <ErrorText>{isNoSignal(save.error) ? es.payments.needsSignal : errorText(save.error)}</ErrorText>
     </Card>

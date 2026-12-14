@@ -6,6 +6,7 @@ import { MethodPage } from '@/features/payment-methods/MethodPage';
 import { StatementList } from '@/features/payment-methods/StatementList';
 import { es } from '@/i18n/es';
 import { Button, ErrorText, Group, Help, LinkButton, Row, SectionTitle } from '@/ui/controls';
+import { Action, ActionBar } from '@/ui/ActionBar';
 import { useSave } from '@/ui/useSave';
 import { InfoButton } from '@/ui/InfoButton';
 
@@ -45,7 +46,9 @@ function Cards({ method, members }: { method: Method; members: Member[] }) {
           ))}
         </Group>
       )}
-      {canAdd && <LinkButton label={es.methods.addCard} onPress={() => open('nueva')} />}
+      {canAdd && (
+        <ActionBar><Action icon="credit-card-plus-outline" label={es.actions.addCard} name={es.methods.addCard} onPress={() => open('nueva')} /></ActionBar>
+      )}
     </>
   );
 }
@@ -54,7 +57,9 @@ function Archive({ method }: { method: Method }) {
   const router = useRouter();
   const [asking, setAsking] = useState(false);
   const archive = useSave(archiveMethod, () => router.back());
-  if (!asking) return <LinkButton label={es.methods.archive} onPress={() => setAsking(true)} />;
+  if (!asking) {
+    return <ActionBar><Action icon="archive-outline" label={es.actions.archive} name={es.methods.archive} onPress={() => setAsking(true)} /></ActionBar>;
+  }
   return (
     <>
       <Help>{es.methods.archiveHelp}</Help>

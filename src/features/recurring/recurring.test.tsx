@@ -172,7 +172,7 @@ describe('Fijos: pendientes de varios períodos', () => {
     jest.mocked(fetchPendingOccurrences).mockResolvedValue([pending(), pending({ id: 'o2', recurringId: 'r2' })]);
     await openFijos();
     await screen.findAllByText(/Internet/);
-    const texts = screen.getAllByText(/^(Alquiler|Internet|Confirmar|Saltear)$/).map((n) => n.props.children);
+    const texts = screen.getAllByText(/^(Alquiler|Internet|Confirmar|Esta vez no)$/).map((n) => n.props.children);
     expect(texts.slice(0, 6)).toEqual(['Alquiler', es.recurring.confirm, es.recurring.skip, 'Internet', es.recurring.confirm, es.recurring.skip]);
   });
 });
