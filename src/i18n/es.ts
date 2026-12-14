@@ -1,5 +1,12 @@
 export const es = {
   appName: 'Hogarly',
+  tour: {
+    next: 'Seguir',
+    skip: 'Saltar',
+    done: 'Listo',
+    again: 'Ver la guía',
+    step: (n: number, total: number) => `Paso ${n} de ${total}`,
+  },
   theme: { useLight: 'Usar modo claro', useDark: 'Usar modo oscuro' },
   pagination: {
     page: (page: number, total: number) => `Página ${page} de ${total}`,
