@@ -19,6 +19,8 @@ import { renderScreen } from '@/test/renderScreen';
 import { palettes } from '@/ui/theme';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+// La guía inicial tiene sus pruebas: acá ya se vio.
+jest.mock('@/features/help/tourSeen', () => ({ wasTourSeen: async () => true, markTourSeen: async () => {} }));
 jest.mock('@/features/outbox/OutboxProvider', () => ({ ...jest.requireActual('@/features/outbox/OutboxProvider'), useOutbox: jest.fn() }));
 jest.mock('@/features/auth/SessionProvider', () => ({ useSession: jest.fn() }));
 jest.mock('@/features/expenses/api', () => ({ ...jest.requireActual('@/features/expenses/api'), fetchHouseholdInfo: jest.fn(), fetchCycles: jest.fn(), fetchExpenses: jest.fn() }));

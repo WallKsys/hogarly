@@ -9,6 +9,7 @@ import { Icon, type IconName } from '@/ui/Icon';
 import { useTheme } from '@/ui/theme';
 import { ThemeToggle } from '@/ui/ThemeToggle';
 import { ScreenHelp } from '@/features/help/ScreenHelp';
+import { TourRow } from '@/features/help/TourGate';
 
 export default function Settings() {
   const router = useRouter();
@@ -35,6 +36,7 @@ export default function Settings() {
       </Group>
       <Group title={es.help.title}>
         {entry('help-circle-outline', es.help.how, '/configuracion/ayuda')}
+        <TourRow key="tour" />
         {entry('information-outline', es.about.title, '/configuracion/acerca')}
       </Group>
       <SignOutButton />

@@ -23,6 +23,8 @@ import { useSession } from '@/features/auth/SessionProvider';
 import { createHousehold, fetchMyHouseholdId } from '@/features/household/api';
 import { fetchHouseholdInfo, type HouseholdInfo } from '@/features/expenses/api';
 import { fetchSettlement } from '@/features/household/settlement';
+import { wasTourSeen } from '@/features/help/tourSeen';
+import { tour } from '@/i18n/tour';
 import { acceptInvitation, fetchMyInvitations } from '@/features/invitations/api';
 import { fetchMembers } from '@/features/members/api';
 import { fetchMethods, type Method } from '@/features/payment-methods/api';
@@ -32,6 +34,8 @@ import { doneLeavingHousehold, startLeavingHousehold } from '@/lib/intent';
 import { Crashed } from '@/ui/Crashed';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
+// La guía inicial tiene sus pruebas: acá ya se vio.
+jest.mock('@/features/help/tourSeen', () => ({ wasTourSeen: jest.fn(async () => true), markTourSeen: async () => {} }));
 jest.mock('@/lib/realtime', () => ({ useHouseholdChanges: jest.fn() }));
 // La lectura guardada en el celular no se prueba acá: cada prueba arranca sin nada y no deja nada para la siguiente.
 jest.mock('@/offline/persist', () => {
@@ -152,6 +156,16 @@ test('la pestaña Saldos aparece si el hogar divide gastos', async () => {
   householdId.mockResolvedValue('h1');
   await open();
   expect(await screen.findByText(es.balances.tab)).toBeTruthy();
+});
+
+test('la primera vez que se llega a Inicio se abre la guía', async () => {
+  session.mockReturnValue({ status: 'signed-in', userId: 'u1', retry: async () => {} });
+  householdId.mockResolvedValue('h1');
+  jest.mocked(wasTourSeen).mockResolvedValueOnce(false);
+  jest.mocked(fetchSettlement).mockResolvedValue(true);
+  jest.mocked(fetchMembers).mockResolvedValueOnce({ name: 'Casa', basis: 'equal', splitVersion: 1, members: [{ id: 'm1', name: 'Ana', kind: 'person', userId: 'u1', role: 'admin', guardianId: null, weight: 1 }] });
+  await open();
+  expect(await screen.findByRole('header', { name: tour[0]!.title })).toBeTruthy();
 });
 
 test('la barra ofrece Cargar al centro (Inicio · Gastos · Cargar · Saldos · Análisis) y abre la carga', async () => {
