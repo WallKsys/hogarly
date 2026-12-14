@@ -139,6 +139,13 @@ function Routes() {
         <Stack.Protected guard={route === 'home'}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="configuracion" />
+          <Stack.Screen name="buscar" />
+          <Stack.Screen name="carga/index" />
+          <Stack.Screen name="fijo/[id]" />
+          <Stack.Screen name="fijo/confirmar/[id]" />
+          <Stack.Screen name="gasto/[id]" />
+          <Stack.Screen name="no-enviados" />
+          <Stack.Screen name="saldos/[otherId]" />
         </Stack.Protected>
         <Stack.Protected guard={route === 'onboarding'}>
           <Stack.Screen name="(onboarding)" />
