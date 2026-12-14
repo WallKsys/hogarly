@@ -22,6 +22,30 @@ Leído el 2026-12-02.
 | Compilaciones de Expo | Cantidad limitada por mes en el plan gratuito; la página no da el número ([planes](https://docs.expo.dev/billing/plans/)) |
 | Compilar en la Mac | Sin cola ni cupo, con la firma guardada en Expo. Requiere Java 21 (`JAVA_HOME`) y `ANDROID_HOME=/opt/homebrew/share/android-commandlinetools`: `npx eas-cli build --local -p android -e preview --output <ruta>.apk`. La primera tardó unos 9 minutos. Solo hace falta al sumar una librería nativa, al cambiar la configuración de Android o para probar sin la Mac |
 
+## Copia de seguridad
+
+El plan gratuito no guarda copias. Se sacan a mano desde la Mac, con Docker abierto y la CLI enlazada al proyecto:
+
+```sh
+scripts/backup.sh                                      # deja la copia en ~/Backups/hogarly/<fecha>
+scripts/restore-check.sh ~/Backups/hogarly/<fecha>     # comprueba que se puede recuperar
+```
+
+La copia lleva las cuentas y todos los datos (`data.sql`), más el esquema y los roles de referencia y el commit con el que se sacó. Son datos personales: no va al repo, y conviene guardar una segunda fuera de la Mac (un disco o una carpeta privada). Con el proyecto pausado no se puede sacar: primero "Restore project" en el panel.
+
+`restore-check.sh` levanta una base descartable con las migraciones del repo, carga `data.sql` y compara las filas. No toca el remoto ni la base local de siempre. Correrlo después de sumar migraciones y antes de confiar en una copia vieja.
+
+### Recuperar en un proyecto nuevo
+
+No se probó contra un proyecto real: lo probado es la carga en una base local igual.
+
+1. Crear el proyecto en Supabase y enlazarlo: `npx supabase link --project-ref <ref>`.
+2. Pararse en el commit de `commit.txt` y subir las migraciones: `npx supabase db push --remote --yes`.
+3. Cargar los datos, con la cadena de conexión del panel (Connect → Session pooler):
+   `docker run --rm -i public.ecr.aws/supabase/postgres:17.12.0.002 psql "<cadena>" --single-transaction -v ON_ERROR_STOP=1 < data.sql`
+4. Lo que no viaja en la copia: la contraseña de la API (`scripts/api-password.sh`), el secreto de los avisos (`scripts/notify-secret.sh`), las funciones (`npx supabase functions deploy --remote --yes`), el ingreso con Google y el acceso público de Realtime (apagado).
+5. Cambiar la dirección y la clave del proyecto en las variables `EXPO_PUBLIC_*` del entorno `preview` de Expo y publicar una actualización.
+
 ## Actualizaciones a distancia
 
 El APK de prueba (perfil `preview`) busca cambios al abrirse y los usa la vez siguiente: abrir, cerrar del todo y volver a abrir. Antes de publicar: `npm run check`, y si el cambio necesita migración o `api`, se suben antes. Se arma el paquete sin el `.env` local, se comprueba que apunta al remoto y se publica ese mismo paquete:
