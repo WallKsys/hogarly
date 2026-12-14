@@ -72,6 +72,7 @@ export function RecurringList() {
 
   return (
     <>
+      <Button label={es.recurring.add} onPress={() => router.push({ pathname: '/carga', params: { tipo: 'fijo' } })} />
       {cycle ? (
         <PeriodSwitcher
           label={`${formatDate(cycle.startsOn)} – ${formatDate(cycle.endsOn)}`}
@@ -145,7 +146,6 @@ export function RecurringList() {
           />
         </>
       )}
-      <Button label={es.recurring.add} onPress={() => router.push('/fijo/nuevo')} />
     </>
   );
 }

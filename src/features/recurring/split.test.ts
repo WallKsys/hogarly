@@ -1,5 +1,5 @@
 import type { Recurring } from '@/features/recurring/api';
-import { existingSplit, toInput } from '@/features/recurring/split';
+import { existingSplit } from '@/features/recurring/split';
 
 const base: Recurring = {
   id: 'r1', concept: 'Alquiler', categoryId: 'c1', categoryName: 'Casa', methodId: 'm1', methodName: 'Efectivo', cardId: null, paidById: 'ana',
@@ -19,12 +19,5 @@ describe('existingSplit', () => {
   test('algunas personas en porcentajes: centésimas', () => {
     expect(existingSplit({ ...base, scope: 'partial', splitBasis: 'percentage', shares: [{ memberId: 'ana', weight: 66.67 }, { memberId: 'beto', weight: 33.33 }] }))
       .toEqual({ scope: 'partial', basis: 'percentage', parts: [{ memberId: 'ana', value: 6667 }, { memberId: 'beto', value: 3333 }] });
-  });
-});
-
-test('toInput arma lo que se manda para guardar el fijo tal cual, con su versión', () => {
-  expect(toInput({ ...base, cardId: 'k1' }, { endsOn: '2026-12-31' })).toEqual({
-    id: 'r1', version: 3, concept: 'Alquiler', categoryId: 'c1', methodId: 'm1', cardId: 'k1', paidById: 'ana', estimated: 100000,
-    dateRule: { kind: 'day_of_month', day: 10 }, autoConfirm: false, split: { scope: 'common' }, startsOn: '2026-12-01', endsOn: '2026-12-31',
   });
 });

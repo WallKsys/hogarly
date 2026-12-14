@@ -48,6 +48,14 @@ export const recurring = {
       countsIn: z.strictObject({ startsOn: localDate, endsOn: localDate }),
     }),
   },
+  /**
+   * Borrado lógico: el fijo sale de la lista y no se repite; lo pendiente se saltea y lo cargado queda.
+   * Borrar uno ya borrado no hace nada.
+   */
+  deleteRecurring: {
+    input: z.strictObject({ id: z.guid(), version }),
+    output: z.null(),
+  },
   skipOccurrence: {
     input: z.strictObject({ occurrenceId: z.guid() }),
     output: z.null(),

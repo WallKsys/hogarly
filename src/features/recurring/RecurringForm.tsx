@@ -144,7 +144,8 @@ function RecurringFields({ data, onDone, recurring }: { data: FormData; onDone: 
       {recurring === undefined && <Help>{es.recurring.startsToday}</Help>}
       <ErrorText>{stale ? undefined : errorText(save.error)}</ErrorText>
       <Button label={es.recurring.save} disabled={!valid || save.isPending} onPress={submit} />
-      <LinkButton label={es.expenses.cancel} onPress={onDone} />
+      {/* Uno nuevo se carga desde el +, que ya tiene la flecha para volver. */}
+      {recurring && <LinkButton label={es.expenses.cancel} onPress={onDone} />}
     </>
   );
 }

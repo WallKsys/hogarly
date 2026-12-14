@@ -78,7 +78,7 @@ $$, array[
   'push_tokens UPDATE platform,updated_at',
   'transaction_shares INSERT amount_minor,household_id,member_id,transaction_id',
   'recurring_expenses INSERT auto_confirm,card_id,category_id,concept,created_by_member_id,currency_code,date_rule,ends_on,estimated_minor,household_id,id,paid_by_member_id,payment_method_id,scope,split_basis,starts_on,visibility',
-  'recurring_expenses UPDATE auto_confirm,card_id,category_id,concept,currency_code,date_rule,ends_on,estimated_minor,paid_by_member_id,payment_method_id,scope,split_basis,starts_on,visibility',
+  'recurring_expenses UPDATE auto_confirm,card_id,category_id,concept,currency_code,date_rule,deleted_at,deleted_by_member_id,ends_on,estimated_minor,paid_by_member_id,payment_method_id,scope,split_basis,starts_on,visibility',
   'settlement_payments INSERT amount_minor,created_by_member_id,currency_code,from_member_id,household_id,id,note,paid_on,resolved_at,resolved_by_member_id,resolved_by_payer,resolved_on_behalf,status,to_member_id',
   'settlement_payments UPDATE amount_minor,note,paid_on,rejection_note,resolved_at,resolved_by_member_id,resolved_by_payer,resolved_on_behalf,status',
   'recurring_shares INSERT household_id,member_id,recurring_id,weight',

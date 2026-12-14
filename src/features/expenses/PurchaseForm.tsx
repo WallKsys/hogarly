@@ -30,19 +30,34 @@ const KINDS = [
 
 const wholeNumber = (text: string): number | null => (/^\d{1,3}$/.test(text.trim()) ? Number(text) : null);
 
-/** Cargar un gasto nuevo o un reintegro. `refundOf` abre directo un reintegro de esa compra. */
-export function PurchaseForm({ onDone, refundOf }: { onDone: () => void; refundOf?: string }) {
-  const [mode, setMode] = useState<'purchase' | 'refund'>(refundOf ? 'refund' : 'purchase');
+type Mode = 'purchase' | 'refund' | 'recurring';
+
+type Props = {
+  onDone: () => void;
+  /** Abre directo un reintegro de esa compra. */
+  refundOf?: string;
+  start?: 'purchase' | 'recurring';
+  /** El formulario de un fijo: lo pone la ruta, así los gastos no dependen de los fijos. */
+  recurring: ReactNode;
+};
+
+/** La carga del +: un gasto, un reintegro o un fijo. */
+export function PurchaseForm({ onDone, refundOf, start = 'purchase', recurring }: Props) {
+  const [mode, setMode] = useState<Mode>(refundOf ? 'refund' : start);
   // Sin título repetido: el selector ya dice qué se carga. Desde un gasto no hay selector.
   const title = refundOf ? es.expenses.refund : undefined;
   const top = refundOf ? null : (
     <Segmented
       label={es.expenses.kind}
-      options={[{ value: 'purchase', label: es.expenses.kindExpense }, { value: 'refund', label: es.expenses.refund }] as const}
+      options={[
+        { value: 'purchase', label: es.expenses.kindExpense }, { value: 'refund', label: es.expenses.refund },
+        { value: 'recurring', label: es.expenses.kindRecurring },
+      ] as const}
       value={mode}
       onChange={setMode}
     />
   );
+  if (mode === 'recurring') return <Screen back>{top}{recurring}</Screen>;
   return mode === 'purchase'
     ? <NewPurchase {...(title && { title })} top={top} onDone={onDone} />
     : <RefundForm {...(title && { title })} top={top} onDone={onDone} {...(refundOf && { refundOf })} />;

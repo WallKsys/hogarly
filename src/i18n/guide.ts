@@ -68,9 +68,9 @@ export const guide: readonly Topic[] = [
     id: 'fijos',
     title: 'Gastos fijos',
     paragraphs: [
-      'Un fijo es algo que se repite, como el alquiler. Aparece en cada período con un monto estimado, que todavía no suma a los saldos.',
+      'Un fijo es algo que se repite, como el alquiler. Se carga con el +, eligiendo Fijo. Aparece en cada período con un monto estimado, que todavía no suma a los saldos.',
       'Cuando llega, lo confirmás con el monto real o lo salteás por esa vez. Con Confirmar solo, se confirma con el estimado al llegar su día, la próxima vez que se abra la app.',
-      'Dejar de repetirlo no borra lo que ya se cargó.',
+      'Borrarlo no borra los gastos que ya se cargaron.',
     ],
   },
   {

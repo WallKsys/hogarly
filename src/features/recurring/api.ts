@@ -55,7 +55,7 @@ const COLUMNS = 'id, concept, category_id, payment_method_id, card_id, paid_by_m
 /** Los fijos que ve quien llama (la RLS decide), con nombres, del más nuevo al más viejo. */
 export async function fetchRecurring(): Promise<Recurring[]> {
   const [found, categories, methods] = await Promise.all([
-    supabase.from('recurring_expenses').select(COLUMNS).order('created_at', { ascending: false }),
+    supabase.from('recurring_expenses').select(COLUMNS).is('deleted_at', null).order('created_at', { ascending: false }),
     supabase.from('categories').select('id, name'),
     supabase.from('payment_methods').select('id, name'),
   ]);
@@ -127,5 +127,6 @@ export async function fetchOccurrence(id: string): Promise<Occurrence | null> {
 
 export const saveRecurring = (input: Input<'saveRecurring'>) => callApi('saveRecurring', input);
 export const confirmOccurrence = (input: Input<'confirmOccurrence'>) => callApi('confirmOccurrence', input);
+export const deleteRecurring = (input: Input<'deleteRecurring'>) => callApi('deleteRecurring', input);
 export const skipOccurrence = (input: Input<'skipOccurrence'>) => callApi('skipOccurrence', input);
 export const syncRecurring = () => callApi('syncRecurring', {});

@@ -1,13 +1,13 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import Detalle from '../../../app/fijo/[id]';
-import Nuevo from '../../../app/fijo/nuevo';
+import Carga from '../../../app/carga/index';
 import type { Member } from '@/domain/permissions';
 import { useSession } from '@/features/auth/SessionProvider';
 import { fetchHouseholdInfo } from '@/features/expenses/api';
 import { fetchCategories } from '@/features/household/categories';
 import { fetchMembers } from '@/features/members/api';
 import { fetchMethods, type Method } from '@/features/payment-methods/api';
-import { fetchRecurring, saveRecurring, type Recurring } from '@/features/recurring/api';
+import { deleteRecurring, fetchRecurring, saveRecurring, type Recurring } from '@/features/recurring/api';
 import { es } from '@/i18n/es';
 import { formatDate } from '@/i18n/format';
 import { ApiError } from '@/lib/api';
@@ -21,7 +21,7 @@ jest.mock('@/features/members/api', () => ({ ...jest.requireActual('@/features/m
 jest.mock('@/features/household/categories', () => ({ ...jest.requireActual('@/features/household/categories'), fetchCategories: jest.fn() }));
 jest.mock('@/features/payment-methods/api', () => ({ ...jest.requireActual('@/features/payment-methods/api'), fetchMethods: jest.fn() }));
 jest.mock('@/features/expenses/api', () => ({ ...jest.requireActual('@/features/expenses/api'), fetchHouseholdInfo: jest.fn() }));
-jest.mock('@/features/recurring/api', () => ({ ...jest.requireActual('@/features/recurring/api'), fetchRecurring: jest.fn(), saveRecurring: jest.fn() }));
+jest.mock('@/features/recurring/api', () => ({ ...jest.requireActual('@/features/recurring/api'), fetchRecurring: jest.fn(), saveRecurring: jest.fn(), deleteRecurring: jest.fn() }));
 
 const ana: Member = { id: 'ana', name: 'Ana', kind: 'person', userId: 'u1', role: 'admin', guardianId: null, weight: 1 };
 const beto: Member = { ...ana, id: 'beto', name: 'Beto', userId: 'u2', role: 'member' };
@@ -40,6 +40,7 @@ const alquiler: Recurring = {
 const type = async (label: string, text: string) => fireEvent.changeText(await screen.findByLabelText(label), text);
 const choose = async (name: string | RegExp) => fireEvent.press(await screen.findByRole('radio', { name }));
 const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
+const openNew = () => renderScreen(Carga, {}, '/pantalla?tipo=fijo');
 const sent = () => jest.mocked(saveRecurring).mock.calls[0]?.[0];
 const asMe = (user: 'u1' | 'u2' | 'u3') => jest.mocked(useSession).mockReturnValue({ status: 'signed-in', userId: user, retry: async () => {} });
 
@@ -58,7 +59,7 @@ beforeEach(() => {
 
 describe('crear un fijo', () => {
   test('nombre, monto estimado y guardar: manda la intención, sin versión y común', async () => {
-    await renderScreen(Nuevo);
+    await openNew();
     await type(es.recurring.name, 'Alquiler');
     await type(es.recurring.estimated, '1.000,00');
     await press(es.recurring.save);
@@ -72,13 +73,13 @@ describe('crear un fijo', () => {
   });
 
   test('qué pasa si no se confirma solo está detrás de la i; que empieza hoy, a la vista', async () => {
-    await renderScreen(Nuevo);
+    await openNew();
     await readBehindInfo(es.info.auto, es.recurring.autoHelp);
     expect(screen.getByText(es.recurring.startsToday)).toBeTruthy();
   });
 
   test('sin nombre o sin monto no deja guardar', async () => {
-    await renderScreen(Nuevo);
+    await openNew();
     await screen.findByLabelText(es.recurring.name);
     expect(screen.getByRole('button', { name: es.recurring.save })).toBeDisabled();
     await type(es.recurring.name, 'Alquiler');
@@ -89,7 +90,7 @@ describe('crear un fijo', () => {
   });
 
   test('confirmar solo al llegar su día es opcional y se manda', async () => {
-    await renderScreen(Nuevo);
+    await openNew();
     await type(es.recurring.name, 'Internet');
     await type(es.recurring.estimated, '250');
     await choose(es.settings.on);
@@ -99,7 +100,7 @@ describe('crear un fijo', () => {
   });
 
   test('algunas personas con su propio reparto', async () => {
-    await renderScreen(Nuevo);
+    await openNew();
     await type(es.recurring.name, 'Gym');
     await type(es.recurring.estimated, '40');
     await pick(es.expenses.split, es.expenses.partial);
@@ -110,7 +111,7 @@ describe('crear un fijo', () => {
 
   test('un error del servidor se muestra y deja reintentar', async () => {
     jest.mocked(saveRecurring).mockRejectedValueOnce(new ApiError('unexpected'));
-    await renderScreen(Nuevo);
+    await openNew();
     await type(es.recurring.name, 'Alquiler');
     await type(es.recurring.estimated, '10');
     await press(es.recurring.save);
@@ -121,7 +122,7 @@ describe('crear un fijo', () => {
 
 describe('la fecha de un fijo', () => {
   test('la fila dice la regla y en su hoja se cambia', async () => {
-    await renderScreen(Nuevo);
+    await openNew();
     await type(es.recurring.name, 'Alquiler');
     await type(es.recurring.estimated, '10');
     expect(screen.getByRole('button', { name: `${es.expenses.date}: ${es.recurring.dayOfMonth(1)}` })).toBeTruthy();
@@ -141,7 +142,7 @@ describe('la moneda del fijo', () => {
   const DOLLAR = 'USD · Dólar estadounidense';
 
   test('uno nuevo manda la que se ve, y se puede elegir otra', async () => {
-    await renderScreen(Nuevo);
+    await openNew();
     await type(es.recurring.name, 'Alquiler');
     await type(es.recurring.estimated, '10');
     await pickCurrency(DOLLAR);
@@ -152,7 +153,7 @@ describe('la moneda del fijo', () => {
   });
 
   test('al editar, cambiarla vacía el estimado y volver lo repone', async () => {
-    await renderScreen(Nuevo, { 'fijo/[id]': Detalle }, '/fijo/r1');
+    await renderScreen(Carga, { 'fijo/[id]': Detalle }, '/fijo/r1');
     await press(es.recurring.edit);
     expect(await screen.findByDisplayValue('1.000,00')).toBeTruthy();
     await pickCurrency(DOLLAR);
@@ -166,8 +167,8 @@ describe('la moneda del fijo', () => {
   });
 });
 
-describe('el detalle: editar y terminar', () => {
-  const open = () => renderScreen(Nuevo, { 'fijo/[id]': Detalle }, '/fijo/r1');
+describe('el detalle: editar y borrar', () => {
+  const open = () => renderScreen(Carga, { 'fijo/[id]': Detalle }, '/fijo/r1');
 
   test('muestra el fijo con su regla y su estimación', async () => {
     await open();
@@ -260,29 +261,42 @@ describe('el detalle: editar y terminar', () => {
     expect(screen.getByDisplayValue('1.200,00')).toBeTruthy();
   });
 
-  test('terminar pregunta primero y manda el fin de hoy con todo lo demás igual', async () => {
+  test('borrar pregunta primero y manda el id con la versión abierta, sin mostrar "no existe" al salir', async () => {
+    jest.mocked(deleteRecurring).mockImplementation(async () => {
+      jest.mocked(fetchRecurring).mockResolvedValue([]);
+      return null;
+    });
     await open();
-    await press(es.recurring.end);
-    expect(await screen.findByText(es.recurring.endAsk)).toBeTruthy();
-    expect(saveRecurring).not.toHaveBeenCalled();
-    await press(es.recurring.endYes);
-    await waitFor(() => expect(saveRecurring).toHaveBeenCalledTimes(1));
-    expect(sent()).toMatchObject({ id: 'r1', version: 3, estimated: 100000, endsOn: '2026-12-03', split: { scope: 'common' } });
+    await press(es.recurring.remove);
+    expect(await screen.findByText(es.recurring.removeAsk)).toBeTruthy();
+    expect(deleteRecurring).not.toHaveBeenCalled();
+    await press(es.recurring.removeYes);
+    await waitFor(() => expect(deleteRecurring).toHaveBeenCalledTimes(1));
+    expect(jest.mocked(deleteRecurring).mock.calls[0]![0]).toEqual({ id: 'r1', version: 3 });
+    expect(screen.queryByText(es.recurring.gone)).toBeNull();
   });
 
-  test('un fijo terminado dice cuándo y ya no se termina de nuevo', async () => {
+  test('cancelar no borra nada', async () => {
+    await open();
+    await press(es.recurring.remove);
+    await press(es.expenses.cancel);
+    expect(await screen.findByRole('button', { name: es.recurring.remove })).toBeTruthy();
+    expect(deleteRecurring).not.toHaveBeenCalled();
+  });
+
+  test('un fijo terminado dice cuándo y también se puede borrar', async () => {
     jest.mocked(fetchRecurring).mockResolvedValue([{ ...alquiler, endsOn: '2026-12-01' }]);
     await open();
     expect(await screen.findByText(es.recurring.endedOn(formatDate('2026-12-01')))).toBeTruthy();
-    expect(screen.queryByRole('button', { name: es.recurring.end })).toBeNull();
+    expect(screen.getByRole('button', { name: es.recurring.remove })).toBeTruthy();
   });
 
-  test('un miembro común no edita ni termina el fijo de otro', async () => {
+  test('un miembro común no edita ni borra el fijo de otro', async () => {
     asMe('u3');
     await open();
     await screen.findByText('Alquiler');
     expect(screen.queryByRole('button', { name: es.recurring.edit })).toBeNull();
-    expect(screen.queryByRole('button', { name: es.recurring.end })).toBeNull();
+    expect(screen.queryByRole('button', { name: es.recurring.remove })).toBeNull();
   });
 
   test('un fijo que no se ve dice que no existe', async () => {

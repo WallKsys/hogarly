@@ -1,7 +1,7 @@
 -- Fijos: los escribe `api` (solo en su hogar), la base sube la versión del fijo cuando cambia
 -- y avisa por Realtime. Una ocurrencia confirmada lleva siempre su gasto.
 begin;
-select plan(12);
+select plan(16);
 select tests.seed_home();
 delete from realtime.messages;
 
@@ -47,6 +47,22 @@ select throws_ok($$update public.recurring_occurrences set status = 'confirmed' 
 
 select throws_ok($$delete from public.recurring_expenses$$, '42501', null, 'api no borra fijos');
 select throws_ok($$delete from public.recurring_occurrences$$, '42501', null, 'ni ocurrencias');
+
+-- Borrar es lógico: queda quién y cuándo, y su moneda deja de contar como usada.
+insert into public.recurring_expenses (id, household_id, concept, category_id, payment_method_id, paid_by_member_id,
+  estimated_minor, currency_code, date_rule, scope, visibility, starts_on, created_by_member_id)
+values ('f1000000-0000-0000-0000-000000000009', '10000000-0000-0000-0000-000000000000', 'Seguro',
+  'ca000000-0000-0000-0000-000000000000', 'da000000-0000-0000-0000-000000000000', '1a000000-0000-0000-0000-000000000000',
+  500, 'CHF', '{"kind":"day_of_month","day":1}', 'common', 'open', current_date, '1a000000-0000-0000-0000-000000000000');
+select throws_ok($$update public.recurring_expenses set deleted_at = now() where id = 'f1000000-0000-0000-0000-000000000009'$$,
+  '23514', null, 'borrado sin decir quién se rechaza');
+select tests.as_owner();
+select is((select count(*)::int from public.household_currencies where currency_code = 'CHF'), 1, 'la moneda de un fijo cuenta como usada');
+select tests.as_api('00000000-0000-0000-0000-0000000000a1');
+select lives_ok($$update public.recurring_expenses set deleted_at = now(), deleted_by_member_id = '1a000000-0000-0000-0000-000000000000'
+  where id = 'f1000000-0000-0000-0000-000000000009'$$, 'api marca un fijo como borrado');
+select tests.as_owner();
+select is((select count(*)::int from public.household_currencies where currency_code = 'CHF'), 0, 'y borrado, ya no');
 
 select tests.as_owner();
 select set_eq($$select distinct payload->>'table' from realtime.messages

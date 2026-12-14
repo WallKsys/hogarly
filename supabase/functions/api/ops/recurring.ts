@@ -1,4 +1,4 @@
-// Fijos: guardar, confirmar, saltear y sincronizar. Un fijo es la definición; cada período tiene su
+// Fijos: guardar, borrar, confirmar, saltear y sincronizar. Un fijo es la definición; cada período tiene su
 // ocurrencia, que se confirma (se vuelve un gasto) o se saltea. `api` lee como quien llama: lo
 // privado que no ve, no existe.
 import type { z } from 'zod';
@@ -21,7 +21,9 @@ type Tx = Ctx['tx'];
 type In<O extends keyof typeof contract> = z.output<(typeof contract)[O]['input']>;
 type Out<O extends keyof typeof contract> = z.output<(typeof contract)[O]['output']>;
 
-type Existing = { version: number; scope: 'common' | 'partial' | 'personal'; createdBy: string; startsOn: string; dateRule: DateRule };
+type Existing = {
+  version: number; scope: 'common' | 'partial' | 'personal'; createdBy: string; startsOn: string; dateRule: DateRule; deleted: boolean;
+};
 
 export async function saveRecurring(ctx: Ctx, input: In<'saveRecurring'>): Promise<Out<'saveRecurring'>> {
   const { tx } = ctx;
@@ -30,13 +32,14 @@ export async function saveRecurring(ctx: Ctx, input: In<'saveRecurring'>): Promi
   // Dos envíos a la vez con el mismo id esperan uno al otro: el segundo encuentra lo guardado.
   await tx`select pg_advisory_xact_lock(hashtextextended(${input.id}, 0))`;
   const [existing] = await tx<Existing[]>`
-    select version, scope::text as scope, created_by_member_id as "createdBy", starts_on::text as "startsOn", date_rule as "dateRule"
+    select version, scope::text as scope, created_by_member_id as "createdBy", starts_on::text as "startsOn", date_rule as "dateRule",
+           deleted_at is not null as deleted
       from public.recurring_expenses where id = ${input.id} for update`;
   if (input.version === undefined && existing) return { recurringId: input.id, version: existing.version };
   checkCurrency(input.currencyCode);
   const all = await householdMembers(tx, householdId);
   if (input.version !== undefined) {
-    if (!existing) throw new DomainError('not_found');
+    if (!existing || existing.deleted) throw new DomainError('not_found');
     if (!canEditRecord(all, memberId, existing.createdBy, existing.scope)) throw new DomainError('no_permission');
     if (existing.version !== input.version) throw new DomainError('stale');
   }
@@ -89,6 +92,27 @@ export async function saveRecurring(ctx: Ctx, input: In<'saveRecurring'>): Promi
   await ensureOccurrences(ctx, householdId);
   const [saved] = await tx<{ version: number }[]>`select version from public.recurring_expenses where id = ${input.id}`;
   return { recurringId: input.id, version: saved!.version };
+}
+
+export async function deleteRecurring(ctx: Ctx, input: In<'deleteRecurring'>): Promise<null> {
+  const { tx } = ctx;
+  const { householdId, memberId } = await me(tx);
+  await tx`select pg_advisory_xact_lock(hashtextextended(${input.id}, 0))`;
+  // `no key`: una sincronización que está creando su ocurrencia no queda trabada contra este borrado.
+  const [existing] = await tx<Pick<Existing, 'version' | 'scope' | 'createdBy' | 'deleted'>[]>`
+    select version, scope::text as scope, created_by_member_id as "createdBy", deleted_at is not null as deleted
+      from public.recurring_expenses where id = ${input.id} for no key update`;
+  if (!existing) throw new DomainError('not_found');
+  if (existing.deleted) return null;
+  const all = await householdMembers(tx, householdId);
+  if (!canEditRecord(all, memberId, existing.createdBy, existing.scope)) throw new DomainError('no_permission');
+  if (existing.version !== input.version) throw new DomainError('stale');
+
+  // Con el mismo candado que sincronizar: la que esté creando ocurrencias termina antes, o ya no lo ve.
+  await lockRecurring(tx, householdId);
+  await tx`update public.recurring_occurrences set status = 'skipped' where recurring_id = ${input.id} and status = 'pending'`;
+  await tx`update public.recurring_expenses set deleted_at = ${ctx.now}, deleted_by_member_id = ${memberId} where id = ${input.id}`;
+  return null;
 }
 
 /**
@@ -201,6 +225,11 @@ export async function skipOccurrence(ctx: Ctx, input: In<'skipOccurrence'>): Pro
   return null;
 }
 
+/** El candado de las ocurrencias del hogar: crearlas y borrar un fijo no se cruzan. */
+async function lockRecurring(tx: Tx, householdId: string): Promise<void> {
+  await tx`select pg_advisory_xact_lock(hashtextextended(${`recurring:${householdId}`}, 0))`;
+}
+
 /**
  * Crea la ocurrencia de cada fijo en cada período que ya empezó y todavía no la tiene, y confirma las
  * automáticas cuya fecha ya llegó. Sin tarea diaria: lo llaman guardar un fijo y `syncRecurring`. Con
@@ -209,7 +238,7 @@ export async function skipOccurrence(ctx: Ctx, input: In<'skipOccurrence'>): Pro
  */
 export async function ensureOccurrences(ctx: Ctx, householdId: string): Promise<{ created: number; confirmed: number }> {
   const { tx } = ctx;
-  await tx`select pg_advisory_xact_lock(hashtextextended(${`recurring:${householdId}`}, 0))`;
+  await lockRecurring(tx, householdId);
   const today = await householdToday(ctx, householdId);
   await ensureCycleForDate(ctx, householdId, today);
   const cycles = await tx<(Cycle & { id: string })[]>`
@@ -217,7 +246,7 @@ export async function ensureOccurrences(ctx: Ctx, householdId: string): Promise<
      where household_id = ${householdId} and starts_on <= ${today} order by seq`;
   const fijos = await tx<{ id: string; dateRule: DateRule; startsOn: string; endsOn: string | null; estimated: number }[]>`
     select id, date_rule as "dateRule", starts_on::text as "startsOn", ends_on::text as "endsOn", estimated_minor::float8 as estimated
-      from public.recurring_expenses where household_id = ${householdId}`;
+      from public.recurring_expenses where household_id = ${householdId} and deleted_at is null`;
   let created = 0;
   for (const fijo of fijos) {
     for (const { cycle, expectedOn } of periodsDue({ rule: fijo.dateRule, cycles, startsOn: fijo.startsOn, endsOn: fijo.endsOn, today })) {
@@ -232,7 +261,8 @@ export async function ensureOccurrences(ctx: Ctx, householdId: string): Promise<
   let confirmed = 0;
   const due = await tx<{ id: string }[]>`
     select o.id from public.recurring_occurrences o join public.recurring_expenses r on r.id = o.recurring_id
-     where o.household_id = ${householdId} and o.status = 'pending' and r.auto_confirm and o.expected_on <= ${today}
+     where o.household_id = ${householdId} and o.status = 'pending' and r.auto_confirm and r.deleted_at is null
+       and o.expected_on <= ${today}
      order by o.expected_on, o.id`;
   for (const { id } of due) {
     try {

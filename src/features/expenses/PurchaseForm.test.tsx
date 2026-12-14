@@ -355,6 +355,16 @@ test('arriba van la flecha y el selector, sin título repetido ni "Cancelar"', a
   expect(screen.queryByRole('button', { name: es.expenses.cancel })).toBeNull();
 });
 
+test('con el mismo selector se carga un fijo, sin "Cancelar", y volver a Gasto lo deja como estaba', async () => {
+  await renderScreen(Carga);
+  await choose(es.expenses.kindRecurring);
+  expect(await screen.findByRole('button', { name: es.recurring.save })).toBeTruthy();
+  expect(screen.getByRole('button', { name: es.nav.back })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: es.expenses.cancel })).toBeNull();
+  await choose(es.expenses.kindExpense);
+  expect(await screen.findByRole('button', { name: es.expenses.saveExpense })).toBeTruthy();
+});
+
 test('el concepto se abre con un botón, con el foco puesto, y viaja al guardar', async () => {
   await renderScreen(Carga);
   await type(es.expenses.amount, '10');
