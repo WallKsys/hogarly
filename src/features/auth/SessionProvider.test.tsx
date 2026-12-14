@@ -3,7 +3,7 @@ import { Text } from 'react-native';
 import { act, render, screen } from '@testing-library/react-native';
 import { AuthRetryableFetchError } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
-import { SessionProvider, useSession } from '@/features/auth/SessionProvider';
+import { rememberStoredSession, SessionProvider, useSession } from '@/features/auth/SessionProvider';
 import { doneSigningOut, startSigningOut } from '@/lib/intent';
 
 jest.mock('@/lib/supabase', () => ({
@@ -120,4 +120,23 @@ describe('la sesión venció', () => {
     await act(async () => emit('INITIAL_SESSION', null));
     expect(await screen.findByText('expired/null')).toBeTruthy();
   });
+});
+
+test('cerrar sesión renovando antes el token no se confunde con una sesión vencida', async () => {
+  const emit = await open();
+  await act(async () => emit('INITIAL_SESSION', { user: { id: 'u1' } }));
+  startSigningOut();
+  await act(async () => emit('TOKEN_REFRESHED', { user: { id: 'u1' } }));
+  await act(async () => emit('SIGNED_OUT', null));
+  expect(screen.getByText('signed-out/null')).toBeTruthy();
+});
+
+test('si Supabase la borra antes de que la app empiece a escuchar, igual avisa que venció', async () => {
+  await AsyncStorage.setItem(STORED_KEY, JSON.stringify({ user: { id: 'u1' } }));
+  rememberStoredSession();
+  await AsyncStorage.removeItem(STORED_KEY);
+  auth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+  const emit = await open();
+  await act(async () => emit('INITIAL_SESSION', null));
+  expect(await screen.findByText('expired/null')).toBeTruthy();
 });

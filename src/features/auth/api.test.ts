@@ -2,6 +2,7 @@ import { AuthError } from '@supabase/supabase-js';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { supabase } from '@/lib/supabase';
 import { signInWithGoogle, signOut } from '@/features/auth/api';
+import { signingOut } from '@/lib/intent';
 
 jest.mock('@react-native-google-signin/google-signin', () => ({
   GoogleSignin: {
@@ -70,4 +71,13 @@ test('salir cierra Supabase aunque Google falle', async () => {
 test('si Supabase no cierra la sesión, se avisa', async () => {
   auth.signOut.mockResolvedValue({ error: new AuthError('no cerró') });
   await expect(signOut()).rejects.toThrow('no cerró');
+});
+
+test('cerrar sesión queda marcado como pedido hasta volver a entrar', async () => {
+  auth.signOut.mockResolvedValue({ error: null });
+  await signOut();
+  expect(signingOut()).toBe(true);
+  google.signIn.mockResolvedValue({ type: 'cancelled', data: null });
+  await signInWithGoogle();
+  expect(signingOut()).toBe(false);
 });

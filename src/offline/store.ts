@@ -103,7 +103,8 @@ export function createOutboxStore({ userId, send, now }: {
       if (!item) return { kind: 'sent', output: sent.get(id) };
       // El servidor contestó con un error en el primer intento: se ve acá y quien carga lo corrige o reintenta con el mismo id.
       const answered = errors.get(id);
-      if (answered && !item.offline) {
+      // Sin sesión no hay nada que corregir: se guarda para cuando vuelva a entrar.
+      if (answered && !item.offline && answered.key !== 'unauthenticated') {
         await set(remove(items, id));
         return { kind: 'rejected', error: answered };
       }

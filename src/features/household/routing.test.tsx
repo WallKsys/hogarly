@@ -43,6 +43,7 @@ jest.mock('@/features/auth/api', () => ({ signInWithGoogle: jest.fn(), signOut: 
 jest.mock('@/features/auth/SessionProvider', () => ({
   SessionProvider: ({ children }: { children: unknown }) => children,
   useSession: jest.fn(),
+  rememberStoredSession: jest.fn(),
 }));
 jest.mock('@/features/members/api', () => ({ ...jest.requireActual('@/features/members/api'), fetchMembers: jest.fn(async () => ({ name: 'Casa', basis: 'equal', splitVersion: 1, members: [] })) }));
 jest.mock('@/features/invitations/api', () => ({ ...jest.requireActual('@/features/invitations/api'), fetchMyInvitations: jest.fn(), acceptInvitation: jest.fn() }));

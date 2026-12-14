@@ -18,6 +18,8 @@ async function askGoogle() {
 }
 
 export async function signInWithGoogle(): Promise<SignInResult> {
+  // Lo que se cierre de ahora en adelante ya no es lo que se pidió antes.
+  doneSigningOut();
   const response = await askGoogle();
   if (response.type === 'cancelled') return 'cancelled';
 

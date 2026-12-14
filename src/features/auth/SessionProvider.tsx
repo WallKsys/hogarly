@@ -1,8 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AuthRetryableFetchError } from '@supabase/supabase-js';
-import { createContext, use, useCallback, useEffect, useState, type ReactNode } from 'react';
+import { createContext, use, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
-import { doneSigningOut, signingOut } from '@/lib/intent';
+import { signingOut } from '@/lib/intent';
 import { sessionStorageKey } from '@/lib/sessionKey';
 import { supabase } from '@/lib/supabase';
 
@@ -25,12 +25,23 @@ async function storedUserId(): Promise<string | null> {
   }
 }
 
+let atLaunch: Promise<string | null> | null = null;
+
+/**
+ * La llama la ruta raíz al cargarse: si la sesión guardada ya no sirve, Supabase la borra antes de
+ * que `SessionProvider` llegue a escuchar, y sin esto no se sabría que había una.
+ */
+export function rememberStoredSession(): void {
+  atLaunch = storedUserId();
+}
+
 export function useSession(): Session {
   return use(SessionContext);
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<SessionState>(LOADING);
+  const before = useRef<Promise<string | null> | null>(null);
 
   const retry = useCallback(async () => {
     const { data, error } = await supabase.auth.getSession();
@@ -41,7 +52,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       // (lo guardado en el celular y la cola de gastos funcionan) y el token se renueva solo cuando vuelve la señal.
       const userId = await storedUserId();
       setSession(userId ? { status: 'signed-in', userId } : { status: 'offline', userId: null });
-    } else if (error) {
+    } else if (error || (!signingOut() && (await before.current) !== null)) {
       setSession({ status: 'expired', userId: null });
     } else {
       setSession((previous) => (previous.status === 'expired' ? previous : { status: 'signed-out', userId: null }));
@@ -49,13 +60,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    // Se lee antes de que Supabase la borre: al abrir con una sesión que ya no sirve, así se sabe que había una.
-    const before = storedUserId();
+    before.current = atLaunch ?? storedUserId();
+    atLaunch = null;
     const { data } = supabase.auth.onAuthStateChange((event, current) => {
-      if (current) {
-        doneSigningOut();
-        setSession({ status: 'signed-in', userId: current.user.id });
-      }
+      if (current) setSession({ status: 'signed-in', userId: current.user.id });
       // Sin red y con el token vencido, Supabase también informa una sesión nula: se pregunta por qué.
       // Afuera de este aviso, porque el cliente de Supabase no admite llamadas desde adentro.
       else if (event === 'INITIAL_SESSION') setTimeout(() => void retry(), 0);
@@ -63,7 +71,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       else {
         const expired: SessionState = { status: 'expired', userId: null };
         setSession((previous) => (previous.status === 'signed-in' || previous.status === 'expired' ? expired : { status: 'signed-out', userId: null }));
-        void before.then((id) => { if (id !== null) setSession((now) => (now.status === 'signed-out' ? expired : now)); });
+        void before.current?.then((id) => { if (id !== null) setSession((now) => (now.status === 'signed-out' ? expired : now)); });
       }
     });
     return () => data.subscription.unsubscribe();

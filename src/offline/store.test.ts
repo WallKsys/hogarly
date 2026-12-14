@@ -231,3 +231,12 @@ describe('al abrir y al cerrar sesión', () => {
     expect(await AsyncStorage.getItem('hogarly-outbox:u1')).toBeNull();
   });
 });
+
+test('si el servidor no reconoce la sesión al guardar, el gasto queda en la cola', async () => {
+  const send = okSend();
+  send.mockRejectedValue(new ApiError('unauthenticated'));
+  const store = open(send);
+  await store.load();
+  await expect(store.submit(entry(1))).resolves.toEqual({ kind: 'queued' });
+  expect(store.getItems().map((i) => [i.id, i.status])).toEqual([[id(1), 'waiting']]);
+});
