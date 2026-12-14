@@ -23,6 +23,7 @@ import { fetchOccurrences, fetchRecurring, occurrencesKey, recurringKey } from '
 import { useSyncRecurring } from '@/features/recurring/useSyncRecurring';
 import { es } from '@/i18n/es';
 import { formatDayMonth, formatMoney, formatShortMoney } from '@/i18n/format';
+import { isOffline } from '@/lib/api';
 import { Columns } from '@/ui/Columns';
 import { Empty, Initial, LinkButton, Row, Screen, SectionTitle } from '@/ui/controls';
 import { Hero, HeroAction } from '@/ui/Hero';
@@ -125,6 +126,8 @@ export function Home() {
       <OutboxBanner />
       {waiting.length > 0 && <QueryStatus query={{
         isError: waiting.some((q) => q.isError), isFetching: waiting.some((q) => q.isFetching),
+        // Si alguna falló por otra cosa que la señal, eso es lo que hay que decir.
+        error: waiting.find((q) => q.isError && !isOffline(q.error))?.error ?? waiting.find((q) => q.isError)?.error ?? null,
         refetch: (() => Promise.all(waiting.map((q) => q.refetch()))) as never,
       }} />}
       {me && toConfirm.map((p) => <PaymentCard key={p.id} payment={p} meId={me.id} people={people} />)}

@@ -11,6 +11,7 @@ import type { Payment } from '@/features/payments/api';
 import { usePayments } from '@/features/payments/usePayments';
 import { es } from '@/i18n/es';
 import { formatMoney } from '@/i18n/format';
+import { isOffline } from '@/lib/api';
 import { Help, Screen } from '@/ui/controls';
 import { Hero } from '@/ui/Hero';
 import { QueryStatus } from '@/ui/QueryStatus';
@@ -79,7 +80,7 @@ export function PairDetail({ memberId, otherId }: { memberId: string; otherId: s
 
   return (
     <Screen back hero={hero} refresh={refresh}>
-      {lines.isError && <Help>{es.offline.title}</Help>}
+      {lines.isError && <Help>{isOffline(lines.error) ? es.problem.noSignal : es.problem.loadFailed}</Help>}
       {sections.map((s) => (
         <CurrencySection
           key={s.currencyCode} {...s} titled={several} memberId={memberId} otherId={otherId} meId={me.id} people={people} nameOf={nameOf}
