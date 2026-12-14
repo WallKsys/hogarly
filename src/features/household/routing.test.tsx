@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Appearance } from 'react-native';
-import RootLayout from '../../../app/_layout';
+import RootLayout, { ErrorBoundary } from '../../../app/_layout';
 import { clearCache } from '@/offline/persist';
 import SignIn from '../../../app/(auth)/ingresar';
 import OnboardingLayout from '../../../app/(onboarding)/_layout';
@@ -28,6 +28,7 @@ import { fetchMembers } from '@/features/members/api';
 import { fetchMethods, type Method } from '@/features/payment-methods/api';
 import { es } from '@/i18n/es';
 import { ApiError } from '@/lib/api';
+import { Crashed } from '@/ui/Crashed';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
 jest.mock('@/lib/realtime', () => ({ useHouseholdChanges: jest.fn() }));
@@ -486,4 +487,8 @@ test('la casilla de Cargar es más ancha que las otras, para que la pastilla no 
     node = node.parent;
   }
   expect(flexes).toContain(1.3);
+});
+
+test('la app entera tiene pantalla de falla', () => {
+  expect(ErrorBoundary).toBe(Crashed);
 });

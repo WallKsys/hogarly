@@ -17,8 +17,12 @@ import { useHouseholdChanges } from '@/lib/realtime';
 import { OutboxProvider } from '@/features/outbox/OutboxProvider';
 import { CACHE_MAX_AGE, clearCache, persistOptions } from '@/offline/persist';
 import { Button, Help, Screen, Spinner } from '@/ui/controls';
+import { Crashed, guardScreen } from '@/ui/Crashed';
 import { useTheme } from '@/ui/theme';
 import { loadTheme } from '@/ui/themeChoice';
+
+/** Si algo falla al dibujar, en vez de cerrarse la app. */
+export const ErrorBoundary = Crashed;
 
 const SLOW_MS = 3000;
 const RETRY_FEEDBACK_MS = 1000;
@@ -103,7 +107,7 @@ function Routes() {
   }
   return (
     <SearchInvitationsContext value={searchInvitations}>
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack screenOptions={{ headerShown: false }} screenLayout={guardScreen}>
         <Stack.Protected guard={route === 'home'}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="configuracion" />
