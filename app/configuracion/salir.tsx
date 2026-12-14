@@ -14,6 +14,7 @@ import { errorText } from '@/lib/api';
 import { doneLeavingHousehold, startLeavingHousehold } from '@/lib/intent';
 import { Button, CheckRow, ErrorText, Field, Group, Help, Screen } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
+import { ScreenHelp } from '@/features/help/ScreenHelp';
 
 function useLeave() {
   const { userId } = useSession();
@@ -130,7 +131,7 @@ export default function LeaveScreen() {
   const { query, me } = useMembers();
   const alone = query.data?.members.filter((m) => m.userId !== null).length === 1;
   return (
-    <Screen back title={es.leave.title}>
+    <Screen back title={es.leave.title} action={<ScreenHelp id="salir" />}>
       {!query.data || !me ? <QueryStatus query={query} />
         : alone ? <DeleteHousehold household={query.data} me={me} />
         : <Leave household={query.data} me={me} />}

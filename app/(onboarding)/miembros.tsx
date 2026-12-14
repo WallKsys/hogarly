@@ -7,6 +7,7 @@ import { changeMyHousehold } from '@/features/household/useMyHousehold';
 import { es } from '@/i18n/es';
 import { Button, Card, ErrorText, Field, Help, LinkButton, Screen } from '@/ui/controls';
 import { SplitEditor } from '@/ui/SplitEditor';
+import { ScreenHelp } from '@/features/help/ScreenHelp';
 
 const ME = 'me';
 
@@ -32,7 +33,7 @@ export default function MembersStep() {
     update({ others: [...form.others, { id: Math.random().toString(36), name: '', participates: true, percentText: '0' }] });
 
   return (
-    <Screen back title={es.onboarding.membersTitle}>
+    <Screen back title={es.onboarding.membersTitle} action={<ScreenHelp id="crear-miembros" />}>
       <Help>{es.onboarding.membersHelp}</Help>
       {form.others.map((other) => (
         <Card key={other.id}>

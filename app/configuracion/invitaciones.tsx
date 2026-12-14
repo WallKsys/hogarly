@@ -11,6 +11,7 @@ import { Button, Card, Chips, ErrorText, Field, Group, Help, InfoRow, LinkButton
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
 import { InfoButton } from '@/ui/InfoButton';
+import { ScreenHelp } from '@/features/help/ScreenHelp';
 
 const ROLES = [
   { value: 'member', label: es.members.member },
@@ -84,7 +85,7 @@ function Sent() {
 export default function InvitationsScreen() {
   const { query, isAdmin } = useMembers();
   return (
-    <Screen back title={es.invitations.title} action={<InfoButton title={es.info.invitations} text={es.invitations.help} />}>
+    <Screen back title={es.invitations.title} action={<ScreenHelp id="invitaciones" />}>
       {!query.data ? <QueryStatus query={query} />
         : !isAdmin ? <Help>{es.members.unavailable}</Help>
         : (

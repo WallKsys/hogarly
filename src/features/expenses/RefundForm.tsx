@@ -27,7 +27,7 @@ import { Button, ChoiceList, ErrorText, Field, Group, Help, InfoRow, Screen } fr
 import { QueryStatus } from '@/ui/QueryStatus';
 import { SheetRow } from '@/ui/Sheet';
 import { useSave } from '@/ui/useSave';
-import { InfoButton } from '@/ui/InfoButton';
+import { ScreenHelp } from '@/features/help/ScreenHelp';
 
 const SEARCH_DELAY_MS = 300;
 const NONE = '';
@@ -37,7 +37,7 @@ type Props = { title?: string; top: ReactNode; onDone: () => void; refundOf?: st
 /** Un reintegro: de una compra (copia su categoría y reparto) o suelto (se piden como en un gasto). */
 export function RefundForm(props: Props) {
   const data = useFormData();
-  return data.ready ? <RefundFields data={data} {...props} /> : <Screen back {...(props.title && { title: props.title })}>{props.top}<QueryStatus query={data.pending} /></Screen>;
+  return data.ready ? <RefundFields data={data} {...props} /> : <Screen back {...(props.title && { title: props.title })} action={<ScreenHelp id="cargar-reintegro" />}>{props.top}<QueryStatus query={data.pending} /></Screen>;
 }
 
 function RefundFields({ data, title, top, onDone, refundOf }: Props & { data: FormData }) {
@@ -74,7 +74,7 @@ function RefundFields({ data, title, top, onDone, refundOf }: Props & { data: Fo
   const split = useSplitChoice({ household, me, method, card });
   const date = useDateChoice(info);
   const persons = household.members.filter((m) => m.kind === 'person');
-  if (result) return <Screen back {...(title && { title })}><Saved countsIn={result.countsIn} onDone={onDone} /></Screen>;
+  if (result) return <Screen back {...(title && { title })} action={<ScreenHelp id="cargar-reintegro" />}><Saved countsIn={result.countsIn} onDone={onDone} /></Screen>;
 
   // Vinculado, la moneda es la de la compra; suelto, se elige como en un gasto.
   const currency = from?.currencyCode ?? chosen;
@@ -120,7 +120,7 @@ function RefundFields({ data, title, top, onDone, refundOf }: Props & { data: Fo
   ];
   const originalName = !linked ? es.expenses.noOriginal : from ? from.concept ?? from.categoryName : '';
   return (
-    <Screen back {...(title && { title })} {...(linked && { action: <InfoButton title={es.info.copies} text={es.expenses.copies} /> })} footer={(
+    <Screen back {...(title && { title })} action={<ScreenHelp id="cargar-reintegro" />} footer={(
       <>
         <ErrorText>{isNoSignal(save.error) ? es.outbox.refundNeedsSignal : errorText(save.error)}</ErrorText>
         <Button label={es.expenses.saveRefund} disabled={!valid || save.isPending} onPress={submit} />

@@ -15,6 +15,7 @@ import { Button, ErrorText, Field, Help, Screen } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
 import { InfoButton } from '@/ui/InfoButton';
+import { ScreenHelp } from '@/features/help/ScreenHelp';
 
 function BudgetForm({ budget, homeCurrency }: { budget: Budget | null; homeCurrency: string }) {
   const router = useRouter();
@@ -64,7 +65,7 @@ export function BudgetScreen() {
   const budget = useQuery({ queryKey: budgetKey(userId), queryFn: fetchBudget });
   const info = useQuery({ queryKey: householdInfoKey(userId), queryFn: fetchHouseholdInfo });
   return (
-    <Screen back title={es.budget.title} action={<InfoButton title={es.info.budget} text={es.budget.help} />}>
+    <Screen back title={es.budget.title} action={<ScreenHelp id="tope" />}>
       {!query.data ? <QueryStatus query={query} />
         : !isAdmin ? <Help>{es.members.unavailable}</Help>
         : budget.data !== undefined && info.data ? <BudgetForm budget={budget.data} homeCurrency={info.data.currencyCode} />

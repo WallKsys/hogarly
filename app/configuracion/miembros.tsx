@@ -8,6 +8,7 @@ import { errorText } from '@/lib/api';
 import { Button, Card, ErrorText, Field, Group, InfoRow, Initial, LinkButton, Row, Screen } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
+import { ScreenHelp } from '@/features/help/ScreenHelp';
 
 function detail(member: Member, all: Member[]): string {
   if (member.userId) return member.role === 'admin' ? es.members.admin : es.members.member;
@@ -22,10 +23,10 @@ export default function MembersScreen() {
   const add = useSave(addUnconnectedMember, () => setName(''));
   const fund = useSave(enableFund);
   const members = query.data?.members;
-  if (!members || !me) return <Screen back title={es.members.title}><QueryStatus query={query} /></Screen>;
+  if (!members || !me) return <Screen back title={es.members.title} action={<ScreenHelp id="miembros" />}><QueryStatus query={query} /></Screen>;
 
   return (
-    <Screen back title={es.members.title}>
+    <Screen back title={es.members.title} action={<ScreenHelp id="miembros" />}>
       <Group>
         {members.map((member) =>
           isAdmin ? (

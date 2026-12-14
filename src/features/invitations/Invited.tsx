@@ -4,6 +4,7 @@ import { acceptInvitation, myInvitationsKey, type MyInvitation } from '@/feature
 import { changeMyHousehold } from '@/features/household/useMyHousehold';
 import { es } from '@/i18n/es';
 import { Button, Card, ErrorText, Help, LinkButton, Screen } from '@/ui/controls';
+import { ScreenHelp } from '@/features/help/ScreenHelp';
 
 export function Invited({ userId, invitations, onCreateMine }: {
   userId: string | null;
@@ -18,7 +19,7 @@ export function Invited({ userId, invitations, onCreateMine }: {
     onError: () => void queryClient.invalidateQueries({ queryKey: myInvitationsKey(userId) }),
   });
   return (
-    <Screen title={es.invitations.invitedTitle}>
+    <Screen title={es.invitations.invitedTitle} action={<ScreenHelp id="invitacion" />}>
       {invitations.map((invitation) => (
         <InvitationCard key={invitation.id} invitation={invitation} busy={accept.isPending} onAccept={() => accept.mutate(invitation.id)} />
       ))}

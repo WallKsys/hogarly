@@ -13,6 +13,7 @@ import type { IconName } from '@/ui/Icon';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useTheme } from '@/ui/theme';
 import { useSave } from '@/ui/useSave';
+import { ScreenHelp } from '@/features/help/ScreenHelp';
 
 function EditCategory({ category, onClose }: { category: Category; onClose: () => void }) {
   const [name, setName] = useState(category.name);
@@ -36,11 +37,11 @@ export default function CategoriesScreen() {
   const categories = useQuery({ queryKey: categoriesKey(userId), queryFn: fetchCategories });
   const [editing, setEditing] = useState<string | null>(null);
   if (!query.data || !categories.data) {
-    return <Screen back title={es.categories.title}><QueryStatus query={query.data ? categories : query} /></Screen>;
+    return <Screen back title={es.categories.title} action={<ScreenHelp id="categorias" />}><QueryStatus query={query.data ? categories : query} /></Screen>;
   }
   const mark = (category: Category) => <Circle><CategoryMark category={category} color={colors.accent} /></Circle>;
   return (
-    <Screen back title={es.categories.title}>
+    <Screen back title={es.categories.title} action={<ScreenHelp id="categorias" />}>
       {categories.data.length > 0 && (
         <Group>
           {categories.data.map((category) =>

@@ -29,6 +29,7 @@ import { Empty, Initial, LinkButton, Row, Screen, SectionTitle } from '@/ui/cont
 import { Hero, HeroAction } from '@/ui/Hero';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useRefresh } from '@/features/recurring/useRefresh';
+import { ScreenHelp } from '@/features/help/ScreenHelp';
 
 /** El resumen del período: el tope, lo que espera algo mío, el saldo, lo que viene y lo último. */
 export function Home() {
@@ -78,7 +79,12 @@ export function Home() {
 
   const periodEnd = cycle?.endsOn ?? info.data?.period.endsOn;
   const title = info.data?.name ?? es.appName;
-  const gear = <HeroAction icon="cog-outline" label={es.settings.title} onPress={() => router.push('/configuracion')} />;
+  const actions = (
+    <>
+      <ScreenHelp id="inicio" onHero />
+      <HeroAction icon="cog-outline" label={es.settings.title} onPress={() => router.push('/configuracion')} />
+    </>
+  );
   const summary = ready ? budgetSummary({
     budget: budget.data!, homeCurrency: info.data!.currencyCode, spent: spent!,
     pending: expected!.filter((o) => o.status === 'pending').flatMap((o) => {
@@ -117,11 +123,11 @@ export function Home() {
       hero={summary
         ? (
           <BudgetHero
-            title={title} summary={summary} totalMinor={budget.data?.amountMinor ?? null} periodEnd={periodEnd!} ended={today! > periodEnd!} action={gear}
+            title={title} summary={summary} totalMinor={budget.data?.amountMinor ?? null} periodEnd={periodEnd!} ended={today! > periodEnd!} action={actions}
             onSetBudget={me?.role === 'admin' ? () => router.push('/configuracion/tope') : undefined}
           />
         )
-        : <Hero title={title} action={gear} />}
+        : <Hero title={title} action={actions} />}
     >
       <OutboxBanner />
       {waiting.length > 0 && <QueryStatus query={{

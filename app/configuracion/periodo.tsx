@@ -11,7 +11,7 @@ import { DateRulePicker } from '@/ui/DateRulePicker';
 import { Button, ErrorText, Help, Screen } from '@/ui/controls';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
-import { InfoButton } from '@/ui/InfoButton';
+import { ScreenHelp } from '@/features/help/ScreenHelp';
 
 function PeriodForm({ settings }: { settings: PeriodSettings }) {
   const router = useRouter();
@@ -34,7 +34,7 @@ export default function PeriodScreen() {
   const { query, isAdmin } = useMembers();
   const settings = useQuery({ queryKey: periodKey(userId), queryFn: fetchPeriodSettings });
   return (
-    <Screen back title={es.settings.period} action={<InfoButton title={es.info.period} text={es.settings.periodHelp} />}>
+    <Screen back title={es.settings.period} action={<ScreenHelp id="periodo" />}>
       {!query.data ? <QueryStatus query={query} />
         : !isAdmin ? <Help>{es.members.unavailable}</Help>
         : settings.data ? <PeriodForm settings={settings.data} />

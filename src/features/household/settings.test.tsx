@@ -11,7 +11,7 @@ import { fetchPeriodSettings, setPeriodRule } from '@/features/household/period'
 import { fetchMembers } from '@/features/members/api';
 import { es } from '@/i18n/es';
 import { ApiError, callApi } from '@/lib/api';
-import { readBehindInfo } from '@/test/info';
+import { readInScreenHelp } from '@/test/info';
 import { renderScreen } from '@/test/renderScreen';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
@@ -86,9 +86,9 @@ test('un miembro común no ve lo que es de quien administra', async () => {
   expect(screen.queryByRole('button', { name: new RegExp(`^${es.settings.currency}`) })).toBeNull();
 });
 
-test('Período: que el actual no cambia está detrás de la i', async () => {
+test('Período: que el actual no cambia está en la ayuda', async () => {
   await renderScreen(Periodo);
-  await readBehindInfo(es.info.period, es.settings.periodHelp);
+  await readInScreenHelp(es.settings.periodHelp);
 });
 
 test('antes de guardar muestra el empalme', async () => {
@@ -169,9 +169,9 @@ describe('el tope', () => {
   };
   const set = () => jest.mocked(fetchBudget).mockResolvedValue({ amountMinor: 180000000, currencyCode: 'ARS', thresholds: [50, 100] });
 
-  test('qué cuenta para el tope está detrás de la i', async () => {
+  test('qué cuenta para el tope está en la ayuda', async () => {
     await renderScreen(Tope);
-    await readBehindInfo(es.info.budget, es.budget.help);
+    await readInScreenHelp(es.budget.help);
   });
 
   test('quien administra tiene la fila en Configuración', async () => {

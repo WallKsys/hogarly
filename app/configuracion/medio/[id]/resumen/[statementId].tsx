@@ -30,5 +30,5 @@ function StatementEditor({ methodId }: { methodId: string }) {
 }
 
 export default function StatementScreen() {
-  return <MethodPage title={es.statements.one}>{({ method }) => <StatementEditor methodId={method.id} />}</MethodPage>;
+  return <MethodPage help="resumen" title={es.statements.one}>{({ method }) => <StatementEditor methodId={method.id} />}</MethodPage>;
 }

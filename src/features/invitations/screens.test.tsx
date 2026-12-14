@@ -7,7 +7,7 @@ import { createInvitation, fetchInvitations, leaveHousehold, revokeInvitation } 
 import { fetchMemberResources, fetchMembers } from '@/features/members/api';
 import { es } from '@/i18n/es';
 import { ApiError } from '@/lib/api';
-import { readBehindInfo } from '@/test/info';
+import { readBehindInfo, readInScreenHelp } from '@/test/info';
 import { renderScreen } from '@/test/renderScreen';
 
 jest.mock('@/lib/supabase', () => ({ supabase: {} }));
@@ -35,9 +35,9 @@ beforeEach(() => {
   for (const write of [createInvitation, leaveHousehold, revokeInvitation]) jest.mocked(write as () => Promise<void>).mockResolvedValue();
 });
 
-test('cómo llega la invitación y quién está en la lista se explican detrás de la i', async () => {
+test('cómo llega la invitación y quién está en la lista se explican en la ayuda', async () => {
   await renderScreen(Invitaciones);
-  await readBehindInfo(es.info.invitations, es.invitations.help);
+  await readInScreenHelp(es.invitations.help);
   await readBehindInfo(es.info.claim, es.invitations.claimHelp);
 });
 

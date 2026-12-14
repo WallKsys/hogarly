@@ -10,6 +10,7 @@ import { Screen, Segmented } from '@/ui/controls';
 import { Icon } from '@/ui/Icon';
 import { makeStyles, useTheme } from '@/ui/theme';
 import { useRefresh } from '@/features/recurring/useRefresh';
+import { ScreenHelp } from '@/features/help/ScreenHelp';
 
 const VIEWS = [
   { value: 'movements', label: es.recurring.movements },
@@ -29,7 +30,7 @@ export default function Gastos() {
     </Pressable>
   );
   return (
-    <Screen tab title={es.expenses.tab} action={search} refresh={refresh}>
+    <Screen tab title={es.expenses.tab} action={<>{search}<ScreenHelp id="gastos" /></>} refresh={refresh}>
       <OutboxBanner />
       <Segmented label={es.recurring.view} options={VIEWS} value={view} onChange={setView} />
       {view === 'movements' ? <ExpenseList /> : <RecurringList />}

@@ -8,6 +8,7 @@ import { Circle, Group, Row, Screen } from '@/ui/controls';
 import { Icon, type IconName } from '@/ui/Icon';
 import { useTheme } from '@/ui/theme';
 import { ThemeRow } from '@/ui/ThemeRow';
+import { ScreenHelp } from '@/features/help/ScreenHelp';
 
 export default function Settings() {
   const router = useRouter();
@@ -17,7 +18,7 @@ export default function Settings() {
     <Row key={label} label={label} leading={<Circle><Icon name={icon} color={colors.accent} /></Circle>} onPress={() => router.push(href)} />
   );
   return (
-    <Screen back title={es.settings.title}>
+    <Screen back title={es.settings.title} action={<ScreenHelp id="configuracion" />}>
       <Group title={es.settings.account}>
         {entry('account-circle-outline', es.settings.profile, '/configuracion/perfil')}
         <ThemeRow key="theme" />

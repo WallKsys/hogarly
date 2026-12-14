@@ -22,6 +22,7 @@ import { Button, ChoiceList, Chips, ErrorText, Field, Group, Help, InfoRow, Scre
 import { QueryStatus } from '@/ui/QueryStatus';
 import { SheetRow } from '@/ui/Sheet';
 import { useSave } from '@/ui/useSave';
+import { ScreenHelp } from '@/features/help/ScreenHelp';
 
 const KINDS = [
   { value: 'total', label: es.expenses.total },
@@ -57,7 +58,7 @@ export function PurchaseForm({ onDone, refundOf, start = 'purchase', recurring }
       onChange={setMode}
     />
   );
-  if (mode === 'recurring') return <Screen back>{top}{recurring}</Screen>;
+  if (mode === 'recurring') return <Screen back action={<ScreenHelp id="cargar-fijo" />}>{top}{recurring}</Screen>;
   return mode === 'purchase'
     ? <NewPurchase {...(title && { title })} top={top} onDone={onDone} />
     : <RefundForm {...(title && { title })} top={top} onDone={onDone} {...(refundOf && { refundOf })} />;
@@ -67,7 +68,7 @@ type PurchaseProps = { title?: string; top: ReactNode; onDone: () => void };
 
 function NewPurchase(props: PurchaseProps) {
   const data = useFormData();
-  return data.ready ? <PurchaseFields data={data} {...props} /> : <Screen back {...(props.title && { title: props.title })}>{props.top}<QueryStatus query={data.pending} /></Screen>;
+  return data.ready ? <PurchaseFields data={data} {...props} /> : <Screen back {...(props.title && { title: props.title })} action={<ScreenHelp id="cargar-gasto" />}>{props.top}<QueryStatus query={data.pending} /></Screen>;
 }
 
 function PurchaseFields({ data, title, top, onDone }: PurchaseProps & { data: FormData }) {
@@ -102,7 +103,7 @@ function PurchaseFields({ data, title, top, onDone }: PurchaseProps & { data: Fo
   const persons = household.members.filter((m) => m.kind === 'person');
   if (result) {
     return (
-      <Screen back {...(title && { title })}>
+      <Screen back {...(title && { title })} action={<ScreenHelp id="cargar-gasto" />}>
         {result.kind === 'sent' ? <Saved countsIn={result.countsIn} onDone={onDone} /> : <SavedOffline onDone={onDone} />}
       </Screen>
     );
@@ -156,7 +157,7 @@ function PurchaseFields({ data, title, top, onDone }: PurchaseProps & { data: Fo
   const payer = household.members.find((m) => m.id === (paidById ?? me.id))?.name ?? '';
   const installmentsError = !countOk || !firstOk ? es.expenses.installmentsInvalid : !fits ? es.errors.reasons.amount_too_small : undefined;
   return (
-    <Screen back {...(title && { title })} footer={(
+    <Screen back {...(title && { title })} action={<ScreenHelp id="cargar-gasto" />} footer={(
       <>
         <ErrorText>{errorText(save.error)}</ErrorText>
         <Button label={es.expenses.saveExpense} disabled={!valid || save.isPending} onPress={submit} />

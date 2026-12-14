@@ -12,7 +12,7 @@ import { fetchMethods, type Method } from '@/features/payment-methods/api';
 import { es } from '@/i18n/es';
 import { ApiError } from '@/lib/api';
 import { openRow, pick, pickDay } from '@/test/form';
-import { readBehindInfo } from '@/test/info';
+import { readInScreenHelp } from '@/test/info';
 import { renderScreen } from '@/test/renderScreen';
 import { fromDate } from '@/ui/calendarDate';
 
@@ -600,7 +600,7 @@ describe('reintegro desde una compra', () => {
   test('con ?refundOf= abre vinculado y sin elegir el modo', async () => {
     await renderScreen(Carga, {}, '/pantalla?refundOf=p1');
     expect(await screen.findByRole('header', { name: es.expenses.refund })).toBeTruthy();
-    await readBehindInfo(es.info.copies, es.expenses.copies);
+    await readInScreenHelp(es.expenses.copies);
     expect(screen.queryByRole('radio', { name: es.expenses.refund })).toBeNull();
     expect(screen.queryByLabelText(es.expenses.searchOriginal)).toBeNull();
     await type(es.expenses.amount, '40');
@@ -650,8 +650,8 @@ describe('reintegro: elegir la compra de la lista', () => {
     await type(es.expenses.searchOriginal, 'verd');
     const r = await screen.findByRole('radio', { name: /Verdulería · / });
     fireEvent.press(r);
-    expect(await screen.findByRole('button', { name: es.info.about(es.info.copies) })).toBeTruthy();
     // La hoja se cierra y la fila dice cuál quedó.
+    await screen.findByRole('button', { name: `${es.expenses.original}: Verdulería` });
     expect(screen.queryByLabelText(es.expenses.searchOriginal)).toBeNull();
     expect(screen.getByRole('button', { name: `${es.expenses.original}: Verdulería` })).toBeTruthy();
     expect(screen.queryByRole('button', { name: new RegExp(`^${es.expenses.split}:`) })).toBeNull();

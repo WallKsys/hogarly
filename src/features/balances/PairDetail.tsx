@@ -17,6 +17,7 @@ import { Hero } from '@/ui/Hero';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useRefresh } from '@/features/recurring/useRefresh';
 import { Gone } from '@/ui/Gone';
+import { ScreenHelp } from '@/features/help/ScreenHelp';
 
 /** Lo que `memberId` y `otherId` se deben, renglón por renglón y sin mezclar monedas. Los pagos sin confirmar van aparte y no suman. */
 export function PairDetail({ memberId, otherId }: { memberId: string; otherId: string }) {
@@ -34,7 +35,7 @@ export function PairDetail({ memberId, otherId }: { memberId: string; otherId: s
 
   if (!members.data || !me || !info.data || !lines.data) {
     return (
-      <Screen back title={es.balances.tab} refresh={refresh}>
+      <Screen back title={es.balances.tab} action={<ScreenHelp id="saldo-detalle" />} refresh={refresh}>
         <QueryStatus query={[members, info, lines].find((q) => !q.data) ?? lines} />
       </Screen>
     );
@@ -42,7 +43,7 @@ export function PairDetail({ memberId, otherId }: { memberId: string; otherId: s
   // Un ex miembro sigue teniendo saldo; alguien que nunca estuvo, no.
   if (former.data !== undefined && !people.some((p) => p.id === otherId)) {
     return (
-      <Screen back title={es.balances.tab}>
+      <Screen back title={es.balances.tab} action={<ScreenHelp id="saldo-detalle" />}>
         <Gone>{es.members.unavailable}</Gone>
       </Screen>
     );
@@ -78,9 +79,10 @@ export function PairDetail({ memberId, otherId }: { memberId: string; otherId: s
   // Mirando lo propio, el título es la persona y debajo del número va quién debe; a cargo de otro, la frase entera.
   const mine = memberId === me.id;
   const hero = several
-    ? <Hero back title={es.balances.pairTitle(mine ? null : subject, other)} />
+    ? <Hero back action={<ScreenHelp id="saldo-detalle" onHero />} title={es.balances.pairTitle(mine ? null : subject, other)} />
     : (
       <Hero
+        action={<ScreenHelp id="saldo-detalle" onHero />}
         back title={mine ? other : only.heading}
         {...(only.total !== 0 && { figure: formatMoney(Math.abs(only.total), only.currencyCode) })}
         {...(mine && { caption: only.total === 0 ? es.balances.evenNow : only.total > 0 ? es.balances.youOweNow : es.balances.owesYouNow })}

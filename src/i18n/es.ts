@@ -20,13 +20,6 @@ export const es = {
   info: {
     about: (title: string) => `Más información sobre ${title}`,
     screen: 'Ayuda de esta pantalla',
-    editPurchase: 'Qué se puede cambiar',
-    copies: 'Qué copia',
-    budget: 'Qué cuenta para el tope',
-    outbox: 'Sin señal',
-    split: 'Qué cambia',
-    period: 'Qué cambia',
-    invitations: 'Cómo les llega',
     claim: 'Alguien de la lista',
     extraCards: 'Tarjetas adicionales',
     auto: 'Confirmar solo',

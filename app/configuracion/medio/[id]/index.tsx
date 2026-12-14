@@ -67,7 +67,7 @@ function Archive({ method }: { method: Method }) {
 
 export default function MethodScreen() {
   return (
-    <MethodPage>
+    <MethodPage help="medio">
       {({ method, members, today }) => (
         <>
           <Data method={method} members={members} />
