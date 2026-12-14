@@ -6,10 +6,11 @@ App para llevar los gastos de un hogar: cuánto se gastó, cuánto está comprom
 
 Busca **orden, previsibilidad y practicidad al cargar**, y se adapta a cualquier hogar: miembros, repartos, medios de pago, períodos, categorías, monedas y tope son configuración, no código.
 
-> **Estado:** MVP completo (fases 1 a 5). Permite entrar con Google, crear y configurar un hogar, cargar compras (en efectivo, tarjeta, cuotas y varias monedas), reintegros y fijos —incluso sin señal para compras—, buscar y paginar movimientos, ver el avance contra el tope en Inicio, consultar saldos y registrar pagos con confirmación, analizar gastos por categoría y período, recibir avisos push, elegir tema claro/oscuro, leer la guía integrada y borrar la cuenta.
+> **Versión 1.0.0:** MVP completo (fases 1 a 5). Permite entrar con Google, crear y configurar un hogar, cargar compras (en efectivo, tarjeta, cuotas y varias monedas), reintegros y fijos —incluso sin señal para compras—, buscar y paginar movimientos, ver el avance contra el tope en Inicio, consultar saldos y registrar pagos con confirmación, analizar gastos por categoría y período, recibir avisos push, elegir tema claro/oscuro y borrar la cuenta. Trae una guía inicial de una sola vez, ayuda en cada pantalla y pantallas de error para cuando algo falla.
 
 ## Contenido
 
+- [Capturas](#capturas)
 - [Fases](#fases)
 - [Tecnología](#tecnología)
 - [Arquitectura](#arquitectura)
@@ -21,6 +22,25 @@ Busca **orden, previsibilidad y practicidad al cargar**, y se adapta a cualquier
 - [Estructura](#estructura)
 - [Seguridad y privacidad](#seguridad-y-privacidad)
 - [Documentación](#documentación)
+
+## Capturas
+
+Tomadas de la app en un celular. Los nombres, los locales y los montos están cambiados.
+
+<table><tr><td align="center" valign="top"><img src="docs/img/inicio.png" width="170" alt="Inicio"><br><sub>Inicio</sub></td><td align="center" valign="top"><img src="docs/img/cargar.png" width="170" alt="Cargar un gasto"><br><sub>Cargar un gasto</sub></td><td align="center" valign="top"><img src="docs/img/gastos.png" width="170" alt="Gastos"><br><sub>Gastos</sub></td><td align="center" valign="top"><img src="docs/img/saldos.png" width="170" alt="Saldos"><br><sub>Saldos</sub></td><td align="center" valign="top"><img src="docs/img/analisis.png" width="170" alt="Análisis"><br><sub>Análisis</sub></td></tr></table>
+
+### Configuración
+
+<table><tr><td align="center" valign="top"><img src="docs/img/configuracion.png" width="170" alt="Todo lo configurable"><br><sub>Todo lo configurable</sub></td><td align="center" valign="top"><img src="docs/img/perfil.png" width="170" alt="Mi perfil"><br><sub>Mi perfil</sub></td><td align="center" valign="top"><img src="docs/img/miembros.png" width="170" alt="Miembros"><br><sub>Miembros</sub></td><td align="center" valign="top"><img src="docs/img/reparto.png" width="170" alt="Reparto"><br><sub>Reparto</sub></td><td align="center" valign="top"><img src="docs/img/invitaciones.png" width="170" alt="Invitaciones"><br><sub>Invitaciones</sub></td></tr></table>
+<table><tr><td align="center" valign="top"><img src="docs/img/periodo.png" width="170" alt="Período"><br><sub>Período</sub></td><td align="center" valign="top"><img src="docs/img/tope.png" width="170" alt="Tope"><br><sub>Tope</sub></td><td align="center" valign="top"><img src="docs/img/medios.png" width="170" alt="Medios de pago"><br><sub>Medios de pago</sub></td><td align="center" valign="top"><img src="docs/img/tarjeta.png" width="170" alt="Tarjeta y resúmenes"><br><sub>Tarjeta y resúmenes</sub></td><td align="center" valign="top"><img src="docs/img/categorias.png" width="170" alt="Categorías"><br><sub>Categorías</sub></td></tr></table>
+
+### Análisis por categoría y ayuda
+
+<table><tr><td align="center" valign="top"><img src="docs/img/analisis-categorias.png" width="170" alt="Por categoría"><br><sub>Por categoría</sub></td><td align="center" valign="top"><img src="docs/img/ayuda.png" width="170" alt="Ayuda de cada pantalla"><br><sub>Ayuda de cada pantalla</sub></td><td align="center" valign="top"><img src="docs/img/guia.png" width="170" alt="Guía inicial"><br><sub>Guía inicial</sub></td></tr></table>
+
+### Modo oscuro
+
+<table><tr><td align="center" valign="top"><img src="docs/img/oscuro-inicio.png" width="170" alt="Inicio"><br><sub>Inicio</sub></td><td align="center" valign="top"><img src="docs/img/oscuro-cargar.png" width="170" alt="Cargar un gasto"><br><sub>Cargar un gasto</sub></td><td align="center" valign="top"><img src="docs/img/oscuro-saldos.png" width="170" alt="Saldos"><br><sub>Saldos</sub></td><td align="center" valign="top"><img src="docs/img/oscuro-analisis.png" width="170" alt="Por categoría"><br><sub>Por categoría</sub></td><td align="center" valign="top"><img src="docs/img/oscuro-configuracion.png" width="170" alt="Configuración"><br><sub>Configuración</sub></td></tr></table>
 
 ## Fases
 
@@ -138,7 +158,7 @@ npx supabase functions deploy api --remote --yes
 ```
 
 - `supabase/config.jsonc` vale solo para el entorno local: los proveedores de ingreso y Realtime del remoto se configuran en su panel.
-- El plan gratuito no incluye copias de seguridad.
+- El plan gratuito no incluye copias de seguridad: `scripts/backup.sh` las baja a la computadora y `scripts/restore-check.sh` comprueba que se puedan restaurar ([entornos](docs/entornos.md#copia-de-seguridad)).
 
 ## Compilar y actualizar para Android
 
@@ -160,7 +180,7 @@ npx eas-cli build -p android -e preview
 ```bash
 export JAVA_HOME=~/.sdkman/candidates/java/21.0.5-tem
 export ANDROID_HOME=/opt/homebrew/share/android-commandlinetools
-npx eas-cli build --local -p android -e preview --output hogarly-preview.apk
+GOOGLE_SERVICES_JSON="$PWD/google-services.json" npx eas-cli build --local -p android -e preview --output hogarly-preview.apk
 ```
 
 El perfil `preview` toma sus valores del entorno `preview` de EAS, no del `.env`. Guardá el APK fuera del repositorio.
@@ -188,7 +208,7 @@ supabase/
   tests/            Pruebas pgTAP
   seed.sql          Los cinco hogares de ejemplo, solo en local
 shared-cases/       Casos de las reglas de fecha, que prueba Jest
-scripts/            Casos compartidos, contraseña de hogarly_api, pruebas de humo y chequeo de monedas
+scripts/            Casos compartidos, copias de seguridad, contraseña de hogarly_api, pruebas de humo y chequeo de monedas
 docs/               Diseño, planes por fase y entornos
 ```
 
