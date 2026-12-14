@@ -136,6 +136,7 @@ export const screenHelp: Record<ScreenId, ScreenHelpEntry> = {
     item('Medios de pago', 'Con qué se paga y qué reparto propone cada uno.'),
     item('Categorías', 'Para agrupar los gastos.'),
     item('Cómo funciona', 'Las reglas de la app, por tema.'),
+    item(es.tour.again, 'Vuelve a mostrar el recorrido del principio.'),
   ),
   perfil: entry(es.settings.profile, 'Tus datos y tus preferencias.',
     item('Tu nombre', 'Como te ven en el hogar.'),

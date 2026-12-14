@@ -39,6 +39,7 @@ test.each(['admin', 'member'] as const)('"Cómo funciona" está en Ayuda, tambi�
   asRole(role);
   await renderScreen(Configuracion, routes);
   expect(await screen.findByRole('header', { name: es.help.title })).toBeTruthy();
+  expect(screen.getByRole('button', { name: es.tour.again })).toBeTruthy();
   await press(es.help.how);
   expect(screen).toHavePathname('/configuracion/ayuda');
 });
