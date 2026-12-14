@@ -22,6 +22,7 @@ const tx = (over: Record<string, unknown> = {}) => ({
   id: 't1', purchase_id: 'p1', concept: 'Heladera', category_id: 'c1', payment_method_id: 'm1', amount_minor: 3333,
   purchased_on: '2026-12-03', installment_number: 2, installment_count: 3, scope: 'common', visibility: 'open',
   paid_by_member_id: 'ana', created_by_member_id: 'beto', cycle_id: 'cy1', is_refund: false, refund_of_purchase_id: null,
+  purchases: { version: 2, statement_shift: 0 },
   transaction_shares: [{ member_id: 'ana', amount_minor: 1667 }, { member_id: 'beto', amount_minor: 1666 }], ...over,
 });
 
@@ -44,8 +45,7 @@ test('las claves llevan el usuario', () => {
 
 test('fetchExpenses arma cada gasto con nombres, partes y la versión de su compra', async () => {
   const made = serve({
-    transactions: { data: [tx()], error: null },
-    purchases: { data: [{ id: 'p1', version: 4, statement_shift: 1 }], error: null },
+    transactions: { data: [tx({ purchases: { version: 4, statement_shift: 1 } })], error: null },
     categories: { data: [{ id: 'c1', name: 'Hogar' }], error: null },
     payment_methods: { data: [{ id: 'm1', name: 'Visa' }], error: null },
   });
@@ -56,6 +56,10 @@ test('fetchExpenses arma cada gasto con nombres, partes y la versión de su comp
     shares: [{ memberId: 'ana', amountMinor: 1667 }, { memberId: 'beto', amountMinor: 1666 }], version: 4, shifted: true,
     isRefund: false, refundOfId: null,
   }]);
+  // La compra viene en la misma consulta: con muchos gastos, la lista de ids no entraba en la dirección.
+  expect(supabase.from).not.toHaveBeenCalledWith('purchases');
+  expect(String(made.transactions!.calls.find(([name]) => name === 'select')![1][0]))
+    .toContain('purchases!transactions_household_id_purchase_id_fkey(version, statement_shift)');
   // Del período, sin borrados, lo más nuevo primero. Los reintegros también están (con monto negativo).
   expect(made.transactions!.calls).toEqual(expect.arrayContaining([['eq', ['cycle_id', 'cy1']], ['is', ['deleted_at', null]]]));
   expect(made.transactions!.calls.some(([, args]) => args[0] === 'is_refund')).toBe(false);
@@ -71,7 +75,6 @@ test('sin gastos no pide nada más', async () => {
 test('fetchPurchase trae todas las cuotas de una compra, en orden', async () => {
   const made = serve({
     transactions: { data: [tx({ installment_number: 1 }), tx({ id: 't2' })], error: null },
-    purchases: { data: [{ id: 'p1', version: 2, statement_shift: 0 }], error: null },
     categories: { data: [{ id: 'c1', name: 'Hogar' }], error: null },
     payment_methods: { data: [{ id: 'm1', name: 'Visa' }], error: null },
   });
@@ -106,12 +109,11 @@ test('las claves de reintegros y de la búsqueda llevan el usuario', () => {
 });
 
 const refundTx = (over: Record<string, unknown> = {}) => tx({
-  id: 'r1', purchase_id: 'p9', amount_minor: -500, is_refund: true, refund_of_purchase_id: 'p1', installment_number: 1, installment_count: 1,
+  id: 'r1', purchase_id: 'p9', amount_minor: -500, is_refund: true, refund_of_purchase_id: 'p1', purchases: { version: 1, statement_shift: 0 }, installment_number: 1, installment_count: 1,
   transaction_shares: [{ member_id: 'ana', amount_minor: -500 }], ...over,
 });
 const tables = (rows: unknown[]) => ({
   transactions: { data: rows, error: null },
-  purchases: { data: [{ id: 'p1', version: 2, statement_shift: 0 }, { id: 'p9', version: 1, statement_shift: 0 }], error: null },
   categories: { data: [{ id: 'c1', name: 'Hogar' }], error: null },
   payment_methods: { data: [{ id: 'm1', name: 'Visa' }], error: null },
 });
@@ -212,7 +214,7 @@ test('en la búsqueda, una compra en cuotas es un solo resultado: la primera', a
   const cuota = (n: number) => tx({ id: `t${n}`, installment_number: n });
   const made = serve({
     transactions: { data: [cuota(1), cuota(2), cuota(3), tx({ id: 'o1', purchase_id: 'p2', installment_number: null, installment_count: 1 })], error: null },
-    purchases: { data: [], error: null }, categories: { data: [], error: null }, payment_methods: { data: [], error: null },
+    categories: { data: [], error: null }, payment_methods: { data: [], error: null },
   });
   await searchExpenses({ text: '', categoryId: 'c1', methodId: null, from: null, to: null });
   // La segunda consulta trae solo una fila por compra.

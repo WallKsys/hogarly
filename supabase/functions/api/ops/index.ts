@@ -6,6 +6,7 @@ import { DomainError } from '@/domain/errors.ts';
 import type { Ctx } from '../db.ts';
 import { setBudget } from './budget.ts';
 import { archiveCategory, saveCategory } from './categories.ts';
+import { reportError } from './diagnostics.ts';
 import { createHousehold, currentPeriod, setPeriodRule, updateHousehold } from './household.ts';
 import { acceptInvitation, createInvitation, invitations, revokeInvitation } from './invitations.ts';
 import { archiveCard, archivePaymentMethod, saveCard, savePaymentMethod } from './methods.ts';
@@ -63,6 +64,7 @@ export const ops: { [O in Op]: (ctx: Ctx, input: OpInput<O>) => Promise<Output<O
   confirmOccurrence,
   skipOccurrence,
   syncRecurring,
+  reportError,
 };
 
 export type Call = { [O in Op]: { op: O; input: OpInput<O> } }[Op];

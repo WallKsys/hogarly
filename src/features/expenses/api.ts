@@ -59,7 +59,9 @@ export const hasSearchFilter = (filters: SearchFilters): boolean =>
   filters.text.trim() !== '' || filters.categoryId !== null || filters.methodId !== null || filters.from !== null || filters.to !== null;
 
 const COLUMNS = 'id, purchase_id, concept, category_id, payment_method_id, amount_minor, currency_code, purchased_on, installment_number, '
-  + 'installment_count, scope, visibility, paid_by_member_id, created_by_member_id, cycle_id, is_refund, refund_of_purchase_id, transaction_shares(member_id, amount_minor)';
+  + 'installment_count, scope, visibility, paid_by_member_id, created_by_member_id, cycle_id, is_refund, refund_of_purchase_id, transaction_shares(member_id, amount_minor), '
+  // Con el nombre del vínculo: hay dos hacia purchases (la compra y la reintegrada).
+  + 'purchases!transactions_household_id_purchase_id_fkey(version, statement_shift)';
 
 /** Lo que ve quien llama (RLS decide qué gastos), con nombres y la versión de la compra. */
 async function load(filter: (rows: ReturnType<ReturnType<typeof base>['select']>) => PromiseLike<{ data: unknown[] | null; error: unknown }>): Promise<Expense[]> {
@@ -67,14 +69,11 @@ async function load(filter: (rows: ReturnType<ReturnType<typeof base>['select']>
   if (found.error) throw found.error;
   const rows = (found.data ?? []) as ExpenseRow[];
   if (rows.length === 0) return [];
-  const purchaseIds = [...new Set(rows.map((r) => r.purchase_id))];
-  const [purchases, categories, methods] = await Promise.all([
-    supabase.from('purchases').select('id, version, statement_shift').in('id', purchaseIds),
+  const [categories, methods] = await Promise.all([
     supabase.from('categories').select('id, name'),
     supabase.from('payment_methods').select('id, name'),
   ]);
-  for (const r of [purchases, categories, methods]) if (r.error) throw r.error;
-  const purchase = new Map(purchases.data!.map((p) => [p.id, p]));
+  for (const r of [categories, methods]) if (r.error) throw r.error;
   const category = new Map(categories.data!.map((c) => [c.id, c.name]));
   const method = new Map(methods.data!.map((m) => [m.id, m.name]));
   return rows.map((r) => ({
@@ -96,8 +95,8 @@ async function load(filter: (rows: ReturnType<ReturnType<typeof base>['select']>
     createdById: r.created_by_member_id,
     cycleId: r.cycle_id,
     shares: r.transaction_shares.map((s) => ({ memberId: s.member_id, amountMinor: s.amount_minor })),
-    version: purchase.get(r.purchase_id)?.version ?? 1,
-    shifted: (purchase.get(r.purchase_id)?.statement_shift ?? 0) === 1,
+    version: r.purchases?.version ?? 1,
+    shifted: (r.purchases?.statement_shift ?? 0) === 1,
     isRefund: r.is_refund,
     refundOfId: r.refund_of_purchase_id,
   }));
@@ -108,6 +107,7 @@ type ExpenseRow = {
   purchased_on: string; installment_number: number; installment_count: number; scope: Scope; visibility: Visibility;
   paid_by_member_id: string; created_by_member_id: string; cycle_id: string; is_refund: boolean; refund_of_purchase_id: string | null;
   transaction_shares: { member_id: string; amount_minor: number }[];
+  purchases: { version: number; statement_shift: number } | null;
 };
 
 const base = () => supabase.from('transactions');

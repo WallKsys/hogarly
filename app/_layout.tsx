@@ -7,6 +7,7 @@ import { AppState } from 'react-native';
 import { checkSessionIfRejected } from '@/features/auth/checkSession';
 import { SessionExpired } from '@/features/auth/SessionExpired';
 import { SignOutButton } from '@/features/auth/SignOutButton';
+import { startErrorReporting } from '@/features/diagnostics/start';
 import { rememberStoredSession, SessionProvider, useSession } from '@/features/auth/SessionProvider';
 import { nextRoute, type Invitations } from '@/features/household/nextRoute';
 import { Invited } from '@/features/invitations/Invited';
@@ -27,6 +28,8 @@ import { NoticeHost } from '@/ui/notice';
 import { loadTheme } from '@/ui/themeChoice';
 
 rememberStoredSession();
+
+startErrorReporting();
 
 /** Si algo falla al dibujar, en vez de cerrarse la app. */
 export const ErrorBoundary = Crashed;
@@ -139,6 +142,13 @@ function Routes() {
         <Stack.Protected guard={route === 'home'}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="configuracion" />
+          <Stack.Screen name="buscar" />
+          <Stack.Screen name="carga/index" />
+          <Stack.Screen name="fijo/[id]" />
+          <Stack.Screen name="fijo/confirmar/[id]" />
+          <Stack.Screen name="gasto/[id]" />
+          <Stack.Screen name="no-enviados" />
+          <Stack.Screen name="saldos/[otherId]" />
         </Stack.Protected>
         <Stack.Protected guard={route === 'onboarding'}>
           <Stack.Screen name="(onboarding)" />

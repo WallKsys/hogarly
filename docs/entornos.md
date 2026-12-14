@@ -60,6 +60,16 @@ En **Configuración**, abajo, cada celular dice qué versión corre y de cuándo
 
 Hace falta un APK nuevo solo si cambia algo nativo (una librería nativa, permisos, ícono, versión de Expo): la versión de compatibilidad (`fingerprint`) cambia sola y el APK viejo no recibe lo que no puede correr.
 
+## Errores de la app
+
+La app manda a `api` lo que rompe una pantalla y los errores de JavaScript que nadie atrapa. No avisa a nadie: se miran en el panel de Supabase → SQL Editor. Se borran a los 90 días y entran hasta 20 por persona y por día.
+
+```sql
+select created_at, screen, app_version, message, stack from private.client_errors order by created_at desc limit 50;
+```
+
+No se captan los cierres nativos, las promesas rechazadas sin atrapar ni lo que falle sin señal o sin sesión. En el registro de la función (`npx supabase logs --remote --service functions`) queda además una línea por llamada: operación, milisegundos y resultado.
+
 ## Ingreso con Google
 
 - En Google Cloud hacen falta dos clientes: **web** y **Android** (`com.hogarly.app` + huella SHA-1 de la firma). La huella de desarrollo y la de publicación son distintas ([guía](https://supabase.com/docs/guides/auth/social-login/auth-google?platform=react-native)).

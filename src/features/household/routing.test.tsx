@@ -1,4 +1,6 @@
-import { AppState, StyleSheet } from 'react-native';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { AppState, StyleSheet, Text } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
@@ -68,7 +70,9 @@ const householdId = jest.mocked(fetchMyHouseholdId);
 const invitations = jest.mocked(fetchMyInvitations);
 const fromAna = { id: 'i1', householdName: 'Casa de Ana', invitedBy: 'Ana' };
 
-async function open() {
+const Detail = () => <Text>detalle de un gasto</Text>;
+
+async function open(initialUrl = '/') {
   await renderRouter({
     _layout: RootLayout,
     '(auth)/ingresar': SignIn,
@@ -87,7 +91,8 @@ async function open() {
     'configuracion/index': Settings,
     'configuracion/medios': Medios,
     'configuracion/medio/nuevo': NuevoMedio,
-  });
+    'gasto/[id]': Detail,
+  }, { initialUrl });
   await act(async () => {});
 }
 
@@ -543,4 +548,21 @@ test('si salgo yo no hay ningún aviso', async () => {
   await open();
   expect(await screen.findByText(es.onboarding.householdTitle)).toBeTruthy();
   expect(screen.queryByText(es.problem.removedTitle)).toBeNull();
+});
+
+test('un enlace a un gasto sin sesión muestra el ingreso', async () => {
+  session.mockReturnValue({ status: 'signed-out', userId: null, retry: async () => {} });
+  await open('/gasto/x');
+  expect(screen.queryByText('detalle de un gasto')).toBeNull();
+  expect(await screen.findByText(es.signIn.button)).toBeTruthy();
+});
+
+test('toda pantalla suelta está protegida', () => {
+  const app = join(__dirname, '../../../app');
+  const loose = readdirSync(app, { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.endsWith('.tsx') && !file.startsWith('(') && !file.startsWith('+') && !file.startsWith('configuracion') && !file.endsWith('_layout.tsx'))
+    .map((file) => file.replace(/\.tsx$/, ''));
+  const layout = readFileSync(join(app, '_layout.tsx'), 'utf8');
+  expect(loose.length).toBeGreaterThan(0);
+  expect(loose.filter((name) => !layout.includes(`name="${name}"`))).toEqual([]);
 });
