@@ -3,13 +3,13 @@
 // privado que no ve, no existe.
 import type { z } from 'zod';
 import type { contract } from '@/contract/index.ts';
-import { addDays, sameRule, type DateRule } from '@/domain/dateRule.ts';
+import { sameRule, type DateRule } from '@/domain/dateRule.ts';
 import { DomainError } from '@/domain/errors.ts';
 import { survivingParts } from '@/domain/expenseSplit.ts';
 import { canEditRecord } from '@/domain/permissions.ts';
 import { payerFor } from '@/domain/purchase.ts';
 import type { Cycle } from '@/domain/cycles.ts';
-import { occurrenceDate, periodsDue } from '@/domain/recurring.ts';
+import { occurrenceDate, periodsDue, startAllowed } from '@/domain/recurring.ts';
 import type { Ctx } from '../db.ts';
 import { rule } from './access.ts';
 import { ensureCycleForDate } from './cycles.ts';
@@ -20,9 +20,6 @@ import { checkCurrency, householdMembers, householdToday } from './shared.ts';
 type Tx = Ctx['tx'];
 type In<O extends keyof typeof contract> = z.output<(typeof contract)[O]['input']>;
 type Out<O extends keyof typeof contract> = z.output<(typeof contract)[O]['output']>;
-
-/** Un año y un día hacia adelante: más lejos, el inicio de un fijo no tiene sentido. */
-const MAX_AHEAD_DAYS = 366;
 
 type Existing = { version: number; scope: 'common' | 'partial' | 'personal'; createdBy: string; startsOn: string; dateRule: DateRule };
 
@@ -48,7 +45,7 @@ export async function saveRecurring(ctx: Ctx, input: In<'saveRecurring'>): Promi
   if (existing === undefined || existing.startsOn !== input.startsOn) {
     const [current] = await tx<{ startsOn: string }[]>`
       select starts_on::text as "startsOn" from public.billing_cycles where id = ${await ensureCycleForDate(ctx, householdId, today)}`;
-    if (input.startsOn < current!.startsOn || input.startsOn > addDays(today, MAX_AHEAD_DAYS)) throw rule('date_too_far');
+    if (!startAllowed(input.startsOn, { currentStartsOn: current!.startsOn, today })) throw rule('date_too_far');
   }
 
   const method = await methodOf(tx, householdId, input.methodId);
