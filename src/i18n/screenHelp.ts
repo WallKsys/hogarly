@@ -46,7 +46,7 @@ export const screenHelp: Record<ScreenId, ScreenHelpEntry> = {
     item('Período', 'Las flechas pasan al anterior o al siguiente.'),
     item('La lupa', 'Busca en todos los períodos por nombre, categoría, medio o fecha.'),
     item('Cada movimiento', 'Tocalo para ver el detalle, editarlo, borrarlo o registrar un reintegro.'),
-    item('Para confirmar este período', 'Fijos que esperan el monto real. Confirmar lo carga como gasto; Saltear lo deja pasar por esa vez.'),
+    item('Para confirmar este período', 'Fijos que esperan el monto real. Confirmar lo carga como gasto; Esta vez no lo deja sin cargar en ese período; el fijo sigue.'),
     item('Todos los fijos', 'La lista completa. Tocá uno para verlo.'),
     WHO_CAN,
   ),

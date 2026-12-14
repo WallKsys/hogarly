@@ -12,6 +12,7 @@ import { es } from '@/i18n/es';
 import { formatDate, formatMoney } from '@/i18n/format';
 import { errorText } from '@/lib/api';
 import { BigFigure, Button, ErrorText, Help, InfoRow, LinkButton } from '@/ui/controls';
+import { Action, ActionBar } from '@/ui/ActionBar';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
 import { Gone } from '@/ui/Gone';
@@ -49,8 +50,12 @@ export function RecurringDetail({ id, onDone }: { id: string; onDone: () => void
         />
       ))}
       {fijo.endsOn !== null && <Help>{es.recurring.endedOn(formatDate(fijo.endsOn))}</Help>}
-      {canEdit && <Button label={es.recurring.edit} onPress={() => setMode('edit')} />}
-      {canEdit && mode === 'view' && <LinkButton label={es.recurring.remove} onPress={() => setMode('remove')} />}
+      {canEdit && (
+        <ActionBar>
+          <Action icon="pencil-outline" label={es.actions.edit} name={es.recurring.edit} onPress={() => setMode('edit')} />
+          {mode === 'view' && <Action icon="trash-can-outline" label={es.actions.delete} name={es.recurring.remove} danger onPress={() => setMode('remove')} />}
+        </ActionBar>
+      )}
       {mode === 'remove' && (
         <>
           <Help>{es.recurring.removeAsk}</Help>

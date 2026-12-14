@@ -15,6 +15,7 @@ import { errorText } from '@/lib/api';
 import { categoriesKey, fetchCategories } from '@/features/household/categories';
 import { CategoryMark } from '@/ui/CategoryMark';
 import { Button, Card, Circle, Empty, ErrorText, Group, Help, InfoRow, LinkButton, Row, SectionTitle } from '@/ui/controls';
+import { Action, ActionBar } from '@/ui/ActionBar';
 import { applyOrder, Paginator, SortToggle, usePagination, type SortOrder } from '@/ui/Paginator';
 import { PeriodSwitcher } from '@/ui/PeriodSwitcher';
 import { QueryStatus } from '@/ui/QueryStatus';
@@ -115,7 +116,8 @@ export function RecurringList() {
             const status = o.status === 'confirmed' ? es.recurring.confirmed : es.recurring.skipped;
             return (
               <Row
-                key={o.id} label={fijo.concept} detail={status} amount={formatMoney(o.estimatedMinor, o.currencyCode)} leading={mark(fijo)}
+                key={o.id} label={fijo.concept} detail={status} leading={mark(fijo)}
+                amount={formatMoney(o.paid?.amountMinor ?? o.estimatedMinor, o.paid?.currencyCode ?? o.currencyCode)}
                 onPress={() => router.push(`/fijo/${fijo.id}`)}
               />
             );
@@ -158,16 +160,16 @@ function PendingActions({ fijo, canSkip, asking, busy, onConfirm, onAsk, onCance
   if (asking) {
     return (
       <>
-        <Help>{`${es.recurring.skipAsk} (${fijo.concept})`}</Help>
+        <Help>{`${fijo.concept}: ${es.recurring.skipAsk}`}</Help>
         <Button label={es.recurring.skipYes} disabled={busy} onPress={onSkip} />
         <LinkButton label={es.recurring.skipNo} onPress={onCancel} />
       </>
     );
   }
   return (
-    <>
-      <Button label={es.recurring.confirm} onPress={onConfirm} />
-      <LinkButton label={es.recurring.skip} onPress={onAsk} />
-    </>
+    <ActionBar>
+      <Action icon="check" label={es.recurring.confirm} onPress={onConfirm} />
+      <Action icon="calendar-remove-outline" label={es.recurring.skip} onPress={onAsk} />
+    </ActionBar>
   );
 }

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { canDropRole, exitBalancePolicy, exitBlockers, type Member } from '@/domain/permissions';
 import { useSession } from '@/features/auth/SessionProvider';
 import { fetchSettlement, settlementKey } from '@/features/household/settlement';
@@ -11,6 +11,7 @@ import { useMembers } from '@/features/members/useMembers';
 import { es } from '@/i18n/es';
 import { errorText } from '@/lib/api';
 import { Button, Chips, ErrorText, Field, Help, LinkButton, Screen } from '@/ui/controls';
+import { Action, ActionBar } from '@/ui/ActionBar';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
 import { Gone } from '@/ui/Gone';
@@ -18,7 +19,7 @@ import { ScreenHelp } from '@/features/help/ScreenHelp';
 
 const asOptions = (members: Member[]) => members.map((m) => ({ value: m.id, label: m.name }));
 
-function Exit({ member, household, me }: { member: Member; household: Household; me: Member }) {
+function Exit({ member, household, me, roleActions }: { member: Member; household: Household; me: Member; roleActions: ReactNode }) {
   const { userId } = useSession();
   const all = household.members;
   const router = useRouter();
@@ -41,12 +42,20 @@ function Exit({ member, household, me }: { member: Member; household: Household;
   if (blockers.length > 0) {
     return (
       <>
+        <ActionBar>{roleActions}</ActionBar>
         <Help>{es.members.cannotRemove}</Help>
         {blockers.map((blocker) => <Help key={blocker}>{es.members.blockers[blocker]}</Help>)}
       </>
     );
   }
-  if (!asking) return <LinkButton label={es.members.remove} onPress={() => setAsking(true)} />;
+  if (!asking) {
+    return (
+      <ActionBar>
+        {roleActions}
+        <Action icon="account-remove-outline" label={es.actions.remove} name={es.members.remove} danger onPress={() => setAsking(true)} />
+      </ActionBar>
+    );
+  }
   if (!resources.data) return <QueryStatus query={resources} />;
   const status = settlement.data === false ? null : (exitStatus.data ?? null);
   const balancePolicy = status
@@ -101,6 +110,17 @@ function MemberForm({ member, household, me }: { member: Member; household: Hous
     ...(member.userId === null && guardianId !== opened.guardianId && { guardianId }),
   };
 
+  const roleActions = (
+    <>
+      {canDropRole(member, all) && (
+        <Action icon="shield-off-outline" label={es.actions.dropAdmin} name={es.members.dropAdmin} disabled={role.isPending} onPress={() => changeRole('member')} />
+      )}
+      {member.userId !== null && member.role === 'member' && (
+        <Action icon="shield-account-outline" label={es.actions.makeAdmin} name={es.members.makeAdmin} disabled={role.isPending} onPress={() => changeRole('admin')} />
+      )}
+    </>
+  );
+
   return (
     <>
       <Field label={es.onboarding.memberName} value={name} onChangeText={setName} maxLength={40} />
@@ -112,12 +132,10 @@ function MemberForm({ member, household, me }: { member: Member; household: Hous
         disabled={save.isPending || !name.trim()}
         onPress={() => (Object.keys(changes).length === 0 ? router.back() : save.mutate({ id: member.id, ...changes }))}
       />
-      {canDropRole(member, all) && <LinkButton label={es.members.dropAdmin} disabled={role.isPending} onPress={() => changeRole('member')} />}
-      {member.userId !== null && member.role === 'member' && (
-        <LinkButton label={es.members.makeAdmin} disabled={role.isPending} onPress={() => changeRole('admin')} />
-      )}
+      {member.id !== me.id
+        ? <Exit member={member} household={household} me={me} roleActions={roleActions} />
+        : <ActionBar>{roleActions}</ActionBar>}
       <ErrorText>{errorText(save.error ?? role.error)}</ErrorText>
-      {member.id !== me.id && <Exit member={member} household={household} me={me} />}
     </>
   );
 }

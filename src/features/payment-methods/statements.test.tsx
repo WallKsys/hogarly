@@ -68,6 +68,16 @@ test('se confirma uno estimado', async () => {
   expect(jest.mocked(confirmStatement).mock.calls[0]?.[0]).toEqual({ id: 's1', version: 1 });
 });
 
+test('un solo botón: confirmar mientras no se toca nada, guardar al cambiar una fecha', async () => {
+  await open();
+  await press(closing);
+  expect(screen.queryByRole('button', { name: es.statements.saveDates })).toBeNull();
+  expect(screen.getByRole('button', { name: es.statements.confirm })).toBeTruthy();
+  await pickOn(es.statements.closesField, '2026-12-17');
+  expect(screen.queryByRole('button', { name: es.statements.confirm })).toBeNull();
+  expect(screen.getByRole('button', { name: es.statements.saveDates })).toBeTruthy();
+});
+
 test('se corrigen las fechas', async () => {
   await open();
   await press(closing);
@@ -127,6 +137,9 @@ test('si alguien lo cambió, guardar avisa, muestra las fechas nuevas y la próx
   await press(es.statements.saveDates);
   expect(await screen.findByText(es.errors.stale)).toBeTruthy();
   expect(screen.getByRole('button', { name: `${es.statements.closesField}: 18 dic 2026` })).toBeTruthy();
+  // Con las fechas del servidor a la vista no hay qué guardar hasta volver a cambiar una.
+  await pickOn(es.statements.closesField, '2026-12-19');
+  await pickOn(es.statements.closesField, '2026-12-17');
   await press(es.statements.saveDates);
-  expect(jest.mocked(setStatementDates).mock.calls[1]?.[0]).toEqual({ id: 's1', version: 2, closesOn: '2026-12-18', dueOn: '2027-01-05' });
+  expect(jest.mocked(setStatementDates).mock.calls[1]?.[0]).toEqual({ id: 's1', version: 2, closesOn: '2026-12-17', dueOn: '2027-01-05' });
 });

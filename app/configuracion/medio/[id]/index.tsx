@@ -5,7 +5,8 @@ import { archiveMethod, type Method } from '@/features/payment-methods/api';
 import { MethodPage } from '@/features/payment-methods/MethodPage';
 import { StatementList } from '@/features/payment-methods/StatementList';
 import { es } from '@/i18n/es';
-import { Button, ErrorText, Group, Help, LinkButton, Row, SectionTitle } from '@/ui/controls';
+import { Button, Empty, ErrorText, Group, Help, LinkButton, Row, SectionTitle } from '@/ui/controls';
+import { Action, ActionBar } from '@/ui/ActionBar';
 import { useSave } from '@/ui/useSave';
 import { InfoButton } from '@/ui/InfoButton';
 
@@ -36,25 +37,41 @@ function Cards({ method, members }: { method: Method; members: Member[] }) {
   if (!canAdd && method.cards.length === 0) return null;
   const open = (cardId: string) => router.push(`/configuracion/medio/${method.id}/tarjeta/${cardId}`);
   const info = canAdd ? { info: <InfoButton title={es.info.extraCards} text={method.closing ? es.methods.extraHelp : es.methods.extraHelpDebit} /> } : {};
+  if (method.cards.length === 0) {
+    return (
+      <>
+        <SectionTitle {...info}>{es.methods.cards}</SectionTitle>
+        <Empty>{es.methods.noCards}</Empty>
+      </>
+    );
+  }
   return (
-    <>
-      {method.cards.length === 0 ? <SectionTitle {...info}>{es.methods.cards}</SectionTitle> : (
-        <Group title={es.methods.cards} {...info}>
-          {method.cards.map((card) => (
-            <Row key={card.id} label={card.label ?? es.methods.unnamedCard} detail={nameOf(members, card.holderId)} onPress={() => open(card.id)} />
-          ))}
-        </Group>
-      )}
-      {canAdd && <LinkButton label={es.methods.addCard} onPress={() => open('nueva')} />}
-    </>
+    <Group title={es.methods.cards} {...info}>
+      {method.cards.map((card) => (
+        <Row key={card.id} label={card.label ?? es.methods.unnamedCard} detail={nameOf(members, card.holderId)} onPress={() => open(card.id)} />
+      ))}
+    </Group>
   );
 }
 
-function Archive({ method }: { method: Method }) {
+/** Lo que se puede hacer con el medio, en una sola fila. */
+function Actions({ method }: { method: Method }) {
   const router = useRouter();
   const [asking, setAsking] = useState(false);
   const archive = useSave(archiveMethod, () => router.back());
-  if (!asking) return <LinkButton label={es.methods.archive} onPress={() => setAsking(true)} />;
+  if (!asking) {
+    return (
+      <ActionBar>
+        {method.payerId !== null && (
+          <Action
+            icon="credit-card-plus-outline" label={es.actions.addCard} name={es.methods.addCard}
+            onPress={() => router.push(`/configuracion/medio/${method.id}/tarjeta/nueva`)}
+          />
+        )}
+        <Action icon="archive-outline" label={es.actions.archive} name={es.methods.archive} onPress={() => setAsking(true)} />
+      </ActionBar>
+    );
+  }
   return (
     <>
       <Help>{es.methods.archiveHelp}</Help>
@@ -73,7 +90,7 @@ export default function MethodScreen() {
           <Data method={method} members={members} />
           {method.closing && method.due && <StatementList methodId={method.id} today={today} />}
           <Cards method={method} members={members} />
-          <Archive method={method} />
+          <Actions method={method} />
         </>
       )}
     </MethodPage>

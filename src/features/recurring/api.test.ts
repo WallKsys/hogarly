@@ -95,3 +95,14 @@ test('fetchPendingOccurrences pide las pendientes de todos los períodos, por fe
   expect(made.recurring_occurrences!.calls).toEqual(expect.arrayContaining([['eq', ['status', 'pending']], ['order', ['expected_on', { ascending: false }]]]));
   expect(made.recurring_occurrences!.calls.some(([, args]) => args[0] === 'cycle_id')).toBe(false);
 });
+
+test('lo confirmado trae lo que se pagó; si ese gasto se borró, no', async () => {
+  const row = (id: string, deleted: string | null) => ({
+    id, recurring_id: 'r1', cycle_id: 'cy1', expected_on: '2026-12-10', estimated_minor: 100000, status: 'confirmed', transaction_id: 't', currency_code: 'ARS',
+    transactions: { amount_minor: 125000, currency_code: 'USD', deleted_at: deleted },
+  });
+  serve({ recurring_occurrences: { data: [row('o1', null), row('o2', '2026-12-11')], error: null } });
+  const [paid, gone] = await fetchOccurrences('cy1');
+  expect(paid!.paid).toEqual({ amountMinor: 125000, currencyCode: 'USD' });
+  expect(gone!.paid).toBeUndefined();
+});

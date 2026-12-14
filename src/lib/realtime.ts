@@ -19,7 +19,7 @@ export const TABLE_QUERIES: Record<HouseholdTable, string[]> = {
   card_statements: ['statements', 'payment-methods'],
   budget_configs: ['budget'],
   purchases: ['expenses', 'expense', 'search-expenses', 'refunds', 'linkable', 'balances', 'category-usage', 'member-exit-status'],
-  transactions: ['expenses', 'expense', 'search-expenses', 'refunds', 'linkable', 'balances', 'category-usage', 'used-currencies', 'member-exit-status'],
+  transactions: ['occurrences', 'expenses', 'expense', 'search-expenses', 'refunds', 'linkable', 'balances', 'category-usage', 'used-currencies', 'member-exit-status'],
   transaction_shares: ['expenses', 'expense', 'search-expenses', 'refunds', 'linkable', 'balances', 'member-exit-status'],
   recurring_expenses: ['recurring', 'used-currencies'],
   recurring_shares: ['recurring'],
