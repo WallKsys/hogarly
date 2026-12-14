@@ -287,14 +287,14 @@ isOneToOne: false
                   ]
                 },"recurring_expenses": {
                   Row: {
-                    "auto_confirm": boolean,"card_id": string | null,"category_id": string,"concept": string,"created_at": string,"created_by_member_id": string,"currency_code": string,"date_rule": NonNullable<Json>,"ends_on": string | null,"estimated_minor": number,"household_id": string,"id": string,"paid_by_member_id": string,"payment_method_id": string,"scope": Database["public"]['Enums']["split_scope"],"split_basis": Database["public"]['Enums']["split_basis"] | null,"starts_on": string,"version": number,"visibility": Database["public"]['Enums']["visibility"]
+                    "auto_confirm": boolean,"card_id": string | null,"category_id": string,"concept": string,"created_at": string,"created_by_member_id": string,"currency_code": string,"date_rule": NonNullable<Json>,"deleted_at": string | null,"deleted_by_member_id": string | null,"ends_on": string | null,"estimated_minor": number,"household_id": string,"id": string,"paid_by_member_id": string,"payment_method_id": string,"scope": Database["public"]['Enums']["split_scope"],"split_basis": Database["public"]['Enums']["split_basis"] | null,"starts_on": string,"version": number,"visibility": Database["public"]['Enums']["visibility"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "auto_confirm"?: boolean,"card_id"?: string | null,"category_id": string,"concept": string,"created_at"?: string,"created_by_member_id": string,"currency_code": string,"date_rule": NonNullable<Json>,"ends_on"?: string | null,"estimated_minor": number,"household_id": string,"id"?: string,"paid_by_member_id": string,"payment_method_id": string,"scope": Database["public"]['Enums']["split_scope"],"split_basis"?: Database["public"]['Enums']["split_basis"] | null,"starts_on": string,"version"?: number,"visibility": Database["public"]['Enums']["visibility"]
+                    "auto_confirm"?: boolean,"card_id"?: string | null,"category_id": string,"concept": string,"created_at"?: string,"created_by_member_id": string,"currency_code": string,"date_rule": NonNullable<Json>,"deleted_at"?: string | null,"deleted_by_member_id"?: string | null,"ends_on"?: string | null,"estimated_minor": number,"household_id": string,"id"?: string,"paid_by_member_id": string,"payment_method_id": string,"scope": Database["public"]['Enums']["split_scope"],"split_basis"?: Database["public"]['Enums']["split_basis"] | null,"starts_on": string,"version"?: number,"visibility": Database["public"]['Enums']["visibility"]
                   }
                   Update: {
-                    "auto_confirm"?: boolean,"card_id"?: string | null,"category_id"?: string,"concept"?: string,"created_at"?: string,"created_by_member_id"?: string,"currency_code"?: string,"date_rule"?: NonNullable<Json>,"ends_on"?: string | null,"estimated_minor"?: number,"household_id"?: string,"id"?: string,"paid_by_member_id"?: string,"payment_method_id"?: string,"scope"?: Database["public"]['Enums']["split_scope"],"split_basis"?: Database["public"]['Enums']["split_basis"] | null,"starts_on"?: string,"version"?: number,"visibility"?: Database["public"]['Enums']["visibility"]
+                    "auto_confirm"?: boolean,"card_id"?: string | null,"category_id"?: string,"concept"?: string,"created_at"?: string,"created_by_member_id"?: string,"currency_code"?: string,"date_rule"?: NonNullable<Json>,"deleted_at"?: string | null,"deleted_by_member_id"?: string | null,"ends_on"?: string | null,"estimated_minor"?: number,"household_id"?: string,"id"?: string,"paid_by_member_id"?: string,"payment_method_id"?: string,"scope"?: Database["public"]['Enums']["split_scope"],"split_basis"?: Database["public"]['Enums']["split_basis"] | null,"starts_on"?: string,"version"?: number,"visibility"?: Database["public"]['Enums']["visibility"]
                   }
                   Relationships: [
                     {
@@ -306,6 +306,12 @@ isOneToOne: false
     },{
       foreignKeyName: "recurring_expenses_household_id_created_by_member_id_fkey"
       columns: ["household_id","created_by_member_id"]
+isOneToOne: false
+      referencedRelation: "household_members"
+      referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "recurring_expenses_household_id_deleted_by_member_id_fkey"
+      columns: ["household_id","deleted_by_member_id"]
 isOneToOne: false
       referencedRelation: "household_members"
       referencedColumns: ["household_id","id"]
