@@ -136,6 +136,20 @@ test('al guardar uno nuevo se abre su detalle', async () => {
   expect(await screen.findByRole('button', { name: es.methods.archive })).toBeTruthy();
 });
 
+test('agregar una adicional y archivar van en la misma fila', async () => {
+  await openAt('nuevo');
+  await choose(es.methods.kinds.cash);
+  await typeName('Caja nueva');
+  jest.mocked(saveMethod).mockImplementation(async () => {
+    jest.mocked(fetchMethods).mockResolvedValue([visa, { ...visa, id: 'nuevo-id', name: 'Caja nueva', cards: [] }]);
+    return { methodId: 'nuevo-id', version: 1 };
+  });
+  await press(es.settings.save);
+  await screen.findByRole('button', { name: es.methods.addCard });
+  expect(screen.getAllByTestId('acciones')).toHaveLength(1);
+  expect(screen.getByText(es.methods.noCards)).toBeTruthy();
+});
+
 test('"a mano" guarda {"kind":"manual"} y pide la fecha', async () => {
   await openAt('nuevo');
   await choose(es.methods.kinds.credit);

@@ -498,6 +498,7 @@ export const es = {
     yourCards: (names: string[]) => `${names.length === 1 ? 'Tu tarjeta' : 'Tus tarjetas'}: ${names.join(', ')}`,
     ownOnly: 'Podés cambiar los que pagás vos.',
     cards: '¿Quiénes la usan?',
+    noCards: 'Sin adicionales.',
     cardHolder: '¿Quién la usa?',
     card: 'Tarjeta',
     newCard: 'Tarjeta nueva',

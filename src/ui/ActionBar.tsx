@@ -6,7 +6,7 @@ import { makeStyles, useTheme } from '@/ui/theme';
 
 export function ActionBar({ children }: { children: ReactNode }) {
   const styles = useStyles();
-  return <View style={styles.bar}>{children}</View>;
+  return <View testID="acciones" style={styles.bar}>{children}</View>;
 }
 
 /** `name`: lo que lee el lector de pantalla, cuando la palabra visible es más corta. `danger`: borra o saca. */
