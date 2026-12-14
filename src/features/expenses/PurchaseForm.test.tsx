@@ -108,6 +108,16 @@ test('con un medio con cuotas se ven los montos de cada una (33,33 + 33,33 + 33,
   expect(sent()).toMatchObject({ methodId: 'visa', amount: { kind: 'total', minor: 10000 }, installments: { count: 3, first: 1 } });
 });
 
+test('si se empieza por una cuota del medio, la fila lo dice', async () => {
+  await renderScreen(Carga);
+  await pick(es.expenses.paidWith, 'Visa');
+  await type(es.expenses.amount, '100');
+  await openRow(es.expenses.installments);
+  await type(es.expenses.installments, '6');
+  await type(es.expenses.firstInstallment, '3');
+  expect(await screen.findByRole('button', { name: `${es.expenses.installments}: ${es.expenses.installmentsFrom(6, 3)}` })).toBeTruthy();
+});
+
 test('un total que no alcanza para un centavo por cuota no deja guardar', async () => {
   await renderScreen(Carga);
   await pick(es.expenses.paidWith, 'Visa');

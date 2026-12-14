@@ -42,9 +42,34 @@ test('quien cobra carga un pago recibido y nace confirmado', async () => {
 });
 
 test('reenviar el mismo registro no duplica', async () => {
-  await register(BETO, B, A);
-  expect(await register(BETO, B, A, { amount: 9999 })).toEqual({ paymentId: PAY, version: 1, status: 'pending' });
+  await register(BETO, B, A, { note: 'efectivo' });
+  expect(await register(BETO, B, A, { note: 'efectivo' })).toEqual({ paymentId: PAY, version: 1, status: 'pending' });
   expect(await saved()).toMatchObject({ amount: 1000, version: 1 });
+});
+
+// Se perdió la respuesta, se corrigió el monto y se volvió a guardar.
+test('reenviar con otros datos corrige el pago que ya había entrado', async () => {
+  await register(BETO, B, A);
+  expect(await register(BETO, B, A, { amount: 9999, note: 'era más' })).toEqual({ paymentId: PAY, version: 2, status: 'pending' });
+  expect(await saved()).toMatchObject({ status: 'pending', amount: 9999, note: 'era más' });
+});
+
+test('quien cobró lo carga y lo corrige al reenviar: sigue confirmado', async () => {
+  await register(ANA, B, A);
+  expect(await register(ANA, B, A, { amount: 700 })).toEqual({ paymentId: PAY, version: 2, status: 'confirmed' });
+  expect(await balances(BETO)).toEqual({ [A]: -700 });
+});
+
+test('si ya cambió de estado, reenviar otro monto no dice que quedó guardado', async () => {
+  const changedState = { key: 'rule', data: { reason: 'payment_state' } };
+  await register(BETO, B, A);
+  await call(ANA, 'confirmPayment', { paymentId: PAY, version: 1 });
+  await expect(register(BETO, B, A, { amount: 9999 })).rejects.toMatchObject(changedState);
+  expect(await register(BETO, B, A)).toEqual({ paymentId: PAY, version: 2, status: 'confirmed' });
+  await call(ANA, 'undoConfirmation', { paymentId: PAY, version: 2 });
+  await call(BETO, 'cancelPayment', { paymentId: PAY, version: 3 });
+  await expect(register(BETO, B, A)).rejects.toMatchObject(changedState);
+  expect(await saved()).toMatchObject({ status: 'cancelled', amount: 1000 });
 });
 
 test('quien paga edita y cancela; rechazar exige nota; ni rechazado ni cancelado cuentan', async () => {

@@ -8,7 +8,7 @@ export const tour: readonly TourCard[] = [
     id: 'hogar',
     title: 'Tu hogar',
     paragraphs: [
-      'En Inicio ves cuánto van gastando y lo que hay para resolver.',
+      'En Inicio ves cuánto van gastando y lo que hay para resolver. El engranaje de arriba abre Configuración.',
       'En Gastos está todo lo cargado, período por período, con la lupa para buscar. En Análisis, en qué se va la plata.',
     ],
   },

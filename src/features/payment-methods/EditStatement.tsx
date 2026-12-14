@@ -33,7 +33,7 @@ export function EditStatement({ statement, onClose, onVersion = () => {} }: {
       {!statement.confirmed && unchanged && <Button label={es.statements.confirm} disabled={busy} onPress={() => confirm.mutate()} />}
       <CalendarRow label={es.statements.closesField} value={closesOn} onChange={setCloses} />
       <CalendarRow label={es.statements.dueField} value={dueOn} onChange={setDue} />
-      <ErrorText>{isCrossed(error) ? es.statements.crossed : errorText(error)}</ErrorText>
+      <ErrorText>{dueOn <= closesOn ? es.statements.dueBeforeClose : isCrossed(error) ? es.statements.crossed : errorText(error)}</ErrorText>
       <Button
         label={es.statements.saveDates}
         disabled={busy || dueOn <= closesOn}

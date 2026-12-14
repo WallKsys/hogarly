@@ -35,3 +35,12 @@ test('cada cosa se nombra como está en la pantalla', () => {
 test('una adicional de débito no tiene resumen', () => {
   expect(screenHelp.tarjeta.intro).toMatch(/en las de crédito/i);
 });
+
+test('cada ayuda dice cuándo pasa lo que describe', () => {
+  expect(textOf('medio-nuevo')).toContain('diez días después del cierre');
+  expect(screenHelp['medio-datos'].intro).toContain('que todavía no cerraron');
+  expect(textOf('medios')).toContain('alguien a tu cargo');
+  expect(screenHelp.resumen.intro).toContain('hasta que las confirmes');
+  expect(textOf('inicio')).toContain('mientras no haya tope');
+  expect(textOf('analisis')).toContain('solo en Común');
+});

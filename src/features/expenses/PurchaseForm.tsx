@@ -178,7 +178,7 @@ function PurchaseFields({ data, title, top, onDone }: PurchaseProps & { data: Fo
             <SheetRow
               tall
               label={es.expenses.installments}
-              value={!countOk ? countText : installments ? es.expenses.installmentCount(count) : es.expenses.noInstallments}
+              value={!countOk ? countText : installments ? es.expenses.installmentsFrom(count, first ?? 1) : es.expenses.noInstallments}
               error={installmentsError}
             >
               {(close) => (

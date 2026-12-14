@@ -55,13 +55,15 @@ function RecurringFields({ data, onDone, recurring }: { data: FormData; onDone: 
   const method = methods.find((m) => m.id === methodId) ?? methods[0]!;
   const card = method.cards.find((c) => c.id === cardId) ?? null;
   const category = categories.find((c) => c.id === categoryId) ?? gridCategories(categories, usage, null).shown[0]!;
+  // Archivada la que tenía, no se cambia sola por otra: hay que elegirla.
+  const archived = recurring !== undefined && categoryId === recurring.categoryId && !categories.some((c) => c.id === categoryId);
   const split = useSplitChoice({ household, me, method, card });
   const persons = household.members.filter((m) => m.kind === 'person');
 
   const amountMinor = parseAmount(amountText, exponent);
   const nameOk = concept.trim() !== '';
   const splitInput = changeSplit ? split.split() : existingSplit(recurring!);
-  const valid = nameOk && amountMinor !== null && splitInput !== null;
+  const valid = nameOk && amountMinor !== null && splitInput !== null && !archived;
   const stale = save.error instanceof ApiError && save.error.key === 'stale';
 
   function submit() {
@@ -107,7 +109,8 @@ function RecurringFields({ data, onDone, recurring }: { data: FormData; onDone: 
         error={amountText !== '' && amountMinor === null ? es.expenses.amountInvalid : undefined}
       />
       <Field label={es.recurring.name} value={concept} onChangeText={setConcept} maxLength={120} error={concept !== '' && !nameOk ? es.recurring.nameRequired : undefined} />
-      <CategoryGrid categories={categories} usage={usage} value={category.id} onChange={setCategoryId} />
+      <CategoryGrid categories={categories} usage={usage} value={archived ? '' : category.id} onChange={setCategoryId} />
+      <ErrorText>{archived ? es.recurring.archivedCategory(recurring.categoryName) : undefined}</ErrorText>
       <MethodPicker methods={methods} persons={persons} method={method} card={card} onChange={changeMethod} />
       {method.payerId === null ? (
         <SheetRow label={es.recurring.paidBy} value={household.members.find((m) => m.id === payerId)?.name ?? ''}>

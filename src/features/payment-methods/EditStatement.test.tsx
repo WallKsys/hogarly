@@ -60,3 +60,9 @@ test('lo que ya se escribió no se pisa', async () => {
   expect(row(es.statements.closesField, '17 dic 2026')).toBeTruthy();
   expect(screen.queryByRole('button', { name: es.statements.confirm })).toBeNull();
 });
+
+test('con un vencimiento que no es posterior al cierre, dice por qué no se guarda', async () => {
+  await render(editor({ ...december, dueOn: '2026-12-20' }));
+  expect(screen.getByText(es.statements.dueBeforeClose)).toBeTruthy();
+  expect(screen.getByRole('button', { name: es.statements.saveDates })).toBeDisabled();
+});

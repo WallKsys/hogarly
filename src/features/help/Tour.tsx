@@ -14,12 +14,13 @@ export function Tour({ cards, onClose }: { cards: TourCard[]; onClose: () => voi
   const card = cards[index]!;
   const last = index === cards.length - 1;
   return (
-    <Sheet title={card.title} visible onClose={onClose}>
+    <Sheet title={card.title} page={card.id} visible onClose={onClose}>
       {card.paragraphs.map((paragraph) => <Help key={paragraph}>{paragraph}</Help>)}
       <View accessible accessibilityLabel={es.tour.step(index + 1, cards.length)} style={styles.dots}>
         {cards.map((c, i) => <View key={c.id} style={[styles.dot, i === index && styles.current]} />)}
       </View>
       <Button label={last ? es.tour.done : es.tour.next} onPress={last ? onClose : () => setAt(index + 1)} />
+      {index > 0 && <LinkButton label={es.tour.back} onPress={() => setAt(index - 1)} />}
       {!last && <LinkButton label={es.tour.skip} onPress={onClose} />}
     </Sheet>
   );
