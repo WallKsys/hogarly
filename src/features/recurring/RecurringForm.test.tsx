@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import Detalle from '../../../app/fijo/[id]';
-import Nuevo from '../../../app/fijo/nuevo';
+import Carga from '../../../app/carga/index';
 import type { Member } from '@/domain/permissions';
 import { useSession } from '@/features/auth/SessionProvider';
 import { fetchHouseholdInfo } from '@/features/expenses/api';
@@ -40,6 +40,7 @@ const alquiler: Recurring = {
 const type = async (label: string, text: string) => fireEvent.changeText(await screen.findByLabelText(label), text);
 const choose = async (name: string | RegExp) => fireEvent.press(await screen.findByRole('radio', { name }));
 const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
+const openNew = () => renderScreen(Carga, {}, '/pantalla?tipo=fijo');
 const sent = () => jest.mocked(saveRecurring).mock.calls[0]?.[0];
 const asMe = (user: 'u1' | 'u2' | 'u3') => jest.mocked(useSession).mockReturnValue({ status: 'signed-in', userId: user, retry: async () => {} });
 
@@ -58,7 +59,7 @@ beforeEach(() => {
 
 describe('crear un fijo', () => {
   test('nombre, monto estimado y guardar: manda la intención, sin versión y común', async () => {
-    await renderScreen(Nuevo);
+    await openNew();
     await type(es.recurring.name, 'Alquiler');
     await type(es.recurring.estimated, '1.000,00');
     await press(es.recurring.save);
@@ -72,13 +73,13 @@ describe('crear un fijo', () => {
   });
 
   test('qué pasa si no se confirma solo está detrás de la i; que empieza hoy, a la vista', async () => {
-    await renderScreen(Nuevo);
+    await openNew();
     await readBehindInfo(es.info.auto, es.recurring.autoHelp);
     expect(screen.getByText(es.recurring.startsToday)).toBeTruthy();
   });
 
   test('sin nombre o sin monto no deja guardar', async () => {
-    await renderScreen(Nuevo);
+    await openNew();
     await screen.findByLabelText(es.recurring.name);
     expect(screen.getByRole('button', { name: es.recurring.save })).toBeDisabled();
     await type(es.recurring.name, 'Alquiler');
@@ -89,7 +90,7 @@ describe('crear un fijo', () => {
   });
 
   test('confirmar solo al llegar su día es opcional y se manda', async () => {
-    await renderScreen(Nuevo);
+    await openNew();
     await type(es.recurring.name, 'Internet');
     await type(es.recurring.estimated, '250');
     await choose(es.settings.on);
@@ -99,7 +100,7 @@ describe('crear un fijo', () => {
   });
 
   test('algunas personas con su propio reparto', async () => {
-    await renderScreen(Nuevo);
+    await openNew();
     await type(es.recurring.name, 'Gym');
     await type(es.recurring.estimated, '40');
     await pick(es.expenses.split, es.expenses.partial);
@@ -110,7 +111,7 @@ describe('crear un fijo', () => {
 
   test('un error del servidor se muestra y deja reintentar', async () => {
     jest.mocked(saveRecurring).mockRejectedValueOnce(new ApiError('unexpected'));
-    await renderScreen(Nuevo);
+    await openNew();
     await type(es.recurring.name, 'Alquiler');
     await type(es.recurring.estimated, '10');
     await press(es.recurring.save);
@@ -121,7 +122,7 @@ describe('crear un fijo', () => {
 
 describe('la fecha de un fijo', () => {
   test('la fila dice la regla y en su hoja se cambia', async () => {
-    await renderScreen(Nuevo);
+    await openNew();
     await type(es.recurring.name, 'Alquiler');
     await type(es.recurring.estimated, '10');
     expect(screen.getByRole('button', { name: `${es.expenses.date}: ${es.recurring.dayOfMonth(1)}` })).toBeTruthy();
@@ -141,7 +142,7 @@ describe('la moneda del fijo', () => {
   const DOLLAR = 'USD · Dólar estadounidense';
 
   test('uno nuevo manda la que se ve, y se puede elegir otra', async () => {
-    await renderScreen(Nuevo);
+    await openNew();
     await type(es.recurring.name, 'Alquiler');
     await type(es.recurring.estimated, '10');
     await pickCurrency(DOLLAR);
@@ -152,7 +153,7 @@ describe('la moneda del fijo', () => {
   });
 
   test('al editar, cambiarla vacía el estimado y volver lo repone', async () => {
-    await renderScreen(Nuevo, { 'fijo/[id]': Detalle }, '/fijo/r1');
+    await renderScreen(Carga, { 'fijo/[id]': Detalle }, '/fijo/r1');
     await press(es.recurring.edit);
     expect(await screen.findByDisplayValue('1.000,00')).toBeTruthy();
     await pickCurrency(DOLLAR);
@@ -167,7 +168,7 @@ describe('la moneda del fijo', () => {
 });
 
 describe('el detalle: editar y borrar', () => {
-  const open = () => renderScreen(Nuevo, { 'fijo/[id]': Detalle }, '/fijo/r1');
+  const open = () => renderScreen(Carga, { 'fijo/[id]': Detalle }, '/fijo/r1');
 
   test('muestra el fijo con su regla y su estimación', async () => {
     await open();

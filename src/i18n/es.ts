@@ -241,6 +241,7 @@ export const es = {
     back: 'Volver',
     changedWhileEditing: 'Alguien lo cambió mientras lo editabas',
     kind: 'Qué cargás',
+    kindRecurring: 'Fijo',
     refund: 'Reintegro',
     original: 'Compra original',
     searchOriginal: 'Buscar la compra',

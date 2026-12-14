@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { useLocalSearchParams } from 'expo-router';
 import { Text } from 'react-native';
 import Gastos from '../../../app/(tabs)/gastos';
 import type { Member } from '@/domain/permissions';
@@ -43,7 +44,11 @@ const pending = (over: Partial<Occurrence> = {}): Occurrence => ({
 const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
 const choose = async (name: string) => fireEvent.press(await screen.findByRole('radio', { name }));
 const asMe = (user: 'u1' | 'u2' | 'u3') => jest.mocked(useSession).mockReturnValue({ status: 'signed-in', userId: user, retry: async () => {} });
-const others = { 'fijo/confirmar/[id]': () => <Text>PANTALLA CONFIRMAR</Text>, 'fijo/nuevo': () => <Text>PANTALLA NUEVO</Text> };
+function PantallaCarga() {
+  const { tipo } = useLocalSearchParams<{ tipo?: string }>();
+  return <Text>{`PANTALLA CARGA ${tipo}`}</Text>;
+}
+const others = { 'fijo/confirmar/[id]': () => <Text>PANTALLA CONFIRMAR</Text>, 'carga/index': PantallaCarga };
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -174,14 +179,21 @@ describe('Fijos: todos', () => {
     expect(screen.getAllByText(new RegExp(es.recurring.private)).length).toBe(1);
   });
 
-  test('sin fijos invita a crear el primero, y Nuevo fijo abre el formulario', async () => {
+  test('Nuevo fijo va arriba de todo, sin scrollear la lista', async () => {
+    await openFijos();
+    await screen.findAllByText(/Internet/);
+    const texts = screen.getAllByText(new RegExp(`^(${es.recurring.add}|${es.recurring.toConfirm}|${es.recurring.all})$`)).map((n) => n.props.children);
+    expect(texts[0]).toBe(es.recurring.add);
+  });
+
+  test('sin fijos invita a crear el primero, y Nuevo fijo abre la carga con Fijo elegido', async () => {
     jest.mocked(fetchRecurring).mockResolvedValue([]);
     jest.mocked(fetchOccurrences).mockResolvedValue([]);
     jest.mocked(fetchPendingOccurrences).mockResolvedValue([]);
     await openFijos();
     expect(await screen.findByText(es.recurring.none)).toBeTruthy();
     await press(es.recurring.add);
-    expect(await screen.findByText('PANTALLA NUEVO')).toBeTruthy();
+    expect(await screen.findByText('PANTALLA CARGA fijo')).toBeTruthy();
   });
 });
 
