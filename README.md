@@ -1,5 +1,7 @@
 # Hogarly
 
+[![Pruebas](https://github.com/WallKsys/hogarly/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/WallKsys/hogarly/actions/workflows/check.yml)
+
 App para llevar los gastos de un hogar: cuánto se gastó, cuánto está comprometido y quién le debe a quién.
 
 Busca **orden, previsibilidad y practicidad al cargar**, y se adapta a cualquier hogar: miembros, repartos, medios de pago, períodos, categorías, monedas y tope son configuración, no código.
@@ -57,7 +59,7 @@ flowchart LR
 - **Montos enteros** en la unidad mínima de cada moneda, y porcentajes en centésimas. Cada gasto, fijo, pago y tope guarda su moneda y no se convierten entre sí. Los porcentajes son positivos y suman 100.
 - **Sin red:** las compras se guardan en una cola local y se envían en orden al recuperar señal; los reintegros y pagos requieren conexión. Si no se sabe si alguien tiene hogar, la app ofrece reintentar y nunca crear otro.
 
-Más detalle en el [diseño](docs/superpowers/specs/2026-12-02-hogarly-design.md).
+Cómo se lee, cómo se escribe, dónde vive cada regla y por qué: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Puesta en marcha
 
@@ -192,7 +194,7 @@ docs/               Diseño, planes por fase y entornos
 
 Las pruebas de la app están junto al código que prueban.
 
-Cada capa importa solo de las de abajo: `app` → `features` → (`ui`, `lib`, `offline`, `i18n`) → `contract` → `domain`. La función usa `contract` y `domain`. Lo exige [architecture.test.ts](architecture.test.ts); el porqué está en el [diseño](docs/superpowers/specs/2026-12-13-hogarly-fronteras-design.md).
+Cada capa importa solo de las de abajo: `app` → `features` → (`ui`, `lib`, `offline`, `i18n`) → `contract` → `domain`. La función usa `contract` y `domain`. Lo exige [architecture.test.ts](architecture.test.ts); el porqué está en [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Seguridad y privacidad
 
@@ -204,6 +206,7 @@ Cada capa importa solo de las de abajo: `app` → `features` → (`ui`, `lib`, `
 
 ## Documentación
 
+- [Arquitectura](ARCHITECTURE.md)
 - [Diseño general](docs/superpowers/specs/2026-12-02-hogarly-design.md), [esquema SQL](docs/superpowers/specs/2026-12-02-hogarly-schema.sql) y [ajuste de diseño](docs/superpowers/specs/2026-12-03-hogarly-ajuste-d.md)
 - Diseños específicos: [fase 4 (saldos y pagos)](docs/superpowers/specs/2026-12-12-hogarly-fase-4-design.md), [monedas](docs/superpowers/specs/2026-12-12-hogarly-monedas-design.md), [Inicio](docs/superpowers/specs/2026-12-12-hogarly-inicio-design.md), [rediseño](docs/superpowers/specs/2026-12-12-hogarly-rediseno-design.md) y [ayuda, contacto y tema](docs/superpowers/specs/2026-12-12-hogarly-ayuda-design.md)
 - Planes de implementación por entrega en [`docs/superpowers/plans/`](docs/superpowers/plans/)
