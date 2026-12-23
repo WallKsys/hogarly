@@ -628,7 +628,7 @@ describe('createRefund: sin vincular', () => {
   test('en un medio con resúmenes cuenta en el de la fecha del reintegro, no en el de la compra', async () => {
     const got = await as(ANA, async (ctx) => {
       const bought = await create(ctx, { methodId: VISA });
-      const back = await refund(ctx, looseRefund({ methodId: VISA, purchasedOn: addDays(TODAY, -30) }));
+      const back = await refund(ctx, looseRefund({ methodId: VISA, purchasedOn: addDays(TODAY, -60) }));
       return { bought: (await rows(ctx.tx, bought.purchaseId))[0]!, back: (await refundRows(ctx.tx, back.purchaseId))[0]! };
     });
     expect(got.back.seq).toBeLessThan(got.bought.cycle_seq);
