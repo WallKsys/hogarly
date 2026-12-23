@@ -144,6 +144,7 @@ export const es = {
       refund_invalid: 'Ese reintegro no se puede vincular a esa compra.',
       currency_has_refunds: 'Primero borrá los reintegros de esta compra.',
       currency_whole_purchase: 'La moneda se cambia en todas las cuotas a la vez.',
+      date_whole_purchase: 'La fecha se cambia en todas las cuotas a la vez.',
       occurrence_done: 'Ese fijo ya se resolvió: se cargó o quedó sin cargar.',
       payment_state: 'Ese pago ya cambió de estado.',
       settlement_off: 'El hogar no lleva saldos.',

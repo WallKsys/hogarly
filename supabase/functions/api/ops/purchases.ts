@@ -313,8 +313,22 @@ export async function updatePurchase(ctx: Ctx, input: In<'updatePurchase'>): Pro
     await tx`update public.purchases set currency_code = ${changes.currencyCode} where id = ${input.purchaseId}`;
   }
 
+  // La fecha mueve cada cuota al período (y resumen) que le toca, como si se cargara de nuevo ese día.
+  let moved: Map<number, { cycleId: string; statementId: string | null }> | null = null;
+  if (changes.purchasedOn !== undefined && changes.purchasedOn !== purchase.purchasedOn) {
+    if (live.length !== installments.filter((i) => !i.deleted).length) throw rule('date_whole_purchase');
+    if (changes.purchasedOn > await householdToday(ctx, caller.householdId)) throw rule('future_date');
+    const method = await methodOf(tx, caller.householdId, purchase.methodId);
+    const placed = await placeInstallments(ctx, caller.householdId, method, {
+      purchasedOn: changes.purchasedOn, first: purchase.first, numbers: live.map((i) => i.n), shifted: purchase.shift === 1,
+    });
+    moved = new Map(placed.map((p) => [p.number, p]));
+    await tx`update public.purchases set purchased_on = ${changes.purchasedOn} where id = ${input.purchaseId}`;
+  }
+
   for (const [index, installment] of live.entries()) {
     const amount = newAmounts?.[index] ?? installment.amount;
+    const place = moved?.get(installment.n);
     let shares: { memberId: string; amountMinor: number }[] | null = null;
     if (plan) shares = splitMoney(amount, plan.basis, plan.parts);
     else if (newAmounts) {
@@ -328,6 +342,7 @@ export async function updatePurchase(ctx: Ctx, input: In<'updatePurchase'>): Pro
       ...(changes.categoryId !== undefined && { category_id: changes.categoryId }),
       ...(newAmounts && { amount_minor: amount }),
       ...(plan && { scope: plan.scope, visibility: plan.visibility }),
+      ...(place && { purchased_on: changes.purchasedOn!, cycle_id: place.cycleId, statement_id: place.statementId }),
       updated_by_member_id: caller.memberId,
       updated_at: now,
     };

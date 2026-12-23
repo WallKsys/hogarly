@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { currencyExponent } from '@/domain/currencies';
+import type { LocalDate } from '@/domain/dateRule';
 import type { Input } from '@/contract';
 import type { Scope } from '@/domain/expenseSplit';
 import { amountFits, formatAmount, parseAmount } from '@/domain/purchase';
 import { checkSplit, type SplitBasis } from '@/domain/split';
-import { updatePurchase, type Expense } from '@/features/expenses/api';
+import { fetchHouseholdInfo, householdInfoKey, updatePurchase, type Expense, type HouseholdInfo } from '@/features/expenses/api';
+import { DateFields, useDateChoice } from '@/features/expenses/DateChoice';
 import { OptionalConcept } from '@/features/expenses/OptionalConcept';
 import { scopeChoices, type EditScope } from '@/features/expenses/scopes';
 import { SplitSheetRow } from '@/features/expenses/SplitChoice';
@@ -30,8 +32,15 @@ const KINDS = [
 ] as const;
 const scopeLabel: Record<EditScope, string> = { this: es.expenses.scopeThis, following: es.expenses.scopeFollowing, all: es.expenses.scopeAll };
 
+/** La fecha de la compra entera: se monta cuando llega el "hoy" del hogar y avisa cada fecha que queda elegida. */
+function EditDate({ info, initial, onChange }: { info: HouseholdInfo; initial: LocalDate; onChange: (date: LocalDate | null) => void }) {
+  const state = useDateChoice(info, new Date(), initial);
+  useEffect(() => { onChange(state.ok ? state.date : null); }, [state.date, state.ok, onChange]);
+  return <DateFields state={state} />;
+}
+
 /**
- * Cambia concepto, categoría, monto o reparto de las cuotas que alcanza el alcance elegido. Manda solo
+ * Cambia concepto, categoría, fecha, monto o reparto de las cuotas que alcanza el alcance elegido. Manda solo
  * lo que cambió. Lo escrito no se pisa si alguien más lo cambia mientras tanto: avisa. Salvo el monto cuando
  * cambian la moneda: ese número era de la anterior.
  */
@@ -45,6 +54,9 @@ export function EditPurchase({ expenses, selected, hasRefunds, household, onClos
   const { userId } = useSession();
   const categories = useQuery({ queryKey: categoriesKey(userId), queryFn: fetchCategories });
   const opened = useOpenedVersion(selected.version);
+  const info = useQuery({ queryKey: householdInfoKey(userId), queryFn: fetchHouseholdInfo });
+  // `null`: la fecha elegida no vale (futura).
+  const [date, setDate] = useState<LocalDate | null>(selected.purchasedOn);
   const { me } = useMembers();
   const { usage } = useCategoryUsage(me?.id, categories.data);
   const choices = scopeChoices(selected.installmentNumber, selected.installmentCount);
@@ -100,6 +112,8 @@ export function EditPurchase({ expenses, selected, hasRefunds, household, onClos
     ...((selected.concept ?? '') !== concept.trim() && { concept: concept.trim() || null }),
     ...(!copied && categoryId !== selected.categoryId && { categoryId }),
     ...(otherCurrency && { currencyCode: currency }),
+    // Solo en todas las cuotas a la vez.
+    ...(scope === 'all' && date !== null && date !== selected.purchasedOn && { purchasedOn: date }),
     ...(amountChanged && amountMinor !== null && { amount: { kind: reached > 1 ? kind : 'total', minor: amountMinor } }),
     ...(splitScope !== null && splitOk && {
       split: splitScope === 'common' ? { scope: splitScope }
@@ -108,7 +122,7 @@ export function EditPurchase({ expenses, selected, hasRefunds, household, onClos
     }),
   };
   const fits = !amountChanged || amountMinor === null || amountFits({ kind: reached > 1 ? kind : 'total', minor: amountMinor }, reached);
-  const valid = Object.keys(changes).length > 0 && (!amountChanged || amountMinor !== null) && fits && (splitScope === null || splitOk)
+  const valid = (scope !== 'all' || date !== null) && Object.keys(changes).length > 0 && (!amountChanged || amountMinor !== null) && fits && (splitScope === null || splitOk)
     && !(otherCurrency && locked !== undefined);
   const stale = save.error instanceof ApiError && save.error.key === 'stale';
 
@@ -140,6 +154,7 @@ export function EditPurchase({ expenses, selected, hasRefunds, household, onClos
         {...(locked !== undefined && { locked })}
         error={amountText !== '' && amountMinor === null ? es.expenses.amountInvalid : undefined}
       />
+      {scope === 'all' && info.data && <EditDate info={info.data} initial={selected.purchasedOn} onChange={setDate} />}
       <OptionalConcept value={concept} onChange={setConcept} />
       {categories.data && usage && !copied && (
         <CategoryGrid categories={categories.data} usage={usage} value={categoryId} onChange={setCategoryId} />

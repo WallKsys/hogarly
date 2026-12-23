@@ -74,7 +74,7 @@ $$, array[
   'payment_methods INSERT allows_installments,assigned_member_id,closing_rule,default_split_mode,due_rule,household_id,name,payer_member_id',
   'payment_methods UPDATE allows_installments,archived_at,assigned_member_id,closing_rule,default_split_mode,due_rule,name,payer_member_id',
   'purchases INSERT created_by_member_id,currency_code,first_installment,household_id,id,installment_count,payment_method_id,purchased_on,statement_shift',
-  'purchases UPDATE currency_code,statement_shift',
+  'purchases UPDATE currency_code,purchased_on,statement_shift',
   'push_tokens INSERT platform,token,updated_at',
   'push_tokens UPDATE platform,updated_at',
   'transaction_shares INSERT amount_minor,household_id,member_id,transaction_id',
@@ -86,7 +86,7 @@ $$, array[
   'recurring_occurrences INSERT currency_code,cycle_id,estimated_minor,expected_on,household_id,id,recurring_id',
   'recurring_occurrences UPDATE currency_code,estimated_minor,expected_on,status,transaction_id',
   'transactions INSERT amount_minor,card_id,category_id,concept,created_by_member_id,currency_code,cycle_id,household_id,installment_count,installment_number,is_refund,paid_by_member_id,payment_method_id,purchase_id,purchased_on,refund_of_purchase_id,scope,statement_id,visibility',
-  'transactions UPDATE amount_minor,category_id,concept,cycle_id,deleted_at,deleted_by_member_id,scope,statement_id,updated_at,updated_by_member_id,visibility'],
+  'transactions UPDATE amount_minor,category_id,concept,cycle_id,deleted_at,deleted_by_member_id,purchased_on,scope,statement_id,updated_at,updated_by_member_id,visibility'],
   'hogarly_api escribe exactamente estas columnas (lista cerrada de las tareas 2 a 7 y de las compras)');
 
 -- ---------------------------------------------------------------------------

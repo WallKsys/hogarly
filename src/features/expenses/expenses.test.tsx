@@ -239,6 +239,24 @@ describe('el detalle', () => {
     }));
   });
 
+  test('la fecha se cambia en todas las cuotas y se manda sola', async () => {
+    await openDetail();
+    await press(es.expenses.edit);
+    await choose(es.expenses.scopeAll);
+    await pick(es.expenses.date, es.expenses.yesterday);
+    await press(SAVE);
+    await waitFor(() => expect(updatePurchase).toHaveBeenCalledWith({
+      purchaseId: 'p1', version: 4, scope: 'all', installmentNumber: 1, changes: { purchasedOn: '2026-12-02' },
+    }));
+  });
+
+  test('en "solo esta cuota" no se ofrece la fecha', async () => {
+    await openDetail();
+    await press(es.expenses.edit);
+    await choose(es.expenses.scopeThis);
+    expect(screen.queryByText(es.expenses.date)).toBeNull();
+  });
+
   test('abrir Reparto y cerrar sin elegir no cambia el reparto ni traba Guardar', async () => {
     await openDetail();
     await press(es.expenses.edit);

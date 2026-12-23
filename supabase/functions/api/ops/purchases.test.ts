@@ -406,6 +406,50 @@ describe('updatePurchase', () => {
     expect(got.result.version).toBeGreaterThan(got.created.version);
   });
 
+  test('la fecha de "todas" mueve cada cuota al período que le toca, con su resumen', async () => {
+    const got = await as(ANA, async (ctx) => {
+      const created = await threeInstallments(ctx);
+      const before = await state(ctx.tx, created.purchaseId);
+      const result = await update(ctx, created, { changes: { purchasedOn: addDays(TODAY, -60) } });
+      const [purchase] = await ctx.tx<{ on: string }[]>`select purchased_on::text as on from public.purchases where id = ${created.purchaseId}`;
+      const dates = await ctx.tx<{ on: string; statement: string | null }[]>`
+        select purchased_on::text as on, statement_id as statement from public.transactions where purchase_id = ${created.purchaseId} order by installment_number`;
+      return { before, after: await state(ctx.tx, created.purchaseId), purchase, dates, result, created };
+    });
+    expect(got.purchase!.on).toBe(addDays(TODAY, -60));
+    expect(got.dates.every((d) => d.on === addDays(TODAY, -60) && d.statement !== null)).toBe(true);
+    // Cada cuota sigue un período después de la anterior, pero desde el resumen de la fecha nueva.
+    expect(got.after[0]!.seq).toBeLessThan(got.before[0]!.seq);
+    expect(got.after.map((r) => r.seq)).toEqual([got.after[0]!.seq, got.after[0]!.seq + 1, got.after[0]!.seq + 2]);
+    expect(got.result.version).toBeGreaterThan(got.created.version);
+  });
+
+  test('la fecha en efectivo cambia el período de la compra', async () => {
+    const got = await as(ANA, async (ctx) => {
+      const created = await create(ctx);
+      const [before] = await rows(ctx.tx, created.purchaseId);
+      await update(ctx, created, { changes: { purchasedOn: addDays(TODAY, -60) } });
+      const [after] = await rows(ctx.tx, created.purchaseId);
+      return { before: before!, after: after! };
+    });
+    expect(got.after.cycle_seq).toBeLessThan(got.before.cycle_seq);
+  });
+
+  test('la fecha solo se cambia en todas las cuotas a la vez', async () => {
+    await as(ANA, async (ctx) => {
+      const created = await threeInstallments(ctx);
+      expect(await failure(update(ctx, created, { scope: 'this', installmentNumber: 2, changes: { purchasedOn: addDays(TODAY, -60) } })))
+        .toEqual(rule('date_whole_purchase'));
+    });
+  });
+
+  test('la fecha no puede ser futura', async () => {
+    await as(ANA, async (ctx) => {
+      const created = await create(ctx);
+      expect(await failure(update(ctx, created, { changes: { purchasedOn: addDays(TODAY, 1) } }))).toEqual(rule('future_date'));
+    });
+  });
+
   test('"siguientes" incluye la actual: de la 2 en adelante', async () => {
     const rows = await as(ANA, async (ctx) => {
       const created = await threeInstallments(ctx);

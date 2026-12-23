@@ -54,7 +54,7 @@ export const purchases = {
   },
   /**
    * Cambia concepto, categoría, monto o reparto de las cuotas que alcanza `scope` (esta, esa y las
-   * siguientes, o todas). Fecha, medio, tarjeta y cantidad de cuotas no se cambian: se borra y se
+   * siguientes, o todas). Medio, tarjeta y cantidad de cuotas no se cambian: se borra y se
    * vuelve a cargar. El monto se reparte entre las cuotas alcanzadas.
    */
   updatePurchase: {
@@ -70,6 +70,8 @@ export const purchases = {
         split: split.optional(),
         /** De toda la compra; el monto va junto, en la moneda nueva. */
         currencyCode: currencyCode.optional(),
+        /** De toda la compra (alcance `all`): mueve cada cuota al período (y resumen) que le toca. Nunca futura. */
+        purchasedOn: localDate.optional(),
       }).refine((c) => Object.values(c).some((v) => v !== undefined))
         .refine((c) => c.currencyCode === undefined || c.amount !== undefined),
     }),
