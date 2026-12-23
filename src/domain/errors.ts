@@ -15,7 +15,7 @@ export type RuleReason = 'integrity' | 'date_too_far'
   // Compras
   | 'future_date' | 'installments_not_allowed' | 'split_invalid' | 'payer_invalid' | 'method_mismatch' | 'amount_too_small' | 'refund_invalid'
   // Monedas
-  | 'currency_has_refunds' | 'currency_whole_purchase'
+  | 'currency_has_refunds' | 'currency_whole_purchase' | 'date_whole_purchase'
   // Fijos
   | 'occurrence_done'
   // Pagos

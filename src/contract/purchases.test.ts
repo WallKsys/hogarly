@@ -53,7 +53,10 @@ describe('updatePurchase', () => {
   test('una edición válida', () => expect(update().success).toBe(true));
   test('sin ningún cambio no vale', () => expect(update({ changes: {} }).success).toBe(false));
   test('el alcance es esta, siguientes o todas', () => expect(update({ scope: 'algunas' }).success).toBe(false));
-  test('no se cambia la fecha ni el medio', () => expect(update({ changes: { purchasedOn: '2026-12-01' } }).success).toBe(false));
+  test('la fecha se cambia; el medio no', () => {
+    expect(update({ changes: { purchasedOn: '2026-12-01' } }).success).toBe(true);
+    expect(update({ changes: { methodId: id(2) } }).success).toBe(false);
+  });
 });
 
 test('deletePurchase y moveToNextStatement llevan la versión que se abrió', () => {
