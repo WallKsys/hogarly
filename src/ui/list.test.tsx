@@ -78,6 +78,13 @@ test('una fila con importe y nota muestra la nota bajo el importe, y sin nota no
   expect(screen.getByText('ARS 20,00')).toBeTruthy();
 });
 
+test('una nota larga se corta en un renglón y no le quita el lugar al nombre', async () => {
+  await renderScreen(() => <Screen><Row label="Supermercado" amount="ARS 10,00" note="pagó Maria Guadalupe Fernandez de la Vega" onPress={() => {}} /></Screen>);
+  const note = screen.getByText('pagó Maria Guadalupe Fernandez de la Vega');
+  expect(note.props.numberOfLines).toBe(1);
+  expect(styleOf(note).maxWidth).toBeDefined();
+});
+
 test('con letra grande el importe y la nota siguen en pantalla', async () => {
   const spy = jest.spyOn(require('react-native/Libraries/Utilities/useWindowDimensions'), 'default')
     .mockReturnValue({ width: 360, height: 780, scale: 3, fontScale: 1.5 });

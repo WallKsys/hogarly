@@ -222,7 +222,7 @@ function RowBody({ label, detail, leading, amount, note, positive, trailing }: R
         : (
           <View style={styles.amountWithNote}>
             <Text style={[styles.rowAmount, positive && styles.positive]}>{amount}</Text>
-            <Text style={styles.note}>{note}</Text>
+            <Text numberOfLines={1} style={styles.note}>{note}</Text>
           </View>
         ))}
       {trailing}
@@ -534,8 +534,8 @@ const useStyles = makeStyles((c) => ({
   rowTextLarge: { flexGrow: 1, flexShrink: 1, flexBasis: 140 },
   rowAmount: { flexShrink: 0, marginLeft: 'auto', fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'], color: c.text },
   positive: { color: c.positive },
-  amountWithNote: { flexShrink: 0, marginLeft: 'auto', alignItems: 'flex-end' },
-  note: { fontSize: 12, color: c.muted },
+  amountWithNote: { flexShrink: 0, maxWidth: '45%', marginLeft: 'auto', alignItems: 'flex-end' },
+  note: { fontSize: 12, color: c.muted, maxWidth: '100%' },
   empty: { alignItems: 'center' },
   center: { textAlign: 'center' },
   rowLabel: { fontSize: 16, color: c.text },
