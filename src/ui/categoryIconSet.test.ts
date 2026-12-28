@@ -12,7 +12,7 @@ test('son 120, sin repetir, con nombre y repartidos en los 11 grupos', () => {
   }
 });
 
-test('cada PNG de assets/category-icons está en el set y viceversa', () => {
-  const files = readdirSync(join(__dirname, '..', '..', 'assets', 'category-icons')).filter((f) => f.endsWith('.png')).map((f) => f.slice(0, -4)).sort();
+test('cada PNG de src/ui/category-icons está en el set y viceversa', () => {
+  const files = readdirSync(join(__dirname, 'category-icons')).filter((f) => f.endsWith('.png')).map((f) => f.slice(0, -4)).sort();
   expect(files).toEqual(CATEGORY_ICON_SET.map((i) => i.key).sort());
 });

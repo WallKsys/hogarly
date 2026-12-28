@@ -9,7 +9,7 @@ import { PaymentCard } from '@/features/payments/PaymentCard';
 import { PaymentForm } from '@/features/payments/PaymentForm';
 import { es } from '@/i18n/es';
 import { formatMoney } from '@/i18n/format';
-import { CategoryMark } from '@/ui/CategoryMark';
+import { CategoryBadge } from '@/ui/CategoryBadge';
 import { BigFigure, Button, Card, Circle, Empty, Help, InfoRow, Row, SectionTitle } from '@/ui/controls';
 import { Icon } from '@/ui/Icon';
 import { useTheme } from '@/ui/theme';
@@ -66,13 +66,9 @@ export function CurrencySection({ memberId, otherId, meId, people, nameOf, curre
     const amount = `${shownMinor < 0 ? '−' : ''}${money(shownMinor)}`;
     // Un gasto que no se ve no dice de qué es.
     const category = categoryOf(l) ?? { name: concept };
-    const leading = (
-      <Circle>
-        {l.kind === 'payment' ? <Icon name="cash" size={24} color={colors.accent} />
-          : l.concept === null ? <Icon name="lock-outline" size={24} color={colors.muted} />
-          : <CategoryMark category={category} color={colors.accent} />}
-      </Circle>
-    );
+    const leading = l.kind === 'payment' ? <Circle><Icon name="cash" size={24} color={colors.accent} /></Circle>
+      : l.concept === null ? <Circle><Icon name="lock-outline" size={24} color={colors.muted} /></Circle>
+      : <CategoryBadge category={category} />;
     const key = `${l.purchaseId ?? l.paymentId}-${l.installmentNumber}-${index}`;
     const shown = { label: title, detail, amount, positive: shownMinor < 0, leading };
     return l.purchaseId !== null && l.concept !== null

@@ -263,7 +263,7 @@ describe('de dónde sale', () => {
     const row = screen.getByRole('button', { name: 'Super' });
     expect(StyleSheet.flatten(row.props.style)).toMatchObject({ borderRadius: 20 });
     expect(within(row).getByTestId('circulo')).toBeTruthy();
-    expect(await within(row).findByTestId('icono-food-apple')).toBeTruthy();
+    expect(await within(row).findByTestId('icono-frutas')).toBeTruthy();
     expect(jest.mocked(fetchPurchaseCategories).mock.calls[0]?.[0]).toEqual(['p1', 'p2']);
   });
 

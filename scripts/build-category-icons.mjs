@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const dir = join(root, 'assets', 'category-icons');
+const dir = join(root, 'src', 'ui', 'category-icons');
 const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'));
 mkdirSync(dir, { recursive: true });
 
@@ -19,7 +19,7 @@ for (const { key, cp } of manifest) {
 
 const groups = [...new Set(manifest.map((m) => m.group))];
 const rows = manifest.map(({ key, label, group }) =>
-  `  { key: '${key}', label: ${JSON.stringify(label)}, group: '${group}', source: require('../../assets/category-icons/${key}.png') as ImageSourcePropType },`);
+  `  { key: '${key}', label: ${JSON.stringify(label)}, group: '${group}', source: require('./category-icons/${key}.png') as ImageSourcePropType },`);
 writeFileSync(join(root, 'src', 'ui', 'categoryIconSet.ts'), `// Generado por scripts/build-category-icons.mjs: no editar a mano.
 import type { ImageSourcePropType } from 'react-native';
 
