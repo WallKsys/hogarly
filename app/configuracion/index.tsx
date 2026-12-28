@@ -22,8 +22,8 @@ export default function Settings() {
   return (
     <Screen back title={es.settings.title} action={<><ThemeToggle /><ScreenHelp id="configuracion" /></>}>
       <Group title={es.settings.account}>
-        {entry('account-circle-outline', es.settings.profile, '/configuracion/perfil', 'varios')}
-        {entry('logout-variant', es.leave.title, '/configuracion/salir', 'varios')}
+        {entry('account-circle-outline', es.settings.profile, '/configuracion/perfil', 'ropa')}
+        {entry('logout-variant', es.leave.title, '/configuracion/salir', 'transporte')}
       </Group>
       <Group title={es.settings.household}>
         {entry('account-group-outline', es.members.title, '/configuracion/miembros', 'comida')}
@@ -38,7 +38,7 @@ export default function Settings() {
       <Group title={es.help.title}>
         {entry('help-circle-outline', es.help.how, '/configuracion/ayuda', 'salud')}
         <TourRow key="tour" />
-        {entry('information-outline', es.about.title, '/configuracion/acerca', 'varios')}
+        {entry('information-outline', es.about.title, '/configuracion/acerca', 'hogar')}
       </Group>
       <SignOutButton />
       <AppVersion />
