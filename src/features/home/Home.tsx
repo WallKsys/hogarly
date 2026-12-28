@@ -10,6 +10,7 @@ import { useRoster } from '@/features/balances/useRoster';
 import { useSession } from '@/features/auth/SessionProvider';
 import { cyclesKey, expensesKey, fetchCycles, fetchExpenses, type Expense } from '@/features/expenses/api';
 import { localToday } from '@/features/expenses/DateChoice';
+import { expenseDetail, payerNote } from '@/features/expenses/expenseLine';
 import { ExpenseRow } from '@/features/expenses/ExpenseRow';
 import { budgetKey, dueStatementsKey, fetchBudget, fetchDueStatements, fetchUpcoming, upcomingKey } from '@/features/home/api';
 import { BudgetHero } from '@/features/home/BudgetHero';
@@ -168,7 +169,7 @@ export function Home() {
           {spent.length === 0 ? <Empty>{es.expenses.empty}</Empty> : (
             <>
               {(spent as Expense[]).slice(0, 5).map((e) => (
-                <ExpenseRow key={e.id} expense={e} category={categoryOf(e)} detail={`${nameOf(e.paidById)} · ${dayOf(e.purchasedOn)}`} />
+                <ExpenseRow key={e.id} expense={e} category={categoryOf(e)} detail={`${dayOf(e.purchasedOn)} · ${expenseDetail(e)}`} note={payerNote(e, nameOf(e.paidById))!} />
               ))}
               <LinkButton label={es.home.seeAll} onPress={() => router.push('/gastos')} />
             </>

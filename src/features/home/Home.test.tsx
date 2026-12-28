@@ -184,7 +184,7 @@ test('lo que viene: los tres períodos siguientes en columnas, con importes abre
   expect(jest.mocked(fetchUpcoming).mock.calls[0]?.[0]).toEqual(['cy3', 'cy4', 'cy5']);
 });
 
-test('los últimos cinco movimientos, con quién pagó y el día', async () => {
+test('los últimos cinco movimientos: el día y el alcance, y bajo el importe quién pagó', async () => {
   jest.mocked(fetchExpenses).mockResolvedValue([
     expense('1', 100), expense('2', 200, { purchasedOn: '2026-12-02', paidById: 'ana' }), expense('3', 300, { purchasedOn: '2026-12-01' }),
     expense('4', 400), expense('5', 500), expense('6', 600),
@@ -193,9 +193,11 @@ test('los últimos cinco movimientos, con quién pagó y el día', async () => {
   expect(await screen.findByText('Gasto 1')).toBeTruthy();
   expect(screen.getByText('Gasto 5')).toBeTruthy();
   expect(screen.queryByText('Gasto 6')).toBeNull();
-  expect(screen.getAllByText('Beto · hoy').length).toBeGreaterThan(0);
-  expect(screen.getByText('Ana · ayer')).toBeTruthy();
-  expect(screen.getByText('Beto · 1 dic')).toBeTruthy();
+  expect(screen.getAllByText('hoy · Comida · Común').length).toBeGreaterThan(0);
+  expect(screen.getAllByText('pagó Beto').length).toBeGreaterThan(0);
+  expect(screen.getByText('ayer · Comida · Común')).toBeTruthy();
+  expect(screen.getByText('pagó Ana')).toBeTruthy();
+  expect(screen.getByText('1 dic · Comida · Común')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: es.home.seeAll }));
   expect(screen).toHavePathname('/gastos');
 });
@@ -278,7 +280,7 @@ test('en los últimos, la cuota va junto al nombre y el reintegro en verde', asy
   await open();
   expect(await screen.findByText('Heladera 3/6')).toBeTruthy();
   expect([palettes.light.positive, palettes.dark.positive]).toContain((StyleSheet.flatten(screen.getByText('ARS -5,00').props.style) as { color: string }).color);
-  expect(StyleSheet.flatten(screen.getByRole('button', { name: 'Heladera 3/6' }).props.style)).toMatchObject({ borderRadius: 18 });
+  expect(StyleSheet.flatten(screen.getByRole('button', { name: 'Heladera 3/6' }).props.style)).toMatchObject({ borderRadius: 20 });
 });
 
 describe('arrastrar para actualizar', () => {

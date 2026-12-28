@@ -112,32 +112,49 @@ describe('la lista', () => {
     jest.useRealTimers();
   });
 
+  test('si quien pagó ya no está en el hogar, la nota lo dice', async () => {
+    jest.mocked(fetchExpenses).mockResolvedValue([single({ id: 'z', purchaseId: 'p9', paidById: 'ya-no-esta' })]);
+    await renderScreen(Gastos);
+    expect(await screen.findByText(es.expenses.paidNote(es.balances.exMember))).toBeTruthy();
+  });
+
+  test('mientras no se leen los miembros la fila no dice quién pagó', async () => {
+    jest.mocked(fetchMembers).mockReturnValue(new Promise(() => {}));
+    jest.mocked(fetchExpenses).mockResolvedValue([single({ id: 'w', purchaseId: 'p8' })]);
+    await renderScreen(Gastos);
+    expect(await screen.findByText('Casa · Común')).toBeTruthy();
+    expect(screen.queryByText(/^pagó /)).toBeNull();
+  });
+
   test('un reintegro y un gasto privado conservan signo y etiqueta', async () => {
     jest.mocked(fetchExpenses).mockResolvedValue([refundRow({ visibility: 'private' })]);
     await renderScreen(Gastos);
     expect(await screen.findByText('ARS -5,00')).toBeTruthy();
-    expect(await screen.findByText(`Casa · Ana · Común · ${es.expenses.refund} · ${es.expenses.private}`)).toBeTruthy();
+    expect(await screen.findByText(`Casa · Común · ${es.expenses.refund} · ${es.expenses.private}`)).toBeTruthy();
+    expect(screen.getByText('cobró Ana')).toBeTruthy();
   });
 
-  test('cada gasto dice categoría, quién pagó y el alcance; la cuota va junto al nombre', async () => {
+  test('cada gasto dice categoría y alcance, y a la derecha quién pagó; la cuota va junto al nombre', async () => {
     jest.mocked(fetchExpenses).mockResolvedValue([
       cuota(2), single({ id: 'x', purchaseId: 'p3', concept: null, categoryName: 'Comida', scope: 'partial', paidById: 'beto' }),
       single({ id: 'y', purchaseId: 'p4', concept: 'Gimnasio', scope: 'personal' }),
     ]);
     await renderScreen(Gastos);
     expect(await screen.findByText('Heladera 2/3')).toBeTruthy();
-    expect(await screen.findByText('Casa · Ana · Común')).toBeTruthy();
+    expect(await screen.findByText('Casa · Común')).toBeTruthy();
     // Sin concepto el nombre es la categoría y no se repite.
     expect(screen.getByText('Comida')).toBeTruthy();
-    expect(screen.getByText('Beto · Algunas personas')).toBeTruthy();
-    expect(screen.getByText('Casa · Ana · Personal')).toBeTruthy();
+    expect(screen.getByText('Algunas personas')).toBeTruthy();
+    expect(screen.getByText('pagó Beto')).toBeTruthy();
+    expect(screen.getByText('Casa · Personal')).toBeTruthy();
+    expect(screen.getAllByText('pagó Ana').length).toBeGreaterThan(0);
   });
 
   test('cada gasto es una tarjeta aparte y el reintegro va en verde', async () => {
     jest.mocked(fetchExpenses).mockResolvedValue([single({ concept: 'Cena' }), refundRow()]);
     await renderScreen(Gastos);
     const row = await screen.findByRole('button', { name: 'Cena' });
-    expect(StyleSheet.flatten(row.props.style)).toMatchObject({ borderRadius: 18 });
+    expect(StyleSheet.flatten(row.props.style)).toMatchObject({ borderRadius: 20 });
     expect([palettes.light.positive, palettes.dark.positive]).toContain((StyleSheet.flatten(screen.getByText('ARS -5,00').props.style) as { color: string }).color);
   });
 
