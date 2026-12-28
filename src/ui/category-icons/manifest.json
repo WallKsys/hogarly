@@ -1,0 +1,722 @@
+[
+ {
+  "key": "frutas",
+  "label": "Frutas",
+  "group": "comida",
+  "cp": "1f34e"
+ },
+ {
+  "key": "supermercado",
+  "label": "Supermercado",
+  "group": "comida",
+  "cp": "1f6d2"
+ },
+ {
+  "key": "comidas",
+  "label": "Comidas",
+  "group": "comida",
+  "cp": "1f37d"
+ },
+ {
+  "key": "cafe",
+  "label": "Café",
+  "group": "comida",
+  "cp": "2615"
+ },
+ {
+  "key": "panaderia",
+  "label": "Panadería",
+  "group": "comida",
+  "cp": "1f956"
+ },
+ {
+  "key": "carniceria",
+  "label": "Carnicería",
+  "group": "comida",
+  "cp": "1f969"
+ },
+ {
+  "key": "delivery",
+  "label": "Delivery",
+  "group": "comida",
+  "cp": "1f355"
+ },
+ {
+  "key": "bebidas",
+  "label": "Bebidas",
+  "group": "comida",
+  "cp": "1f37a"
+ },
+ {
+  "key": "almacen",
+  "label": "Almacén",
+  "group": "comida",
+  "cp": "1f9c0"
+ },
+ {
+  "key": "postres",
+  "label": "Postres",
+  "group": "comida",
+  "cp": "1f366"
+ },
+ {
+  "key": "verduleria",
+  "label": "Verdulería",
+  "group": "comida",
+  "cp": "1f966"
+ },
+ {
+  "key": "pescaderia",
+  "label": "Pescadería",
+  "group": "comida",
+  "cp": "1f41f"
+ },
+ {
+  "key": "casa",
+  "label": "Casa",
+  "group": "hogar",
+  "cp": "1f3e0"
+ },
+ {
+  "key": "muebles",
+  "label": "Muebles",
+  "group": "hogar",
+  "cp": "1f6cb"
+ },
+ {
+  "key": "dormitorio",
+  "label": "Dormitorio",
+  "group": "hogar",
+  "cp": "1f6cf"
+ },
+ {
+  "key": "arreglos",
+  "label": "Arreglos",
+  "group": "hogar",
+  "cp": "1f527"
+ },
+ {
+  "key": "limpieza",
+  "label": "Limpieza",
+  "group": "hogar",
+  "cp": "1f9f9"
+ },
+ {
+  "key": "plantas",
+  "label": "Plantas",
+  "group": "hogar",
+  "cp": "1fab4"
+ },
+ {
+  "key": "alquiler",
+  "label": "Alquiler",
+  "group": "hogar",
+  "cp": "1f511"
+ },
+ {
+  "key": "lavanderia",
+  "label": "Lavandería",
+  "group": "hogar",
+  "cp": "1f9fa"
+ },
+ {
+  "key": "herramientas",
+  "label": "Herramientas",
+  "group": "hogar",
+  "cp": "1f6e0"
+ },
+ {
+  "key": "decoracion",
+  "label": "Decoración",
+  "group": "hogar",
+  "cp": "1f5bc"
+ },
+ {
+  "key": "seguridad",
+  "label": "Seguridad",
+  "group": "hogar",
+  "cp": "1f9ef"
+ },
+ {
+  "key": "expensas",
+  "label": "Expensas",
+  "group": "hogar",
+  "cp": "1f3e2"
+ },
+ {
+  "key": "luz",
+  "label": "Luz",
+  "group": "servicios",
+  "cp": "26a1"
+ },
+ {
+  "key": "agua",
+  "label": "Agua",
+  "group": "servicios",
+  "cp": "1f4a7"
+ },
+ {
+  "key": "gas",
+  "label": "Gas",
+  "group": "servicios",
+  "cp": "1f525"
+ },
+ {
+  "key": "internet",
+  "label": "Internet",
+  "group": "servicios",
+  "cp": "1f4f6"
+ },
+ {
+  "key": "celular",
+  "label": "Celular",
+  "group": "servicios",
+  "cp": "1f4f1"
+ },
+ {
+  "key": "tv",
+  "label": "TV",
+  "group": "servicios",
+  "cp": "1f4fa"
+ },
+ {
+  "key": "impuestos",
+  "label": "Impuestos",
+  "group": "servicios",
+  "cp": "1f9fe"
+ },
+ {
+  "key": "municipal",
+  "label": "Municipal",
+  "group": "servicios",
+  "cp": "1f5d1"
+ },
+ {
+  "key": "telefono",
+  "label": "Teléfono",
+  "group": "servicios",
+  "cp": "1f4de"
+ },
+ {
+  "key": "streaming",
+  "label": "Streaming",
+  "group": "servicios",
+  "cp": "1f39e"
+ },
+ {
+  "key": "colectivo",
+  "label": "Colectivo",
+  "group": "transporte",
+  "cp": "1f68c"
+ },
+ {
+  "key": "auto",
+  "label": "Auto",
+  "group": "transporte",
+  "cp": "1f697"
+ },
+ {
+  "key": "nafta",
+  "label": "Nafta",
+  "group": "transporte",
+  "cp": "26fd"
+ },
+ {
+  "key": "taxi",
+  "label": "Taxi",
+  "group": "transporte",
+  "cp": "1f695"
+ },
+ {
+  "key": "bici",
+  "label": "Bici",
+  "group": "transporte",
+  "cp": "1f6b2"
+ },
+ {
+  "key": "tren",
+  "label": "Tren",
+  "group": "transporte",
+  "cp": "1f686"
+ },
+ {
+  "key": "moto",
+  "label": "Moto",
+  "group": "transporte",
+  "cp": "1f6f5"
+ },
+ {
+  "key": "cochera",
+  "label": "Cochera",
+  "group": "transporte",
+  "cp": "1f17f"
+ },
+ {
+  "key": "peaje",
+  "label": "Peaje",
+  "group": "transporte",
+  "cp": "1f6e3"
+ },
+ {
+  "key": "mecanico",
+  "label": "Mecánico",
+  "group": "transporte",
+  "cp": "1f529"
+ },
+ {
+  "key": "subte",
+  "label": "Subte",
+  "group": "transporte",
+  "cp": "1f687"
+ },
+ {
+  "key": "medico",
+  "label": "Médico",
+  "group": "salud",
+  "cp": "1fa7a"
+ },
+ {
+  "key": "farmacia",
+  "label": "Farmacia",
+  "group": "salud",
+  "cp": "1f48a"
+ },
+ {
+  "key": "dentista",
+  "label": "Dentista",
+  "group": "salud",
+  "cp": "1f9b7"
+ },
+ {
+  "key": "optica",
+  "label": "Óptica",
+  "group": "salud",
+  "cp": "1f453"
+ },
+ {
+  "key": "clinica",
+  "label": "Clínica",
+  "group": "salud",
+  "cp": "1f3e5"
+ },
+ {
+  "key": "vacunas",
+  "label": "Vacunas",
+  "group": "salud",
+  "cp": "1f489"
+ },
+ {
+  "key": "cuidado",
+  "label": "Cuidado",
+  "group": "salud",
+  "cp": "1f9f4"
+ },
+ {
+  "key": "masajes",
+  "label": "Masajes",
+  "group": "salud",
+  "cp": "1f486"
+ },
+ {
+  "key": "yoga",
+  "label": "Yoga",
+  "group": "salud",
+  "cp": "1f9d8"
+ },
+ {
+  "key": "bienestar",
+  "label": "Bienestar",
+  "group": "salud",
+  "cp": "2764"
+ },
+ {
+  "key": "salidas",
+  "label": "Salidas",
+  "group": "ocio",
+  "cp": "1f379"
+ },
+ {
+  "key": "cine",
+  "label": "Cine",
+  "group": "ocio",
+  "cp": "1f3ac"
+ },
+ {
+  "key": "juegos",
+  "label": "Juegos",
+  "group": "ocio",
+  "cp": "1f3ae"
+ },
+ {
+  "key": "musica",
+  "label": "Música",
+  "group": "ocio",
+  "cp": "1f3b5"
+ },
+ {
+  "key": "entradas",
+  "label": "Entradas",
+  "group": "ocio",
+  "cp": "1f39f"
+ },
+ {
+  "key": "fiestas",
+  "label": "Fiestas",
+  "group": "ocio",
+  "cp": "1f389"
+ },
+ {
+  "key": "playa",
+  "label": "Playa",
+  "group": "ocio",
+  "cp": "1f3d6"
+ },
+ {
+  "key": "deportes",
+  "label": "Deportes",
+  "group": "ocio",
+  "cp": "26bd"
+ },
+ {
+  "key": "gimnasio",
+  "label": "Gimnasio",
+  "group": "ocio",
+  "cp": "1f3cb"
+ },
+ {
+  "key": "arte",
+  "label": "Arte",
+  "group": "ocio",
+  "cp": "1f3a8"
+ },
+ {
+  "key": "libros",
+  "label": "Libros",
+  "group": "ocio",
+  "cp": "1f4da"
+ },
+ {
+  "key": "mesa",
+  "label": "Mesa",
+  "group": "ocio",
+  "cp": "1f3b2"
+ },
+ {
+  "key": "ropa",
+  "label": "Ropa",
+  "group": "ropa",
+  "cp": "1f455"
+ },
+ {
+  "key": "calzado",
+  "label": "Calzado",
+  "group": "ropa",
+  "cp": "1f45f"
+ },
+ {
+  "key": "vestidos",
+  "label": "Vestidos",
+  "group": "ropa",
+  "cp": "1f457"
+ },
+ {
+  "key": "abrigo",
+  "label": "Abrigo",
+  "group": "ropa",
+  "cp": "1f9e5"
+ },
+ {
+  "key": "carteras",
+  "label": "Carteras",
+  "group": "ropa",
+  "cp": "1f45c"
+ },
+ {
+  "key": "maquillaje",
+  "label": "Maquillaje",
+  "group": "ropa",
+  "cp": "1f484"
+ },
+ {
+  "key": "peluqueria",
+  "label": "Peluquería",
+  "group": "ropa",
+  "cp": "1f487"
+ },
+ {
+  "key": "joyas",
+  "label": "Joyas",
+  "group": "ropa",
+  "cp": "1f48d"
+ },
+ {
+  "key": "accesorios",
+  "label": "Accesorios",
+  "group": "ropa",
+  "cp": "1f576"
+ },
+ {
+  "key": "medias",
+  "label": "Medias",
+  "group": "ropa",
+  "cp": "1f9e6"
+ },
+ {
+  "key": "mascotas",
+  "label": "Mascotas",
+  "group": "ninos",
+  "cp": "1f43e"
+ },
+ {
+  "key": "perro",
+  "label": "Perro",
+  "group": "ninos",
+  "cp": "1f436"
+ },
+ {
+  "key": "gato",
+  "label": "Gato",
+  "group": "ninos",
+  "cp": "1f431"
+ },
+ {
+  "key": "bebe",
+  "label": "Bebé",
+  "group": "ninos",
+  "cp": "1f37c"
+ },
+ {
+  "key": "ninos",
+  "label": "Niños",
+  "group": "ninos",
+  "cp": "1f476"
+ },
+ {
+  "key": "juguetes",
+  "label": "Juguetes",
+  "group": "ninos",
+  "cp": "1f9f8"
+ },
+ {
+  "key": "colegio",
+  "label": "Colegio",
+  "group": "ninos",
+  "cp": "1f392"
+ },
+ {
+  "key": "estudios",
+  "label": "Estudios",
+  "group": "ninos",
+  "cp": "1f393"
+ },
+ {
+  "key": "alimento",
+  "label": "Alimento",
+  "group": "ninos",
+  "cp": "1f9b4"
+ },
+ {
+  "key": "utiles",
+  "label": "Útiles",
+  "group": "ninos",
+  "cp": "270f"
+ },
+ {
+  "key": "trabajo",
+  "label": "Trabajo",
+  "group": "trabajo",
+  "cp": "1f4bc"
+ },
+ {
+  "key": "compu",
+  "label": "Compu",
+  "group": "trabajo",
+  "cp": "1f4bb"
+ },
+ {
+  "key": "banco",
+  "label": "Banco",
+  "group": "trabajo",
+  "cp": "1f3e6"
+ },
+ {
+  "key": "tarjeta",
+  "label": "Tarjeta",
+  "group": "trabajo",
+  "cp": "1f4b3"
+ },
+ {
+  "key": "ahorros",
+  "label": "Ahorros",
+  "group": "trabajo",
+  "cp": "1f4b0"
+ },
+ {
+  "key": "inversion",
+  "label": "Inversión",
+  "group": "trabajo",
+  "cp": "1f4c8"
+ },
+ {
+  "key": "tramites",
+  "label": "Trámites",
+  "group": "trabajo",
+  "cp": "1f4d1"
+ },
+ {
+  "key": "oficina",
+  "label": "Oficina",
+  "group": "trabajo",
+  "cp": "1f5a8"
+ },
+ {
+  "key": "abogado",
+  "label": "Abogado",
+  "group": "trabajo",
+  "cp": "2696"
+ },
+ {
+  "key": "envios",
+  "label": "Envíos",
+  "group": "trabajo",
+  "cp": "1f4e6"
+ },
+ {
+  "key": "contador",
+  "label": "Contador",
+  "group": "trabajo",
+  "cp": "1f9ee"
+ },
+ {
+  "key": "regalos",
+  "label": "Regalos",
+  "group": "viajes",
+  "cp": "1f381"
+ },
+ {
+  "key": "vuelos",
+  "label": "Vuelos",
+  "group": "viajes",
+  "cp": "2708"
+ },
+ {
+  "key": "equipaje",
+  "label": "Equipaje",
+  "group": "viajes",
+  "cp": "1f9f3"
+ },
+ {
+  "key": "hotel",
+  "label": "Hotel",
+  "group": "viajes",
+  "cp": "1f3e8"
+ },
+ {
+  "key": "excursion",
+  "label": "Excursión",
+  "group": "viajes",
+  "cp": "1f5fa"
+ },
+ {
+  "key": "camping",
+  "label": "Camping",
+  "group": "viajes",
+  "cp": "26fa"
+ },
+ {
+  "key": "barco",
+  "label": "Barco",
+  "group": "viajes",
+  "cp": "1f6a2"
+ },
+ {
+  "key": "fotos",
+  "label": "Fotos",
+  "group": "viajes",
+  "cp": "1f4f7"
+ },
+ {
+  "key": "flores",
+  "label": "Flores",
+  "group": "viajes",
+  "cp": "1f490"
+ },
+ {
+  "key": "cumple",
+  "label": "Cumple",
+  "group": "viajes",
+  "cp": "1f382"
+ },
+ {
+  "key": "compras",
+  "label": "Compras",
+  "group": "viajes",
+  "cp": "1f6cd"
+ },
+ {
+  "key": "otros",
+  "label": "Otros",
+  "group": "varios",
+  "cp": "1f9e9"
+ },
+ {
+  "key": "favorito",
+  "label": "Favorito",
+  "group": "varios",
+  "cp": "2b50"
+ },
+ {
+  "key": "imprevistos",
+  "label": "Imprevistos",
+  "group": "varios",
+  "cp": "2753"
+ },
+ {
+  "key": "recordatorio",
+  "label": "Recordatorio",
+  "group": "varios",
+  "cp": "1f514"
+ },
+ {
+  "key": "donacion",
+  "label": "Donación",
+  "group": "varios",
+  "cp": "1f91d"
+ },
+ {
+  "key": "efectivo",
+  "label": "Efectivo",
+  "group": "varios",
+  "cp": "1f4b5"
+ },
+ {
+  "key": "electronica",
+  "label": "Electrónica",
+  "group": "varios",
+  "cp": "1f50c"
+ },
+ {
+  "key": "mantenim",
+  "label": "Mantenim.",
+  "group": "varios",
+  "cp": "1f9f0"
+ },
+ {
+  "key": "jardin",
+  "label": "Jardín",
+  "group": "varios",
+  "cp": "1f331"
+ },
+ {
+  "key": "causas",
+  "label": "Causas",
+  "group": "varios",
+  "cp": "1f397"
+ },
+ {
+  "key": "pendiente",
+  "label": "Pendiente",
+  "group": "varios",
+  "cp": "1f4cc"
+ }
+]

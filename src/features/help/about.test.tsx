@@ -40,3 +40,9 @@ test('sin app de mail, muestra la dirección para copiarla', async () => {
   const text = await screen.findByText(es.about.noMail(CONTACT_EMAIL));
   expect(text.props.selectable).toBe(true);
 });
+
+test('da el crédito de los íconos de categorías', async () => {
+  await renderScreen(Acerca);
+  expect(screen.getByText('Íconos de categorías: Noto Emoji, de Google (licencia Apache 2.0).')).toBeTruthy();
+  expect(es.about.credits).toBe('Íconos de categorías: Noto Emoji, de Google (licencia Apache 2.0).');
+});

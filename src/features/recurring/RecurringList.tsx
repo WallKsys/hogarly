@@ -13,13 +13,12 @@ import { es } from '@/i18n/es';
 import { formatDate, formatMoney } from '@/i18n/format';
 import { errorText } from '@/lib/api';
 import { categoriesKey, fetchCategories } from '@/features/household/categories';
-import { CategoryMark } from '@/ui/CategoryMark';
-import { Button, Card, Circle, Empty, ErrorText, Group, Help, InfoRow, LinkButton, Row, SectionTitle } from '@/ui/controls';
+import { CategoryBadge } from '@/ui/CategoryBadge';
+import { Button, Card, Empty, ErrorText, Group, Help, InfoRow, LinkButton, Row, SectionTitle } from '@/ui/controls';
 import { Action, ActionBar } from '@/ui/ActionBar';
 import { applyOrder, Paginator, SortToggle, usePagination, type SortOrder } from '@/ui/Paginator';
 import { PeriodSwitcher } from '@/ui/PeriodSwitcher';
 import { QueryStatus } from '@/ui/QueryStatus';
-import { useTheme } from '@/ui/theme';
 import { useSave } from '@/ui/useSave';
 
 const PAGE_SIZE = 10;
@@ -46,7 +45,6 @@ export function RecurringList() {
   const [asking, setAsking] = useState<string | null>(null);
   // Solo para el ícono: sin ellas la fila se ve igual, con la inicial.
   const categories = useQuery({ queryKey: categoriesKey(userId), queryFn: fetchCategories });
-  const { colors } = useTheme();
   const skip = useSave((id: string) => skipOccurrence({ occurrenceId: id }), () => setAsking(null));
 
   const byId = new Map((recurring.data ?? []).map((r) => [r.id, r]));
@@ -68,7 +66,7 @@ export function RecurringList() {
   };
 
   const mark = (fijo: Recurring) => (
-    <Circle><CategoryMark category={categories.data?.find((c) => c.id === fijo.categoryId) ?? { name: fijo.categoryName }} color={colors.accent} /></Circle>
+    <CategoryBadge category={categories.data?.find((c) => c.id === fijo.categoryId) ?? { name: fijo.categoryName }} />
   );
 
   return (

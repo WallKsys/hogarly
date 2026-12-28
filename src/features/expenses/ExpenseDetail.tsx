@@ -15,7 +15,7 @@ import { fetchMethods, methodsKey } from '@/features/payment-methods/api';
 import { es } from '@/i18n/es';
 import { formatDate, formatMoney } from '@/i18n/format';
 import { errorText } from '@/lib/api';
-import { CategoryMark } from '@/ui/CategoryMark';
+import { CategoryBadge } from '@/ui/CategoryBadge';
 import { BigFigure, Button, Chips, Circle, Empty, ErrorText, Group, Help, InfoRow, Initial, LinkButton } from '@/ui/controls';
 import { Action, ActionBar } from '@/ui/ActionBar';
 import { QueryStatus } from '@/ui/QueryStatus';
@@ -128,7 +128,7 @@ export function ExpenseDetail({ purchaseId, onDone }: {
         ? <LinkButton label={es.expenses.refundOf(original.data[0]!.concept ?? original.data[0]!.categoryName)} onPress={() => router.push(`/gasto/${refundOfId}`)} />
         : original.data ? <Help>{es.expenses.refundOfHidden}</Help> : null)}
       <Group>
-        <InfoRow label={first.categoryName} detail={es.expenses.category} leading={<Circle><CategoryMark category={category} color={colors.accent} /></Circle>} />
+        <InfoRow label={first.categoryName} detail={es.expenses.category} leading={<CategoryBadge category={category} />} />
         <InfoRow label={first.methodName} detail={es.expenses.method} leading={mark('credit-card-outline')} />
         <InfoRow label={formatDate(first.purchasedOn)} detail={es.expenses.date} leading={mark('calendar-month-outline')} />
         <InfoRow label={nameOf(first.createdById)} detail={es.expenses.createdByLabel} leading={mark('account-edit-outline')} />

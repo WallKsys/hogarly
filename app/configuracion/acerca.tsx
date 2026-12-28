@@ -20,6 +20,7 @@ export default function About() {
         <Help>{versionText()}</Help>
       </Card>
       <Help>{es.about.ideas}</Help>
+      <Help>{es.about.credits}</Help>
       <Button label={es.about.write} onPress={write} />
       {failed && <Help selectable>{es.about.noMail(CONTACT_EMAIL)}</Help>}
     </Screen>

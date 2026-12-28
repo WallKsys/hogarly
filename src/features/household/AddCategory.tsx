@@ -8,7 +8,7 @@ import { ApiError, errorText } from '@/lib/api';
 import { categoryIcon } from '@/ui/categoryIcons';
 import { Button, Field } from '@/ui/controls';
 import { IconPicker } from '@/ui/IconPicker';
-import type { IconName } from '@/ui/Icon';
+import type { IconKey } from '@/ui/categoryIconSet';
 import { useSave } from '@/ui/useSave';
 
 export const categoryError = (error: unknown) =>
@@ -17,7 +17,7 @@ export const categoryError = (error: unknown) =>
 /** Nombre, ícono y "Agregar categoría". Lo usan Configuración y la grilla de la carga. */
 export function AddCategory({ label = es.categories.newName, onAdded }: { label?: string; onAdded?: (id: string) => void }) {
   const [name, setName] = useState('');
-  const [icon, setIcon] = useState<IconName | null>(null);
+  const [icon, setIcon] = useState<IconKey | null>(null);
   const queryClient = useQueryClient();
   const { userId } = useSession();
   const save = useSave(async () => {

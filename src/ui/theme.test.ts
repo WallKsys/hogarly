@@ -26,3 +26,10 @@ test('en claro, ni el fondo ni las tarjetas son casi blancos', () => {
     expect({ color, soft: brightest <= 235 }).toEqual({ color, soft: true });
   }
 });
+
+test('cada grupo de íconos tiene tinte claro y oscuro', () => {
+  const { ICON_GROUPS } = require('@/ui/categoryIconSet') as typeof import('@/ui/categoryIconSet');
+  for (const mode of ['light', 'dark'] as const) {
+    for (const group of ICON_GROUPS) expect({ mode, group, tint: /^#[0-9a-f]{6}$/i.test(palettes[mode].tints[group]) }).toEqual({ mode, group, tint: true });
+  }
+});

@@ -79,3 +79,4 @@ Antes de publicar: comparar la huella con el APK; si no cambió, sale por actual
 ## Avance
 
 - Rama 1 (`reforma-visual-tema`): hecha. Paleta, `Row` con nota, `expenseLine.ts`, lista/búsqueda/Inicio con pagador a la derecha. Huella sin cambios (no se tocaron dependencias ni `package.json`).
+- Rama 2 (`reforma-visual-iconos`): hecha. 120 PNG de Noto Emoji (2D, 128 px, Apache 2.0) en `src/ui/category-icons/` (712 KB en disco), módulo generado `categoryIconSet.ts`, equivalencias de los 24 nombres viejos, `CategoryBadge` con tinte por grupo, selector por grupos y crédito en "Acerca de". Las imágenes viven en `src/ui/` y no en `assets/` porque el test de capas no deja importar fuera de `src`. Huella: `4526e07a…` = la de las actualizaciones ya publicadas (los PNG no entran en la huella).
