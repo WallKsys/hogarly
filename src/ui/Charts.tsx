@@ -1,5 +1,6 @@
 import { useRef, type ComponentRef, type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import { CategoryMark } from '@/ui/CategoryMark';
 import { Icon } from '@/ui/Icon';
 import { makeStyles, useTheme } from '@/ui/theme';
 
@@ -34,6 +35,8 @@ export type DonutSlice = {
   percent: number;
   value: number;
   color: string;
+  /** La categoría que representa, para dibujar su ícono junto al punto. */
+  category?: { name: string; icon: string | null };
   onPress?: () => void;
 };
 
@@ -61,6 +64,7 @@ export function DonutChart({
   centerValue: string;
 }) {
   const styles = useStyles();
+  const { colors } = useTheme();
   const total = slices.reduce((sum, s) => sum + Math.max(0, s.value), 0);
   const wedges: { key: string; startDeg: number; sweepDeg: number; color: string }[] = [];
   let cursor = 0;
@@ -90,6 +94,7 @@ export function DonutChart({
           const inner = (
             <View style={styles.legendRow}>
               <View style={[styles.dot, { backgroundColor: s.color }]} />
+              {s.category && <CategoryMark category={s.category} color={colors.text} size={20} />}
               <Text style={styles.legendLabel} numberOfLines={1}>{s.label}</Text>
               <Text style={styles.legendPct}>{s.percent} %</Text>
               <Text style={styles.legendAmt}>{s.amount}</Text>

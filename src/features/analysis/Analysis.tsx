@@ -179,6 +179,7 @@ export function Analysis() {
     ...breakdown.top.map((cat, i) => ({
       key: cat.categoryId,
       label: cat.categoryName,
+      category: { name: cat.categoryName, icon: cat.categoryIcon },
       amount: money(cat.amountMinor),
       percent: cat.percent,
       value: cat.amountMinor,
@@ -196,6 +197,7 @@ export function Analysis() {
     ...(breakdown.rest.length > 0 && expanded ? breakdown.rest.map((cat, i) => ({
       key: cat.categoryId,
       label: cat.categoryName,
+      category: { name: cat.categoryName, icon: cat.categoryIcon },
       amount: money(cat.amountMinor),
       percent: cat.percent,
       value: cat.amountMinor,

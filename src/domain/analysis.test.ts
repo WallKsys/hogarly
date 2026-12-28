@@ -202,3 +202,16 @@ test('accountsByPayer: primero la persona logueada y después por nombre, con lo
     ['zoe', 5, ['ana', 'beto']], ['ana', 1, ['zoe']], ['beto', 4, ['ana']],
   ]);
 });
+
+test('categoryBreakdown lleva el ícono guardado de cada categoría (barras principales y resto)', () => {
+  const expenses = [
+    exp({ categoryId: 'c1', categoryName: 'Comida', categoryIcon: 'supermercado', amountMinor: 40_000 }),
+    exp({ categoryId: 'c2', categoryName: 'Gatos', amountMinor: 30_000 }),
+    ...[3, 4, 5, 6].map((n) => exp({ categoryId: `c${n}`, categoryName: `Otra ${n}`, amountMinor: 1_000 * (10 - n) })),
+    exp({ categoryId: 'c7', categoryName: 'Cola', categoryIcon: 'regalo', amountMinor: 100 }),
+  ];
+  const got = categoryBreakdown(expenses, 'common', 'ana', 'ARS');
+  expect(got.top[0]!.categoryIcon).toBe('supermercado');
+  expect(got.top[1]!.categoryIcon).toBeNull();
+  expect(got.rest[1]!.categoryIcon).toBe('regalo');
+});
