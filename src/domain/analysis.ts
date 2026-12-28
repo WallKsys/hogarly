@@ -9,6 +9,8 @@ export type AnalysisExpense = {
   cycleId: string;
   categoryId: string;
   categoryName: string;
+  /** El ícono guardado de la categoría (puede faltar o ser uno viejo). */
+  categoryIcon?: string | null;
   amountMinor: number;
   currencyCode: string;
   scope: 'common' | 'partial' | 'personal';
@@ -26,6 +28,7 @@ export type AnalysisCycle = {
 export type CategoryBar = {
   categoryId: string;
   categoryName: string;
+  categoryIcon: string | null;
   amountMinor: number;
   percent: number;
 };
@@ -165,7 +168,7 @@ export function currenciesForMode(
 export function categoryBreakdown(
   expenses: AnalysisExpense[], mode: AnalysisMode, myMemberId: string | null, currencyCode: string, topCount = 5,
 ): CategoryBreakdown {
-  const byCategory = new Map<string, { categoryId: string; categoryName: string; amountMinor: number }>();
+  const byCategory = new Map<string, { categoryId: string; categoryName: string; categoryIcon: string | null; amountMinor: number }>();
   let netTotalMinor = 0;
   for (const e of expenses) {
     if (e.currencyCode !== currencyCode) continue;
@@ -174,13 +177,13 @@ export function categoryBreakdown(
     netTotalMinor += amount;
     const prev = byCategory.get(e.categoryId);
     if (prev) prev.amountMinor += amount;
-    else byCategory.set(e.categoryId, { categoryId: e.categoryId, categoryName: e.categoryName, amountMinor: amount });
+    else byCategory.set(e.categoryId, { categoryId: e.categoryId, categoryName: e.categoryName, categoryIcon: e.categoryIcon ?? null, amountMinor: amount });
   }
   const positive = [...byCategory.values()]
     .filter((c) => c.amountMinor > 0)
     .sort((a, b) => b.amountMinor - a.amountMinor || a.categoryName.localeCompare(b.categoryName));
   const positiveTotalMinor = positive.reduce((sum, c) => sum + c.amountMinor, 0);
-  const toBar = (c: { categoryId: string; categoryName: string; amountMinor: number }): CategoryBar => ({
+  const toBar = (c: { categoryId: string; categoryName: string; categoryIcon: string | null; amountMinor: number }): CategoryBar => ({
     ...c,
     percent: positiveTotalMinor > 0 ? Math.round((c.amountMinor / positiveTotalMinor) * 100) : 0,
   });

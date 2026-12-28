@@ -1,11 +1,11 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { act } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { StyleSheet } from 'react-native';
 import { es } from '@/i18n/es';
 import { pull, pullControl } from '@/test/pull';
 import { renderScreen } from '@/test/renderScreen';
-import { Button, Field, LinkButton, Row, Screen } from '@/ui/controls';
+import { Button, Circle, Field, LinkButton, Row, Screen } from '@/ui/controls';
 import { Hero, HeroLink } from '@/ui/Hero';
 import { palettes } from '@/ui/theme';
 import { useScheme } from '@/ui/useScheme';
@@ -87,4 +87,16 @@ test('con "refresh", arrastrar hacia abajo lo llama y el indicador lo muestra', 
 test('un formulario no se actualiza arrastrando', async () => {
   await renderScreen(() => <Screen back title="X" />);
   expect(pullControl()).toBeUndefined();
+});
+
+describe('Circle con tinte', () => {
+  it("sin tinte usa el fondo suave; con tinte, el del grupo (claro y oscuro)", async () => {
+    const { rerender } = await render(<Circle>{null}</Circle>);
+    expect(styleOf(screen.getByTestId('circulo')).backgroundColor).toBe(palettes.light.soft);
+    await rerender(<Circle tint="servicios">{null}</Circle>);
+    expect(styleOf(screen.getByTestId('circulo')).backgroundColor).toBe(palettes.light.tints.servicios);
+    jest.mocked(useScheme).mockReturnValue('dark');
+    await rerender(<Circle tint="servicios">{null}</Circle>);
+    expect(styleOf(screen.getByTestId('circulo')).backgroundColor).toBe(palettes.dark.tints.servicios);
+  });
 });
