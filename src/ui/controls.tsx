@@ -205,9 +205,9 @@ function useRowStyle() {
   return [base, !large && styles.oneLine];
 }
 
-type RowContent = { label: string; detail?: string; leading?: ReactNode; /** El importe, a la derecha. */ amount?: string; /** A favor. */ positive?: boolean };
+type RowContent = { label: string; detail?: string; leading?: ReactNode; /** El importe, a la derecha. */ amount?: string; /** Una línea chica bajo el importe (quién pagó). */ note?: string; /** A favor. */ positive?: boolean };
 
-function RowBody({ label, detail, leading, amount, positive, trailing }: RowContent & { trailing?: ReactNode }) {
+function RowBody({ label, detail, leading, amount, note, positive, trailing }: RowContent & { trailing?: ReactNode }) {
   const styles = useStyles();
   const large = useLargeFont();
   return (
@@ -217,7 +217,14 @@ function RowBody({ label, detail, leading, amount, positive, trailing }: RowCont
         <Text style={styles.rowLabel}>{label}</Text>
         {detail && <Text style={styles.help}>{detail}</Text>}
       </View>
-      {amount !== undefined && <Text style={[styles.rowAmount, positive && styles.positive]}>{amount}</Text>}
+      {amount !== undefined && (note === undefined
+        ? <Text style={[styles.rowAmount, positive && styles.positive]}>{amount}</Text>
+        : (
+          <View style={styles.amountWithNote}>
+            <Text style={[styles.rowAmount, positive && styles.positive]}>{amount}</Text>
+            <Text numberOfLines={1} style={styles.note}>{note}</Text>
+          </View>
+        ))}
       {trailing}
     </>
   );
@@ -497,7 +504,7 @@ const useStyles = makeStyles((c) => ({
   header: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   back: { minHeight: 48, minWidth: 48, justifyContent: 'center', alignItems: 'center', marginLeft: -12 },
   title: { flex: 1, fontSize: 22, fontWeight: '700', color: c.text },
-  card: { backgroundColor: c.card, borderRadius: 18, padding: 14, gap: 10, elevation: 1, shadowOpacity: 0.07, shadowRadius: 10, shadowOffset: { width: 0, height: 2 } },
+  card: { backgroundColor: c.card, borderRadius: 20, padding: 14, gap: 10, elevation: 1, shadowOpacity: 0.05, shadowRadius: 10, shadowOffset: { width: 0, height: 2 } },
   brand: { fontSize: 32, fontWeight: '700', color: c.accent },
   centered: { flex: 1, justifyContent: 'center', gap: 16 },
   help: { fontSize: 14, color: c.muted },
@@ -513,13 +520,13 @@ const useStyles = makeStyles((c) => ({
   // La acción secundaria: también un botón, más suave que el principal.
   link: { minHeight: 48, paddingHorizontal: 14, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: c.soft },
   linkText: { color: c.accent, fontSize: 16, fontWeight: '700', textAlign: 'center' },
-  row: { minHeight: 48, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, backgroundColor: c.card, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 12, elevation: 1, shadowOpacity: 0.07, shadowRadius: 10, shadowOffset: { width: 0, height: 2 } },
+  row: { minHeight: 48, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, backgroundColor: c.card, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 12, elevation: 1, shadowOpacity: 0.05, shadowRadius: 10, shadowOffset: { width: 0, height: 2 } },
   groupedRow: { minHeight: 56, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12 },
   cardRow: { minHeight: 48, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
   groupedCard: { padding: 14, gap: 10 },
-  group: { backgroundColor: c.card, borderRadius: 18, overflow: 'hidden', elevation: 1, shadowOpacity: 0.07, shadowRadius: 10, shadowOffset: { width: 0, height: 2 } },
+  group: { backgroundColor: c.card, borderRadius: 20, overflow: 'hidden', elevation: 1, shadowOpacity: 0.05, shadowRadius: 10, shadowOffset: { width: 0, height: 2 } },
   divider: { borderTopWidth: 1, borderTopColor: c.line },
-  circle: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.soft, alignItems: 'center', justifyContent: 'center' },
+  circle: { width: 40, height: 40, borderRadius: 14, backgroundColor: c.soft, alignItems: 'center', justifyContent: 'center' },
   initial: { fontSize: 16, fontWeight: '700', color: c.text },
   oneLine: { flexWrap: 'nowrap' },
   rowText: { flex: 1 },
@@ -527,6 +534,8 @@ const useStyles = makeStyles((c) => ({
   rowTextLarge: { flexGrow: 1, flexShrink: 1, flexBasis: 140 },
   rowAmount: { flexShrink: 0, marginLeft: 'auto', fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'], color: c.text },
   positive: { color: c.positive },
+  amountWithNote: { flexShrink: 0, maxWidth: '45%', marginLeft: 'auto', alignItems: 'flex-end' },
+  note: { fontSize: 12, color: c.muted, maxWidth: '100%' },
   empty: { alignItems: 'center' },
   center: { textAlign: 'center' },
   rowLabel: { fontSize: 16, color: c.text },

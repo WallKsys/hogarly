@@ -9,6 +9,7 @@ import {
   type Expense, type SearchFilters,
 } from '@/features/expenses/api';
 import { localToday } from '@/features/expenses/DateChoice';
+import { expenseDetail, payerNote } from '@/features/expenses/expenseLine';
 import { ExpenseRow } from '@/features/expenses/ExpenseRow';
 import { groupByDay } from '@/features/expenses/groupByDay';
 import { presetRange, startOfMonth, type DatePreset } from '@/features/expenses/searchDates';
@@ -95,14 +96,8 @@ export function SearchExpenses() {
   const categoryOf = (e: Expense) => categoryList.find((c) => c.id === e.categoryId) ?? { name: e.categoryName };
   const payerOf = (e: Expense) => (members.data ? people.find((m) => m.id === e.paidById)?.name ?? es.balances.exMember : null);
   const renderRow = (e: Expense) => {
-    const detail = [
-      e.concept === null ? null : e.categoryName,
-      payerOf(e),
-      es.expenses[e.scope],
-      e.isRefund ? es.expenses.refund : null,
-      e.visibility === 'private' ? es.expenses.private : null,
-    ].filter(Boolean).join(' · ');
-    return <ExpenseRow key={e.id} expense={e} category={categoryOf(e)} detail={detail} />;
+    const note = payerNote(e, payerOf(e));
+    return <ExpenseRow key={e.id} expense={e} category={categoryOf(e)} detail={expenseDetail(e)} {...(note !== undefined && { note })} />;
   };
 
   return (

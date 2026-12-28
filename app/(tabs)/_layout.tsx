@@ -20,7 +20,8 @@ export default function TabsLayout() {
       headerShown: false,
       tabBarActiveTintColor: colors.accent,
       tabBarInactiveTintColor: colors.muted,
-      tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.line },
+      tabBarStyle: { backgroundColor: colors.card, borderTopWidth: 0, elevation: 8 },
+      tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
     }}
     >
       <Tabs.Screen name="index" options={{ title: es.home.tab, tabBarIcon: icon('home-outline') }} />

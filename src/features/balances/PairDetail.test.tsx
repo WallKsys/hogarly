@@ -261,7 +261,7 @@ describe('de dónde sale', () => {
     expect(green).not.toContain(color('ARS 42,00'));
     expect(green).toContain(color('−ARS 26,00'));
     const row = screen.getByRole('button', { name: 'Super' });
-    expect(StyleSheet.flatten(row.props.style)).toMatchObject({ borderRadius: 18 });
+    expect(StyleSheet.flatten(row.props.style)).toMatchObject({ borderRadius: 20 });
     expect(within(row).getByTestId('circulo')).toBeTruthy();
     expect(await within(row).findByTestId('icono-food-apple')).toBeTruthy();
     expect(jest.mocked(fetchPurchaseCategories).mock.calls[0]?.[0]).toEqual(['p1', 'p2']);

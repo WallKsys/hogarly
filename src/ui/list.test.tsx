@@ -34,7 +34,7 @@ test('dentro de un grupo las filas no dibujan su propia tarjeta', async () => {
     </Screen>
   ));
   expect(screen.getByRole('header', { name: 'Del hogar' })).toBeTruthy();
-  expect(styleOf(screen.getByRole('button', { name: 'Suelta' })).borderRadius).toBe(18);
+  expect(styleOf(screen.getByRole('button', { name: 'Suelta' })).borderRadius).toBe(20);
   expect(styleOf(screen.getByRole('button', { name: 'Miembros' })).borderRadius).toBeUndefined();
 });
 
@@ -63,6 +63,34 @@ test('con letra normal el importe queda en el mismo renglón que el nombre', asy
   await renderScreen(() => <Screen><Row label="Supermercado del barrio" amount="ARS 125.000,00" leading={<Initial name="s" />} onPress={() => {}} /></Screen>);
   expect(styleOf(screen.getByRole('button', { name: 'Supermercado del barrio' })).flexWrap).toBe('nowrap');
   expect(styleOf(screen.getByText('ARS 125.000,00')).flexShrink).toBe(0);
+  spy.mockRestore();
+});
+
+test('una fila con importe y nota muestra la nota bajo el importe, y sin nota no hay texto de más', async () => {
+  await renderScreen(() => (
+    <Screen>
+      <Row label="Con nota" amount="ARS 10,00" note="pagó Ana" onPress={() => {}} />
+      <Row label="Sin nota" amount="ARS 20,00" onPress={() => {}} />
+    </Screen>
+  ));
+  expect(screen.getByText('ARS 10,00')).toBeTruthy();
+  expect(screen.getAllByText('pagó Ana')).toHaveLength(1);
+  expect(screen.getByText('ARS 20,00')).toBeTruthy();
+});
+
+test('una nota larga se corta en un renglón y no le quita el lugar al nombre', async () => {
+  await renderScreen(() => <Screen><Row label="Supermercado" amount="ARS 10,00" note="pagó Maria Guadalupe Fernandez de la Vega" onPress={() => {}} /></Screen>);
+  const note = screen.getByText('pagó Maria Guadalupe Fernandez de la Vega');
+  expect(note.props.numberOfLines).toBe(1);
+  expect(styleOf(note).maxWidth).toBeDefined();
+});
+
+test('con letra grande el importe y la nota siguen en pantalla', async () => {
+  const spy = jest.spyOn(require('react-native/Libraries/Utilities/useWindowDimensions'), 'default')
+    .mockReturnValue({ width: 360, height: 780, scale: 3, fontScale: 1.5 });
+  await renderScreen(() => <Screen><Row label="Supermercado del barrio" amount="ARS 125.000,00" note="pagó Ana" onPress={() => {}} /></Screen>);
+  expect(screen.getByText('ARS 125.000,00')).toBeTruthy();
+  expect(screen.getByText('pagó Ana')).toBeTruthy();
   spy.mockRestore();
 });
 
