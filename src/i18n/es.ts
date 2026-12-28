@@ -230,6 +230,8 @@ export const es = {
     kindExpense: 'Gasto',
     addConcept: 'Agregar concepto',
     paidBy: 'Pagó',
+    paidNote: (name: string) => `pagó ${name}`,
+    refundNote: (name: string) => `cobró ${name}`,
     paidByMethod: (name: string) => `Paga ${name}`,
     split: 'Reparto',
     common: 'Común',
