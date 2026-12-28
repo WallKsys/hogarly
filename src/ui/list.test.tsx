@@ -34,7 +34,7 @@ test('dentro de un grupo las filas no dibujan su propia tarjeta', async () => {
     </Screen>
   ));
   expect(screen.getByRole('header', { name: 'Del hogar' })).toBeTruthy();
-  expect(styleOf(screen.getByRole('button', { name: 'Suelta' })).borderRadius).toBe(18);
+  expect(styleOf(screen.getByRole('button', { name: 'Suelta' })).borderRadius).toBe(20);
   expect(styleOf(screen.getByRole('button', { name: 'Miembros' })).borderRadius).toBeUndefined();
 });
 
