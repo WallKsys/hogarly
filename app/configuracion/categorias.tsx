@@ -9,14 +9,14 @@ import { categoryIcon } from '@/ui/categoryIcons';
 import { CategoryBadge } from '@/ui/CategoryBadge';
 import { Button, Card, ErrorText, Field, Group, InfoRow, LinkButton, Row, Screen } from '@/ui/controls';
 import { IconPicker } from '@/ui/IconPicker';
-import type { IconName } from '@/ui/Icon';
+import type { IconKey } from '@/ui/categoryIconSet';
 import { QueryStatus } from '@/ui/QueryStatus';
 import { useSave } from '@/ui/useSave';
 import { ScreenHelp } from '@/features/help/ScreenHelp';
 
 function EditCategory({ category, onClose }: { category: Category; onClose: () => void }) {
   const [name, setName] = useState(category.name);
-  const [icon, setIcon] = useState<IconName | null>(null);
+  const [icon, setIcon] = useState<IconKey | null>(null);
   const save = useSave(saveCategory, onClose);
   return (
     <Card>

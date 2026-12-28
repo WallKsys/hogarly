@@ -142,15 +142,15 @@ test('cambia el nombre de una y la archiva', async () => {
 test('el ícono se elige al crear una categoría y al editarla', async () => {
   await renderScreen(Categorias);
   await fireEvent.changeText(await screen.findByLabelText(es.categories.newName), 'Mascotas');
-  await fireEvent.press(screen.getByRole('radio', { name: es.categories.icons.paw }));
+  await fireEvent.press(screen.getByRole('radio', { name: 'Mascotas' }));
   await press(es.categories.add);
-  expect(jest.mocked(saveCategory).mock.calls[0]?.[0]).toEqual({ id: null, name: 'Mascotas', icon: 'paw' });
+  expect(jest.mocked(saveCategory).mock.calls[0]?.[0]).toEqual({ id: null, name: 'Mascotas', icon: 'mascotas' });
   await press('Comida');
   // Muestra el que ya se ve, aunque no esté guardado. El otro selector es el de la categoría nueva.
-  expect(screen.getAllByRole('radio', { name: es.categories.icons['food-apple'] })[0]).toBeChecked();
-  await fireEvent.press(screen.getAllByRole('radio', { name: es.categories.icons.cart })[0]!);
+  expect(screen.getAllByRole('radio', { name: 'Frutas' })[0]).toBeChecked();
+  await fireEvent.press(screen.getAllByRole('radio', { name: 'Supermercado' })[0]!);
   await press(es.settings.save);
-  expect(jest.mocked(saveCategory).mock.calls[1]?.[0]).toEqual({ id: 'c1', name: 'Comida', icon: 'cart' });
+  expect(jest.mocked(saveCategory).mock.calls[1]?.[0]).toEqual({ id: 'c1', name: 'Comida', icon: 'supermercado' });
 });
 
 test('un miembro común ve las categorías y no las cambia', async () => {
