@@ -27,6 +27,7 @@ export const es = {
     title: 'Acerca de Hogarly',
     ideas: 'Comentarios, errores o ideas para mejorar.',
     write: 'Escribinos',
+    credits: 'Íconos de categorías: Noto Emoji, de Google (licencia Apache 2.0).',
     noMail: (email: string) => `No pudimos abrir tu app de mail. Escribinos a ${email}`,
   },
   info: {
