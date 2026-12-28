@@ -5,6 +5,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { es } from '@/i18n/es';
 import type { Tone } from '@/ui/Hero';
 import { Icon } from '@/ui/Icon';
+import type { IconGroup } from '@/ui/categoryIconSet';
 import { makeStyles, useTheme } from '@/ui/theme';
 
 /** Dónde está una fila: adentro de un `Group` o de una `Card` no dibuja su propia tarjeta. */
@@ -187,9 +188,10 @@ export function Group({ title, info, children }: { title?: string; info?: ReactN
 }
 
 /** Lo que va adelante de una fila: un ícono o una inicial. */
-export function Circle({ children }: { children: ReactNode }) {
+export function Circle({ children, tint }: { children: ReactNode; tint?: IconGroup }) {
   const styles = useStyles();
-  return <View testID="circulo" style={styles.circle}>{children}</View>;
+  const { colors } = useTheme();
+  return <View testID="circulo" style={[styles.circle, tint && { backgroundColor: colors.tints[tint] }]}>{children}</View>;
 }
 
 export function Initial({ name }: { name: string }) {

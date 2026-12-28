@@ -24,7 +24,7 @@ test('trae gastos vivos de los períodos pedidos con nombre de categoría y part
   const made: Record<string, ReturnType<typeof query>> = {};
   jest.mocked(supabase.from).mockImplementation(((table: string) => {
     const result = table === 'categories'
-      ? { data: [{ id: 'c1', name: 'Comida' }], error: null }
+      ? { data: [{ id: 'c1', name: 'Comida', icon: 'supermercado' }], error: null }
       : {
         data: [{
           cycle_id: 'cy1', category_id: 'c1', amount_minor: 12_000, currency_code: 'ARS', scope: 'common', paid_by_member_id: 'ana',
@@ -40,12 +40,14 @@ test('trae gastos vivos de los períodos pedidos con nombre de categoría y part
     cycleId: 'cy1',
     categoryId: 'c1',
     categoryName: 'Comida',
+    categoryIcon: 'supermercado',
     amountMinor: 12_000,
     currencyCode: 'ARS',
     scope: 'common',
     paidById: 'ana',
     shares: [{ memberId: 'ana', amountMinor: 6_000 }, { memberId: 'beto', amountMinor: 6_000 }],
   }]);
+  expect(made.categories!.calls).toContainEqual(['select', ['id, name, icon']]);
   expect(made.transactions!.calls).toEqual(expect.arrayContaining([
     ['in', ['cycle_id', ['cy1', 'cy2']]],
     ['is', ['deleted_at', null]],

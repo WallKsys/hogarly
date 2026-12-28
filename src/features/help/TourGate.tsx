@@ -53,7 +53,7 @@ export function TourRow() {
   const ready = open && known && (settlement.data !== undefined || settlement.isError);
   return (
     <>
-      <Row label={es.tour.again} leading={<Circle><Icon name="map-outline" color={colors.accent} /></Circle>} onPress={() => setOpen(true)} />
+      <Row label={es.tour.again} leading={<Circle tint="salud"><Icon name="map-outline" color={colors.accent} /></Circle>} onPress={() => setOpen(true)} />
       {ready && <Tour cards={cardsFor({ admin: isAdmin, settlement: settlement.data === true })} onClose={() => { setOpen(false); if (userId) void markTourSeen(userId); }} />}
     </>
   );

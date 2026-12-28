@@ -1,4 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
+import { palettes } from '@/ui/theme';
 import Categorias from '../../../app/configuracion/categorias';
 import Configuracion from '../../../app/configuracion';
 import Periodo from '../../../app/configuracion/periodo';
@@ -238,5 +240,15 @@ describe('el tope', () => {
     asRole('member');
     await renderScreen(Tope);
     expect(await screen.findByText(es.members.unavailable)).toBeTruthy();
+  });
+});
+
+describe('Configuración', () => {
+  it('cada entrada tiene su ícono con el tinte de su grupo, no el gris de antes', async () => {
+    await renderScreen(() => <Configuracion />);
+    await screen.findByText(es.categories.title);
+    const fondos = screen.getAllByTestId('circulo').map((c) => (StyleSheet.flatten(c.props.style) as { backgroundColor: string }).backgroundColor);
+    expect(new Set(fondos).size).toBeGreaterThan(3);
+    expect(fondos).not.toContain(palettes.light.soft);
   });
 });

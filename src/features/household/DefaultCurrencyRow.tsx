@@ -26,7 +26,7 @@ export function DefaultCurrencyRow() {
     <>
       <Row
         label={es.settings.currency} name={`${es.settings.currency}: ${code}`} detail={code}
-        leading={<Circle><Icon name="cash-multiple" color={colors.accent} /></Circle>} onPress={() => setOpen(true)}
+        leading={<Circle tint="trabajo"><Icon name="cash-multiple" color={colors.accent} /></Circle>} onPress={() => setOpen(true)}
       />
       <ErrorText>{errorText(save.error)}</ErrorText>
       <CurrencySheet

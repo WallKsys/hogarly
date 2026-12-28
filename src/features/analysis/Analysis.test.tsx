@@ -109,6 +109,8 @@ test('organiza Análisis en 3 sub-vistas: Resumen, Categorías (torta + alertas 
   await fireEvent.press(screen.getByText(es.analysis.tabCategories));
   expect(await screen.findByText(es.analysis.byCategory)).toBeTruthy();
   expect(screen.getByText(es.analysis.more(2))).toBeTruthy();
+  // La leyenda dibuja el ícono de cada categoría junto a su punto
+  expect(screen.getByTestId("icono-salidas")).toBeTruthy();
   expect(screen.getByText(es.analysis.categoryAlerts)).toBeTruthy();
   expect(screen.getByText(/3,5× tu promedio/)).toBeTruthy();
   expect(screen.getByText('+250 %')).toBeTruthy();

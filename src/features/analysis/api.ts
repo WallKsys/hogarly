@@ -44,14 +44,16 @@ export async function fetchAnalysisExpenses(cycleIds: string[]): Promise<Analysi
   if (cycleIds.length === 0) return [];
   const [rows, categories] = await Promise.all([
     fetchRows(cycleIds),
-    supabase.from('categories').select('id, name'),
+    supabase.from('categories').select('id, name, icon'),
   ]);
   if (categories.error) throw categories.error;
   const catNames = new Map((categories.data ?? []).map((c) => [c.id, c.name]));
+  const catIcons = new Map((categories.data ?? []).map((c) => [c.id, c.icon ?? null]));
   return rows.map((r) => ({
     cycleId: r.cycle_id,
     categoryId: r.category_id,
     categoryName: catNames.get(r.category_id) ?? '',
+    categoryIcon: catIcons.get(r.category_id) ?? null,
     amountMinor: r.amount_minor,
     currencyCode: r.currency_code,
     scope: r.scope,
