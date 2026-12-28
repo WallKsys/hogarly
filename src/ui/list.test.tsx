@@ -66,6 +66,27 @@ test('con letra normal el importe queda en el mismo renglón que el nombre', asy
   spy.mockRestore();
 });
 
+test('una fila con importe y nota muestra la nota bajo el importe, y sin nota no hay texto de más', async () => {
+  await renderScreen(() => (
+    <Screen>
+      <Row label="Con nota" amount="ARS 10,00" note="pagó Ana" onPress={() => {}} />
+      <Row label="Sin nota" amount="ARS 20,00" onPress={() => {}} />
+    </Screen>
+  ));
+  expect(screen.getByText('ARS 10,00')).toBeTruthy();
+  expect(screen.getAllByText('pagó Ana')).toHaveLength(1);
+  expect(screen.getByText('ARS 20,00')).toBeTruthy();
+});
+
+test('con letra grande el importe y la nota siguen en pantalla', async () => {
+  const spy = jest.spyOn(require('react-native/Libraries/Utilities/useWindowDimensions'), 'default')
+    .mockReturnValue({ width: 360, height: 780, scale: 3, fontScale: 1.5 });
+  await renderScreen(() => <Screen><Row label="Supermercado del barrio" amount="ARS 125.000,00" note="pagó Ana" onPress={() => {}} /></Screen>);
+  expect(screen.getByText('ARS 125.000,00')).toBeTruthy();
+  expect(screen.getByText('pagó Ana')).toBeTruthy();
+  spy.mockRestore();
+});
+
 test('sumar una fila arriba no borra lo que se estaba escribiendo en otra', async () => {
   function Editor() {
     const [value, setValue] = useState('');
